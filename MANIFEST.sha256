@@ -1,0 +1,15 @@
+# SHA-256 manifest for the compiled-only push set (lean-lrep + lean-r1iv).
+# Paths are relative to this package root. This file lists every file
+# in the push set except itself. Verify with: sha256sum -c MANIFEST.sha256
+d8eca1593652ab06ebe11b0cbad9cfec4121be21a36eb50e339c3513bdde7f06  README.md
+e4842974dc9fa7174b6ca6c8d877ef73cc54e9033c3fa35f6670f0e9c706f1c5  lean-lrep/Assessment.lean
+c2ba93385a3262d56817fdcb735e36fe5f7dd029633922f513391e6c2e2fa661  lean-lrep/Fib.lean
+419da72b2510dfd4f70045ef675b28d0fca5814e812c749b2d5652e6f18b370d  lean-lrep/Instances.lean
+4c028e7c3cc31acacb2b22307c895469c14fec2360338ad25c1c9863df38b7b0  lean-lrep/README.md
+57f2a3cfdab1a786736c1d82ed67f197b30a2fe144bf79dde5f54b53a6d3253c  lean-lrep/build.sh
+6779f6208862cbd71ba57bc09278a6d363741e6a277ad8512a508f9bc203c17c  lean-r1iv/R1ivConstants.lean
+a4893bafe1eccf04c1d889ce7aa60de611793a330935c5dc874047cd0b9afd81  lean-r1iv/R1ivMonotone.lean
+e6142038792e8e1882ed0a0051c9eec1684b0b76c0d583b260b35afe009d54aa  lean-r1iv/R1ivRescale.lean
+f15901ca4f12e8387fa0cd225cd5f849df784b3c4bb3139373da188f662dc1a7  lean-r1iv/R1ivThreshold.lean
+5bce2adaf406196db1151ecb4c742240c9db83f16d1801685476b29c1fbc7dfa  lean-r1iv/README.md
+eb6825ad0248257bff255103a8e123fa9f26cceb46e475d00d66db5190d66e06  lean-r1iv/build.sh
