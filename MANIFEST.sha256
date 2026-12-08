@@ -1,7 +1,4 @@
-# SHA-256 manifest for the compiled-only push set (lean-lrep + lean-r1iv).
-# Paths are relative to this package root. This file lists every file
-# in the push set except itself. Verify with: sha256sum -c MANIFEST.sha256
-d8eca1593652ab06ebe11b0cbad9cfec4121be21a36eb50e339c3513bdde7f06  README.md
+719850953efc3a6a77276e8017d65862441e2244c074c2a73df6a6e3a168ce86  README.md
 e4842974dc9fa7174b6ca6c8d877ef73cc54e9033c3fa35f6670f0e9c706f1c5  lean-lrep/Assessment.lean
 c2ba93385a3262d56817fdcb735e36fe5f7dd029633922f513391e6c2e2fa661  lean-lrep/Fib.lean
 419da72b2510dfd4f70045ef675b28d0fca5814e812c749b2d5652e6f18b370d  lean-lrep/Instances.lean
