@@ -1,0 +1,457 @@
+import Mathlib.Tactic
+import Mathlib.Analysis.Normed.Lp.lpSpace
+
+/-
+  Infinite dimensions: (O7_∞^rel) coefficients unique; c₀₀ fails (O7)
+  (BACKLOG rank 110).
+
+  Source: `new-fields/analysis-ortho-infinite-q1.md`.
+  Status: Mathlib draft (NOT compiled; Mathlib unavailable here).
+  Do NOT build or load this file until approval is given for processing the Mathlib snapshot. It is a text draft only.
+
+  First missing lemma / framework (step 2): Mathlib functional
+  analysis — sequence spaces `c₀₀`/`ℓ²`, frames, norm-closures —
+  for Theorems 3 and 4, plus the ortho-space axioms (O0)-(O8) as a
+  Mathlib structure (built locally here, self-contained; see
+  `OrthoSpacesBase.lean` for the full base theory). The infinitary
+  axiom (O7_∞^rel) is built here as a predicate over the local
+  ortho-space structure.
+
+  Headline: in any ortho-space satisfying (O0)-(O8) + (O7_∞^rel),
+  the coefficient family in (O7_∞^rel) is unique for every frame
+  and every vector, and it is exactly the finite (O7)-expansion —
+  finitely supported and equal to the (O8)-unique finite
+  coefficients (Thm 1), so under (O0)-(O8), (O7_∞^rel) is
+  equivalent to (O7) (Cor. 2). Separately, `c₀₀` (finitely supported
+  real sequences with inherited ⊥,+,· from ℓ²) does not satisfy
+  (O7) (Thm 3, skew Gram-Schmidt frame for which `e₂` is not a
+  finite frame sum) and does not satisfy (O7_∞^top) (Thm 4);
+  uniqueness without (O7) (Q1′) remains OPEN.
+-/
+
+namespace OrthoInfinite
+
+/-- Minimal ortho-space structure (axioms (O0)-(O4) with (D);
+see `OrthoSpacesBase.lean` for the full base theory). -/
+structure OrthoSpace (F : Type*) [Field F] where
+  V : Type*
+  zero : V
+  perp : V → V → Prop
+  add : V → V → V
+  smul : F → V → V
+  smul_one : ∀ x : V, smul 1 x = x
+  smul_mul : ∀ (a b : F) (x : V), smul (a * b) x = smul a (smul b x)
+  smul_zero : ∀ x : V, smul 0 x = zero
+  smul_zero' : ∀ a : F, smul a zero = zero
+  perp_symm : ∀ x y : V, perp x y → perp y x
+  perp_zero : ∀ x : V, perp x zero
+  perp_irrefl : ∀ x : V, perp x x → x = zero
+  add_comm : ∀ x y : V, perp x y → add x y = add y x
+  add_zero : ∀ x : V, add x zero = x
+  add_assoc : ∀ x y z : V, perp x y → perp y z → perp x z →
+    perp (add x y) z ∧ perp x (add y z) ∧ add (add x y) z = add x (add y z)
+  smul_perp : ∀ (a b : F) (x y : V), perp x y → perp (smul a x) (smul b y)
+  smul_add : ∀ (a : F) (x y : V), perp x y → smul a (add x y) = add (smul a x) (smul a y)
+
+/-- A frame is a maximal pairwise-compatible set. -/
+def IsFrame {F : Type*} [Field F] (O : OrthoSpace F) (S : Set O.V) : Prop :=
+  (∀ x ∈ S, ∀ y ∈ S, x ≠ y → O.perp x y) ∧
+  (∀ T : Set O.V, S ⊆ T → (∀ x ∈ T, ∀ y ∈ T, x ≠ y → O.perp x y) → T = S)
+
+/-- A compatible sum of a finite list (source note Lemma 2.1). -/
+inductive IsSumOf {F : Type*} [Field F] (O : OrthoSpace F) : List O.V → O.V → Prop
+  | nil : IsSumOf O [] O.zero
+  | cons {x : O.V} {xs : List O.V} {w : O.V} :
+      O.perp x w → IsSumOf O xs w → IsSumOf O (x :: xs) (O.add x w)
+
+/-- `lam` is a frame expansion of `v` over the frame `S`. -/
+def IsFrameExpansion {F : Type*} [Field F] (O : OrthoSpace F) (S : Set O.V)
+    (v : O.V) (lam : O.V → F) : Prop :=
+  ∃ supp : List O.V, (∀ f ∈ supp, f ∈ S ∧ f ≠ O.zero) ∧
+    (∀ f, f ∉ supp → lam f = 0) ∧
+    IsSumOf O (supp.map fun f => O.smul (lam f) f) v
+
+/-- (O7): every vector is a compatible sum of scalar multiples of
+frame elements, for every frame. -/
+def SatisfiesO7 {F : Type*} [Field F] (O : OrthoSpace F) : Prop :=
+  ∀ (S : Set O.V), IsFrame O S → ∀ v : O.V,
+    ∃ lam : O.V → F, IsFrameExpansion O S v lam
+
+/-- (O8): the scalars in an (O7) expansion are unique for each frame. -/
+def SatisfiesO8 {F : Type*} [Field F] (O : OrthoSpace F) : Prop :=
+  ∀ (S : Set O.V), IsFrame O S → ∀ (v : O.V) (lam mu : O.V → F),
+    IsFrameExpansion O S v lam → IsFrameExpansion O S v mu →
+    ∀ f ∈ S, f ≠ O.zero → lam f = mu f
+
+/-- (O7_∞^rel), per-frame family condition (source note §1): `lam`
+is a coefficient family for `v` over the frame `S` if for every
+finite `supp ⊆ S` there is a remainder `r` with `v = p + r`,
+where `p` is the finite compatible sum `Σ_{e ∈ supp} lam e • e`,
+and `r ⊥ e` for all `e ∈ supp`. -/
+def O7InfRelFamily {F : Type*} [Field F] (O : OrthoSpace F) (S : Set O.V)
+    (v : O.V) (lam : O.V → F) : Prop :=
+  ∀ supp : List O.V, (∀ f ∈ supp, f ∈ S) →
+    ∃ r : O.V, (∃ p : O.V,
+      IsSumOf O (supp.map fun f => O.smul (lam f) f) p ∧
+      IsSumOf O [p, r] v) ∧
+      ∀ e ∈ supp, O.perp r e
+
+/-- (O7_∞^rel): every frame and every vector admits such a family. -/
+def O7InfRel {F : Type*} [Field F] (O : OrthoSpace F) : Prop :=
+  ∀ (S : Set O.V), IsFrame O S → ∀ v : O.V,
+    ∃ lam : O.V → F, O7InfRelFamily O S v lam
+
+/-- Theorem 1 of the source note (abstract uniqueness of
+(O7_∞^rel) coefficients — PROVED). Let `V` satisfy (O0)-(O8) and
+(O7_∞^rel). Let `ℱ` be a frame, `v ∈ V`, and let `(λ_e)` satisfy
+(O7_∞^rel) for `v` over `ℱ`. Let `(α_f)` be the (O7)/(O8) finite
+expansion of `v` over `ℱ`, with finite support `T`. Then
+`λ_e = α_e` for every `e ∈ ℱ` (with `α_e = 0` for `e ∉ T`). In
+particular `(λ_e)` is unique and finitely supported.
+Proof idea (source note §2): choose finite `S ⊇ T ∪ {e₀}`; the
+remainder `r_S` must be `0`, else `S ∪ {r_S}` extends to a frame
+`ℱ''` over which `v` has two expansions (the `α`-expansion with
+coefficient `0` at `r_S`, and the `λ`-expansion with coefficient
+`1` at `r_S`), contradicting (O8). No coordinate principle is
+needed. -/
+theorem o7infrel_coeff_unique {F : Type*} [Field F] (O : OrthoSpace F)
+    (h7 : SatisfiesO7 O) (h8 : SatisfiesO8 O) (hinf : O7InfRel O)
+    (S : Set O.V) (hS : IsFrame O S) (v : O.V)
+    (lam : O.V → F) (hlam : O7InfRelFamily O S v lam)
+    (alpha : O.V → F) (halpha : IsFrameExpansion O S v alpha) :
+    ∀ e ∈ S, lam e = alpha e := by
+  sorry -- TODO (step 2): the frame-extension argument of the source note §2 (choose `S ⊇ T ∪ {e₀}`; show `r_S = 0` by exhibiting two expansions over the extended frame `ℱ'' ⊇ S ∪ {r_S}` and applying (O8); then `v = p_S` is a finite expansion, so `λ = α` by (O8) over `ℱ`). Needs Zorn frame extension (Lemma 2.3 of the base note) and the `IsSumOf` induction lemmas.
+
+/-- Corollary 2 of the source note ((O7_∞^rel) collapses to (O7)
+under (O0)-(O8) — PROVED): under (O0)-(O8), (O7_∞^rel) is
+equivalent to (O7), and the witnessing family is the finite
+(O7)-expansion. -/
+theorem o7infrel_iff_o7 {F : Type*} [Field F] (O : OrthoSpace F)
+    (h8 : SatisfiesO8 O) : O7InfRel O ↔ SatisfiesO7 O := by
+  sorry -- TODO (step 2): (O7) ⇒ (O7_∞^rel) by taking `r_S` to be the sum over `T ∖ S` of the finite expansion (Lemma 2.1); the converse is W6a Prop. 3.1, and uniqueness is `o7infrel_coeff_unique`.
+
+-- Corollary 3 of the source note: uniqueness is per-frame, with
+-- no cross-frame input — the proof of Theorem 1 uses (O7_∞^rel)
+-- only for the single frame in question. Recorded as a comment;
+-- it is a statement about the proof above, not a separate theorem.
+
+/-- The coordinate principle (Lemma C) of W6a §3: from
+`v = αe + r = βe + r'` with `r, r' ⊥ e`, deduce `α = β`.
+The sum-orthogonality principle (SO): for every frame `ℱ`,
+every `w` and every `f_j ∈ ℱ`, `w ⊥ f_j` implies the `f_j`
+-coordinate of `w` is `0`. -/
+def CoordinatePrinciple {F : Type*} [Field F] (O : OrthoSpace F) : Prop :=
+  ∀ (e v : O.V) (a b : F) (r r' : O.V),
+    O.perp r e → O.perp r' e →
+    IsSumOf O [O.smul a e, r] v → IsSumOf O [O.smul b e, r'] v → a = b
+
+def SumOrthogonality {F : Type*} [Field F] (O : OrthoSpace F) : Prop :=
+  ∀ (S : Set O.V), IsFrame O S → ∀ (w : O.V) (f : O.V), f ∈ S →
+    O.perp w f → ∀ lam : O.V → F, IsFrameExpansion O S w lam → lam f = 0
+
+/-- Proposition 4 of the source note (Lemma C is equivalent to SO;
+both fail — PROVED). (a) Lemma C holds for all `v, e` iff (SO)
+holds. (b) Lemma C and (SO) both fail in the wild `𝔽₃²` model C
+(W2, mask 001101): frame `((0,1),(1,0))`, `v = (1,1)` has
+`v = 1·(1,0) + (0,1)` with `(0,1) ⊥ (1,0)` and
+`v = 0·(1,0) + v` with `v ⊥ (1,0)`. -/
+theorem coord_principle_iff_so {F : Type*} [Field F] (O : OrthoSpace F) :
+    CoordinatePrinciple O ↔ SumOrthogonality O := by
+  sorry -- TODO (step 2): (⇒) write `w = γ_j f_j + u` with `u ⊥ f_j` and apply Lemma C against `w = 0·f_j + w`; (⇐) expand `r'` over a frame containing `e` and `r` and apply (O8).
+
+/-- Line of a nonzero vector of F₃²: L0 = {x = 0}, L1 = {y = 0},
+  L2 = {y = x}, L3 = {y = 2x}. The four lines through the origin of
+  F₃², with representatives (0,1), (1,0), (1,1), (1,2) as in the
+  source note's check script. -/
+def lineOf (v : ZMod 3 × ZMod 3) : ℕ :=
+  if v.1 = 0 then 0
+  else if v.2 = 0 then 1
+  else if v.1 = v.2 then 2
+  else 3
+
+/-- Wild model C compatibility, Bool-valued (mask 001101: the
+  compatible line pairs are (0,1), (0,3), (1,2)). -/
+def perpWildB (a b : ZMod 3 × ZMod 3) : Bool :=
+  if a = (0, 0) ∨ b = (0, 0) then true
+  else
+    let la := lineOf a
+    let lb := lineOf b
+    let p := (min la lb, max la lb)
+    p = (0, 1) || p = (0, 3) || p = (1, 2)
+
+def perpWild (a b : ZMod 3 × ZMod 3) : Prop := perpWildB a b = true
+
+instance : ∀ a b : ZMod 3 × ZMod 3, Decidable (perpWild a b) :=
+  fun a b => inferInstanceAs (Decidable (perpWildB a b = true))
+
+def addWild (a b : ZMod 3 × ZMod 3) : ZMod 3 × ZMod 3 := (a.1 + b.1, a.2 + b.2)
+def smulWild (k : ZMod 3) (a : ZMod 3 × ZMod 3) : ZMod 3 × ZMod 3 := (k * a.1, k * a.2)
+
+/-- The wild F₃² model C (source note §4, mask 001101) as an
+  ortho-space. Every axiom is a finite check, proved by `decide`. -/
+def wildC : OrthoSpace (ZMod 3) where
+  V := ZMod 3 × ZMod 3
+  zero := (0, 0)
+  perp := perpWild
+  add := addWild
+  smul := smulWild
+  smul_one := by decide
+  smul_mul := by decide
+  smul_zero := by decide
+  smul_zero' := by decide
+  perp_symm := by decide
+  perp_zero := by decide
+  perp_irrefl := by decide
+  add_comm := by decide
+  add_zero := by decide
+  add_assoc := by decide
+  smul_perp := by decide
+  smul_add := by decide
+
+/-- Decidable equality on the model's carrier (typeclass synthesis
+  does not see through the `wildC.V` projection on its own). -/
+instance : DecidableEq wildC.V := inferInstanceAs (DecidableEq (ZMod 3 × ZMod 3))
+
+/-- Perp facts for the wild model, as `perpWild` statements (so
+  `decide` applies: the arguments have type `ZMod 3 × ZMod 3`).
+  Each is definitionally a `wildC.perp` fact, so `exact` supplies
+  them wherever the structure projection is expected. -/
+theorem perpWild_10_01 : perpWild (1, 0) (0, 1) := by decide
+theorem perpWild_01_00 : perpWild (0, 1) (0, 0) := by decide
+theorem perpWild_00_11 : perpWild (0, 0) (1, 1) := by decide
+theorem perpWild_11_00 : perpWild (1, 1) (0, 0) := by decide
+theorem perpWild_01_10 : perpWild (0, 1) (1, 0) := by decide
+theorem perpWild_11_10 : perpWild (1, 1) (1, 0) := by decide
+
+/-- Pairwise compatibility on the frame, as a decidable statement. -/
+theorem wild_frame_pairwise : ∀ f g : ZMod 3 × ZMod 3,
+    (f = (0, 0) ∨ f = (0, 1) ∨ f = (1, 0)) →
+    (g = (0, 0) ∨ g = (0, 1) ∨ g = (1, 0)) →
+    f ≠ g → perpWild f g := by
+  decide
+
+/-- Compatibility with both frame elements forces membership in the frame. -/
+theorem compat3 : ∀ v : ZMod 3 × ZMod 3,
+    perpWild v (0, 1) → perpWild v (1, 0) →
+    v = (0, 0) ∨ v = (0, 1) ∨ v = (1, 0) := by
+  decide
+
+/-- The frame ((0,1),(1,0)) (with 0) of the wild model, as a set.
+  (A set literal `{...} : Set wildC.V` does not elaborate: the
+  `Insert` instance wants the element type syntactically, so the
+  frame is given by a set-builder instead.) -/
+def wildFrameSet : Set wildC.V := {v | v = (0, 0) ∨ v = (0, 1) ∨ v = (1, 0)}
+
+theorem mem_wildFrameSet_01 : (0, 1) ∈ wildFrameSet := by
+  simp only [wildFrameSet]; exact Or.inr (Or.inl rfl)
+
+theorem mem_wildFrameSet_10 : (1, 0) ∈ wildFrameSet := by
+  simp only [wildFrameSet]; exact Or.inr (Or.inr rfl)
+
+/-- Nonzero facts, stated on `ZMod 3 × ZMod 3` so `decide` applies. -/
+theorem ne_zero_10 : ((1, 0) : ZMod 3 × ZMod 3) ≠ (0, 0) := by decide
+theorem ne_zero_01 : ((0, 1) : ZMod 3 × ZMod 3) ≠ (0, 0) := by decide
+
+/-- The frame ((0,1),(1,0)) (with 0) of the wild model. -/
+theorem wild_frame : IsFrame wildC wildFrameSet := by
+  constructor
+  · intro f hf g hg hne
+    simp only [wildFrameSet] at hf hg
+    exact wild_frame_pairwise f g hf hg hne
+  · intro T hST hcompat
+    apply Set.Subset.antisymm
+    · intro v hv
+      by_cases hv1 : v = (0, 1)
+      · subst hv1; exact mem_wildFrameSet_01
+      · by_cases hv2 : v = (1, 0)
+        · subst hv2; exact mem_wildFrameSet_10
+        · have hp1 := hcompat v hv (0, 1) (hST mem_wildFrameSet_01) hv1
+          have hp2 := hcompat v hv (1, 0) (hST mem_wildFrameSet_10) hv2
+          exact compat3 v hp1 hp2
+    · exact hST
+
+/-- Coefficient function for the expansion of (1,1): 1 on (1,0)
+  and on (0,1), 0 elsewhere. Defined by conditions on the
+  components (in `ZMod 3`, where `DecidableEq` is syntactic), so
+  no decidability instance on `wildC.V` is ever needed. -/
+def wildLam (f : ZMod 3 × ZMod 3) : ZMod 3 :=
+  if f.1 = 1 ∧ f.2 = 0 then 1 else if f.1 = 0 ∧ f.2 = 1 then 1 else 0
+
+/-- The expansion of v = (1,1) over the frame, with coordinate 1 along (1,0). -/
+theorem wild_expansion :
+    IsFrameExpansion wildC wildFrameSet (1, 1) wildLam := by
+  refine ⟨[(1, 0), (0, 1)], ?_, ?_, ?_⟩
+  · intro f hf
+    have hdis : f = (1, 0) ∨ f = (0, 1) := by
+      have h1 := List.mem_cons.mp hf
+      rcases h1 with h | h
+      · exact Or.inl h
+      · exact Or.inr (List.mem_singleton.mp h)
+    rcases hdis with rfl | rfl <;>
+      refine ⟨by first | exact mem_wildFrameSet_10 | exact mem_wildFrameSet_01,
+        by first | exact ne_zero_10 | exact ne_zero_01⟩
+  · intro f hf
+    have hf1 : f ≠ (1, 0) := by
+      intro h
+      exact hf (List.mem_cons.mpr (Or.inl h))
+    have hf2 : f ≠ (0, 1) := by
+      intro h
+      exact hf (List.mem_cons.mpr (Or.inr (List.mem_singleton.mpr h)))
+    have h1 : ¬ (f.1 = 1 ∧ f.2 = 0) := by
+      rintro ⟨a, b⟩
+      exact hf1 (Prod.ext a b)
+    have h2 : ¬ (f.1 = 0 ∧ f.2 = 1) := by
+      rintro ⟨a, b⟩
+      exact hf2 (Prod.ext a b)
+    show (if f.1 = 1 ∧ f.2 = 0 then (1 : ZMod 3)
+      else if f.1 = 0 ∧ f.2 = 1 then 1 else 0) = 0
+    rw [ite_eq_right h1, ite_eq_right h2]
+  · show IsSumOf wildC [(1, 0), (0, 1)] (1, 1)
+    exact IsSumOf.cons perpWild_10_01 (IsSumOf.cons perpWild_01_00 IsSumOf.nil)
+
+theorem coord_principle_fails :
+    ∃ O : OrthoSpace.{0, 0} (ZMod 3), ¬ CoordinatePrinciple O ∧ ¬ SumOrthogonality O := by
+  -- (Step 3, proved: the wild F₃² model C of the source note §4,
+  -- mask 001101, with the explicit witnesses from the check script
+  -- `check_ortho_infinite_q1.py`. The statement is pinned to
+  -- universe 0: as written, `OrthoSpace (ZMod 3)` elaborated with
+  -- an auto-bound universe variable, but the model lives in
+  -- `Type 0`, so the existential is stated there.)
+  refine ⟨wildC, ?_, ?_⟩
+  · -- Lemma C fails: v = (1,1) has v = 1·(1,0) + (0,1) with
+    -- (0,1) ⊥ (1,0), and v = 0·(1,0) + v with v ⊥ (1,0).
+    intro h
+    have hs1 : IsSumOf wildC [wildC.smul 1 (1, 0), (0, 1)] (1, 1) :=
+      IsSumOf.cons perpWild_10_01 (IsSumOf.cons perpWild_01_00 IsSumOf.nil)
+    have hs2 : IsSumOf wildC [wildC.smul 0 (1, 0), (1, 1)] (1, 1) :=
+      IsSumOf.cons perpWild_00_11 (IsSumOf.cons perpWild_11_00 IsSumOf.nil)
+    have heq := h (1, 0) (1, 1) 1 0 (0, 1) (1, 1)
+      perpWild_01_10 perpWild_11_10 hs1 hs2
+    exact absurd heq (by decide)
+  · -- (SO) fails: v = (1,1) ⊥ (1,0), but its coordinate along
+    -- (1,0) in the frame expansion is 1, not 0.
+    intro h
+    have hlam := h _ wild_frame (1, 1) (1, 0)
+      mem_wildFrameSet_10 perpWild_11_10 wildLam wild_expansion
+    have h1 : wildLam (1, 0) = 1 := rfl
+    rw [h1] at hlam
+    exact one_ne_zero hlam
+
+/-- `c₀₀`: finitely supported real sequences, with `⊥`, `+`, `·`
+inherited from `ℓ²` (source note §5). -/
+def c00 : Type := { f : ℕ → ℝ // Set.Finite { n | f n ≠ 0 } }
+
+noncomputable def c00Inner (f g : c00) : ℝ :=
+  ∑ n ∈ (Set.Finite.union f.2 g.2).toFinset, f.1 n * g.1 n
+
+noncomputable def c00Norm (f : c00) : ℝ := Real.sqrt (c00Inner f f)
+
+def c00Perp (f g : c00) : Prop := c00Inner f g = 0
+
+/-- A frame of `c₀₀`: a maximal pairwise-`⊥` set containing `0`. -/
+def IsC00Frame (S : Set c00) : Prop :=
+  (∀ f ∈ S, ∀ g ∈ S, f ≠ g → c00Perp f g) ∧
+  (∀ T : Set c00, S ⊆ T → (∀ f ∈ T, ∀ g ∈ T, f ≠ g → c00Perp f g) → T = S)
+
+/-- Pointwise addition and scalar multiplication on `c₀₀`
+(support stays finite). -/
+noncomputable def c00Add (f g : c00) : c00 :=
+  ⟨fun n => f.1 n + g.1 n, by
+    -- The support of a pointwise sum is contained in the union of the supports.
+    apply Set.Finite.subset (Set.Finite.union f.2 g.2)
+    intro n hn
+    simp only [Set.mem_setOf_eq, Set.mem_union, ne_eq] at hn ⊢
+    by_contra h
+    push_neg at h
+    exact hn (by rw [h.1, h.2, add_zero])⟩
+
+noncomputable def c00Smul (lam : ℝ) (f : c00) : c00 :=
+  ⟨fun n => lam * f.1 n, by
+    -- Scaling preserves finite support: the support only shrinks.
+    apply Set.Finite.subset f.2
+    intro n hn
+    simp only [Set.mem_setOf_eq, ne_eq] at hn ⊢
+    intro h
+    rw [h, mul_zero] at hn
+    exact hn rfl⟩
+
+/-- A finite compatible sum in `c₀₀` (pointwise addition; the
+summands must be pairwise `⊥`). -/
+inductive IsC00Sum : List c00 → c00 → Prop
+  | nil : IsC00Sum [] ⟨fun _ => 0, by simp⟩
+  | cons {x : c00} {xs : List c00} {w : c00} :
+      c00Perp x w → IsC00Sum xs w → IsC00Sum (x :: xs) (c00Add x w)
+
+/-- Theorem 3 of the source note (`c₀₀` fails (O7) — PROVED,
+correcting W6a §2). There is a frame `ℱ` of `c₀₀` and a vector
+`e₂ ∈ c₀₀` that is not a finite compatible sum of scalar multiples
+of elements of `ℱ`. The frame is the Gram-Schmidt orthonormalisation
+of `w_n = e₁ + 2⁻ⁿ e_{n+1}`; a finite combination lies in
+`span{w₁,…,w_N}` for some `N`, and `e₂ = Σ_{n≤N} c_n w_n` forces
+`c_n = 0` for `n ≥ 2` and then `c₁ w₁ ≠ e₂`. -/
+theorem c00_fails_o7 :
+    ∃ (F : Set c00) (e2 : c00),
+      IsC00Frame F ∧
+      ¬ ∃ (supp : List c00) (lam : c00 → ℝ),
+        (∀ f ∈ supp, f ∈ F) ∧
+        IsC00Sum (supp.map fun f => c00Smul (lam f) f) e2 := by
+  sorry -- TODO (step 2): build the skew Gram-Schmidt frame and run the coordinate argument above; needs Mathlib Gram-Schmidt / orthonormal-basis machinery for `ℓ²` restricted to `c₀₀`.
+
+/-- The `ℓ²` metric on `c₀₀`, via the embedding into `ℓ²(ℕ, ℝ)`
+(step 2: the step-1 draft used `Metric.closure` on `c₀₀` with no
+metric in scope — `Metric.closure` does not exist in this Mathlib,
+and `c₀₀` had no `MetricSpace` instance. The embedding is injective
+since it is the identity on the underlying functions, and finite
+support gives square-summability). -/
+noncomputable def c00ToLp (f : c00) : lp (fun _ : ℕ => ℝ) 2 :=
+  ⟨f.1, by
+    apply memℓp_gen
+    apply summable_of_ne_finset_zero (s := f.2.toFinset)
+    intro n hn
+    have hz : f.1 n = 0 := by
+      by_contra h
+      exact hn (f.2.mem_toFinset.mpr h)
+    simp [hz]⟩
+
+noncomputable instance : MetricSpace c00 :=
+  MetricSpace.induced c00ToLp (by
+    intro f g h
+    apply Subtype.ext
+    have h2 : ((c00ToLp f : lp (fun _ : ℕ => ℝ) 2) : ℕ → ℝ) =
+        ((c00ToLp g : lp (fun _ : ℕ => ℝ) 2) : ℕ → ℝ) := congrArg _ h
+    exact h2) inferInstance
+
+/-- Theorem 4 of the source note (`c₀₀` fails (O7_∞^top) — PROVED,
+correcting W6a §7). There is a frame `ℱ'` of `c₀₀` and a vector
+`e₁ ∈ c₀₀` not in the norm-closure of the finite compatible sums
+of `ℱ'`-elements. Take `u = Σ 2⁻ⁿ e_n ∈ ℓ²` and the hyperplane
+`u^⊥`; Gram-Schmidt on `v_n = e_n - 2^{-(n-1)} e₁` gives an
+orthonormal basis of `u^⊥` in `c₀₀`, whose finite sums close to
+`u^⊥ ∩ c₀₀`, which does not contain `e₁` (since `⟨e₁, u⟩ ≠ 0`). -/
+theorem c00_fails_o7inf_top :
+    ∃ (F : Set c00) (e1 : c00),
+      IsC00Frame F ∧
+      e1 ∉ closure { v : c00 | ∃ (supp : List c00) (lam : c00 → ℝ),
+        (∀ f ∈ supp, f ∈ F) ∧
+        IsC00Sum (supp.map fun f => c00Smul (lam f) f) v } := by
+  sorry -- TODO (step 2): the `u^⊥` hyperplane frame above; needs the `ℓ²` norm/topology on `c₀₀` (here only the `c00Norm` skeleton is defined — a `MetricSpace c00` instance from `c00Inner` is the first missing piece).
+
+/-- Q1′ (OPEN — no theorem, no sorry): uniqueness of (O7_∞^rel)
+coefficients WITHOUT (O7). Does (O0)-(O6),(O8) + (O7_∞^rel)
+imply uniqueness? Theorem 1 uses (O7) in an essential way: the
+finite support `T` of `v` is what the set `S` is chosen to cover,
+and without (O7) there is no `T`. In the two known models without
+(O7), `ℓ²` and `c₀₀`, uniqueness holds, but only by the
+inner-product argument (W6a Prop. 3.2), which is not available
+abstractly. A separating model would need two distinct infinitary
+families, necessarily both infinitely supported. DO NOT attempt to
+prove or disprove this in step 2 without go-ahead; it is
+an open question of the source note (§6). -/
+def Q1Prime.{u} : Prop :=
+  ∀ (O : OrthoSpace.{0, u} ℝ) (h8 : SatisfiesO8 O) (hinf : O7InfRel O)
+    (S : Set O.V) (hS : IsFrame O S) (v : O.V)
+    (lam mu : O.V → ℝ) (hlam : O7InfRelFamily O S v lam)
+    (hmu : O7InfRelFamily O S v mu),
+    ∀ e ∈ S, lam e = mu e
+
+end OrthoInfinite

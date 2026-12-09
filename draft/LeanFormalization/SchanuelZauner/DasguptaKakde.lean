@@ -1,0 +1,335 @@
+import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
+import Mathlib.Data.Fin.VecNotation
+import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+import Mathlib.LinearAlgebra.FiniteDimensional.Defs
+import Mathlib.LinearAlgebra.Dual.Defs
+import Mathlib.Algebra.Module.Submodule.Lattice
+import Mathlib.Data.Nat.Notation
+import LeanFormalization.SchanuelZauner.RoyEquivalences
+
+/-!
+# The Dasgupta–Kakde Matrix Coefficient Conjecture (MCC)
+
+DRAFT — not compiled, not imported by the project root. Do NOT build or load
+this file until approval is given for processing the Mathlib snapshot
+(see `~/workspace/lean-formalization/STATUS.md`). It is a text draft only:
+no Lean process has touched it.
+
+Source (taken as given; the primary literature was NOT re-read for this file):
+`~/workspace/transcendence/analysis-roy-matrix.md` (2026-11-13), §§1, 5.
+Backlog: `~/workspace/lean-formalization/BACKLOG.md` §1F, rank 98 (column (b)).
+
+## Contents
+
+* `MCC n` / `MatrixCoefficientConjecture` (Conj. 1.2): a singular `n × n`
+  matrix of logarithms has a vanishing rational matrix coefficient.
+* `PadicMCC`: the `p`-adic version, with the `p`-adic logarithm space `ℒ_p`
+  taken as an explicit hypothesis variable over an abstract field `K`
+  (no `p`-adic machinery is built here).
+* Thm 2.2 (Roy's linear-algebra lemma), Thm 2.1 (SRC ⟹ MCC),
+  `MCC 2 ⟺ FourExponentials`, Thm 3.1 (`p`-adic MCC ⟹ Leopoldt),
+  Thm 3.2 (`p`-adic MCC ⟹ Gross–Kuz'min), and the trivial `n = 1` case.
+
+## Caveats carried over from the note (recorded, not re-verified)
+
+* MCC is OPEN: no unconditional case beyond the trivial `n = 1` is proved.
+  In particular `MCC₂` (Four Exponentials) is not proved, and no case
+  `n ≥ 2` is proved.
+* The converse (MCC ⟹ SRC) is not proved and not claimed. MCC is a strict
+  weakening in the direction proved; whether it is strictly weaker as a
+  statement is unknown.
+* The proposed strategy's construction step `(w) ⟹ (m)` — producing a
+  polynomial of BK-degree `< Nⁿ` vanishing on `X(nN)` from a rank
+  deficiency of 1 — is explicitly unknown in Dasgupta–Kakde 2024
+  ("we do not know how to prove this statement"); only `(m) ⟹ (o)`
+  (Thm 6.1) is proved. That step is NOT attempted here.
+* The naive generalisation of Four Exponentials to arbitrary `n` is FALSE:
+  the skew-symmetric `3 × 3` matrix with determinant `0` identically gives
+  a singular matrix of logarithms with ℚ-independent rows and columns.
+  MCC is designed to hold in that example (one zero coefficient, not a
+  zero block).
+* The `n = 2` equivalence is asserted in the paper ("it is easily seen to
+  be equivalent"); the argument here follows the note §5.1.
+* For Thms 3.1/3.2, the class-field / Iwasawa machinery (regulator matrices,
+  isotypic decomposition by the regular representation, Frobenius group
+  determinant, Minkowski unit) is NOT built. It enters as explicit
+  hypotheses (the isotypic-compression predicate, the Frobenius determinant
+  step, and the Minkowski-unit input). The first missing lemma is the
+  isotypic compression + Minkowski unit input (see the comments at
+  `padic_mcc_implies_leopoldt` / `padic_mcc_implies_gross_kuzmin`).
+
+## Status
+
+Every `sorry` below carries a `-- TODO (step 2):` comment naming what is
+missing. `mcc_one`, the easy direction of the `n = 2` equivalence, and the
+Leopoldt / Gross–Kuz'min implications (given the packaged hypotheses) are
+attempted as real proofs; the rest are statements with `sorry` + TODO.
+-/
+
+/-- Conjecture 1.2 (Matrix Coefficient Conjecture, MCC; Dasgupta–Kakde 2024,
+first stated in Dasgupta 2023, §6, Conj. 6.1), at size `n`: if `M ∈ Mₙ(ℒ)`
+is singular, then there are nonzero rational vectors `w, v` with
+`wᵀ M v = 0`. Clearing denominators, `w, v` may be taken in `ℤⁿ`. -/
+-- OPEN: no unconditional case beyond the trivial `n = 1` is proved.
+def MCC (n : ℕ) : Prop :=
+  ∀ M : Matrix (Fin n) (Fin n) ℂ,
+    (∀ i j, M i j ∈ logAlgebraic) →
+    M.det = 0 →
+    ∃ w v : Fin n → ℚ, w ≠ 0 ∧ v ≠ 0 ∧
+      ∑ i, ∑ j, (w i : ℂ) * M i j * (v j : ℂ) = 0
+
+/-- The Matrix Coefficient Conjecture (all `n`). -/
+-- OPEN: see `MCC`.
+def MatrixCoefficientConjecture : Prop := ∀ n, MCC n
+
+/-- The `p`-adic Matrix Coefficient Conjecture, for an abstract field `K`
+standing in for `ℂ_p` and `Lp` standing in for `ℒ_p = {log_p(x)}`, the
+`p`-adic logarithm space. `Lp` is an explicit hypothesis variable; no
+`p`-adic logarithm, `p`-adic field, or Iwasawa machinery is built here. -/
+-- OPEN: parallel to the complex case, not easier; of interest for Leopoldt
+-- and Gross–Kuz'min (Thms 3.1/3.2 below).
+def PadicMCC (K : Type*) [Field K] [CharZero K] (Lp : Submodule ℚ K) : Prop :=
+  ∀ (n : ℕ) (M : Matrix (Fin n) (Fin n) K),
+    (∀ i j, M i j ∈ Lp) →
+    M.det = 0 →
+    ∃ w v : Fin n → ℚ, w ≠ 0 ∧ v ≠ 0 ∧
+      ∑ i, ∑ j, (w i : K) * M i j * (v j : K) = 0
+
+/-- Theorem 2.2 (Roy, proof communicated to Dasgupta–Kakde): if `F` is an
+infinite field, `V` finite-dimensional over `F`, and `E ⊆ End(V)` a subspace
+all of whose elements are singular, then there are nonzero `v ∈ V` and
+`w ∈ V*` with `⟨w, A v⟩ = 0` for all `A ∈ E`. -/
+theorem roy_linear_algebra_lemma
+    {F : Type*} [Field F] [Infinite F]
+    {V : Type*} [AddCommGroup V] [Module F V] [FiniteDimensional F V]
+    (E : Submodule F (Module.End F V))
+    (hE : ∀ A ∈ E, ¬ IsUnit A) :
+    ∃ v : V, ∃ w : Module.Dual F V, v ≠ 0 ∧ w ≠ 0 ∧
+      ∀ A ∈ E, w (A v) = 0 := by
+  -- TODO (step 2): needs the induction on `dim V` sketched in the note
+  -- (§5.1): diagonalise a nonzero `A ∈ E`, and use that `det (A t + B) ≡ 0`
+  -- forces the complementary block of every `B ∈ E` to be singular.
+  -- The diagonalisation step is the hard part in Lean (it passes through
+  -- an eigenvalue over an extension / the algebraic closure).
+  sorry
+
+/-- Theorem 2.1 (Dasgupta–Kakde 2024): the Structural Rank Conjecture
+implies the Matrix Coefficient Conjecture. -/
+theorem src_implies_mcc :
+    StructuralRankConjecture → MatrixCoefficientConjecture := by
+  intro hSRC n M hM hdet
+  -- TODO (step 2): needs the argument in the note (§5.1). Write
+  -- `M = Σ Mᵢ λᵢ` with `λᵢ` a ℚ-basis of the span of the entries of `M`
+  -- and `Mᵢ ∈ Mₙ(ℚ)`; let `E` be the ℚ-span of the `Mᵢ`. SRC says the
+  -- generic matrix has rank `< n`, so every element of `E` is singular;
+  -- `roy_linear_algebra_lemma` then gives `w, v` annihilating all of `E`,
+  -- in particular `wᵀ M v = 0`.
+  sorry
+
+/-- The Four Exponentials conjecture (Schneider 1957, Problem 1), in the
+matrix form used in the note (§5.1): a singular `2 × 2` matrix of logarithms
+has a rational row dependence or a rational column dependence. In classical
+form: if `x₁, x₂` are ℚ-linearly independent and `y₁, y₂` are ℚ-linearly
+independent, then one of `e^{xᵢ yⱼ}` is transcendental. -/
+-- OPEN: since Schneider 1957.
+def FourExponentials : Prop :=
+  ∀ M : Matrix (Fin 2) (Fin 2) ℂ,
+    (∀ i j, M i j ∈ logAlgebraic) → M.det = 0 →
+    (∃ w : Fin 2 → ℚ, w ≠ 0 ∧ ∀ j, ∑ i, (w i : ℂ) * M i j = 0) ∨
+    (∃ v : Fin 2 → ℚ, v ≠ 0 ∧ ∀ i, ∑ j, M i j * (v j : ℂ) = 0)
+
+/-- `n = 2`: MCC is equivalent to Four Exponentials (Dasgupta–Kakde 2024,
+§2; "it is easily seen to be equivalent"). -/
+theorem mcc_two_iff_four_exponentials : MCC 2 ↔ FourExponentials := by
+  constructor
+  · intro h M hM hdet
+    obtain ⟨w, v, hw, hv, hwv⟩ := h M hM hdet
+    -- Expand the determinant and the bilinear sum.
+    have hdet2 : M 0 0 * M 1 1 - M 0 1 * M 1 0 = 0 := by
+      rw [Matrix.det_fin_two] at hdet
+      exact hdet
+    simp only [Fin.sum_univ_two] at hwv
+    -- `a, b` are the two components of `M v`.
+    set a : ℂ := M 0 0 * (v 0 : ℂ) + M 0 1 * (v 1 : ℂ) with ha_def
+    set b : ℂ := M 1 0 * (v 0 : ℂ) + M 1 1 * (v 1 : ℂ) with hb_def
+    have hwv' : (w 0 : ℂ) * a + (w 1 : ℂ) * b = 0 := by
+      rw [ha_def, hb_def]
+      linear_combination hwv
+    -- `det M = 0` gives the two proportionality relations between `a, b`
+    -- and the rows of `M`.
+    have hI : a * M 1 0 = b * M 0 0 := by
+      rw [ha_def, hb_def]
+      linear_combination -(v 1 : ℂ) * hdet2
+    have hII : a * M 1 1 = b * M 0 1 := by
+      rw [ha_def, hb_def]
+      linear_combination (v 0 : ℂ) * hdet2
+    by_cases ha : a = 0
+    · by_cases hb : b = 0
+      · -- `M v = 0`: the column dependence, with the same `v`.
+        right
+        refine ⟨v, hv, ?_⟩
+        intro i
+        fin_cases i
+        · simp only [Fin.sum_univ_two]
+          rw [ha_def] at ha
+          exact ha
+        · simp only [Fin.sum_univ_two]
+          rw [hb_def] at hb
+          exact hb
+      · -- `a = 0`, `b ≠ 0`: the first row vanishes, so `w' = (1, 0)` works.
+        left
+        have hM00 : M 0 0 = 0 := by
+          rw [ha, zero_mul] at hI
+          exact (mul_eq_zero.mp hI.symm).resolve_left hb
+        have hM01 : M 0 1 = 0 := by
+          rw [ha, zero_mul] at hII
+          exact (mul_eq_zero.mp hII.symm).resolve_left hb
+        refine ⟨![1, 0], ?_, ?_⟩
+        · intro h0
+          have h00 := congrFun h0 0
+          simp at h00
+        · intro j
+          fin_cases j <;> simp [Fin.sum_univ_two, hM00, hM01]
+    · -- `a ≠ 0`: then `w 1 ≠ 0`, and `b = t * a` with
+      -- `t = -w 0 / w 1 ∈ ℚ`, so the second row is `t` times the first:
+      -- the row dependence.
+      have hw1 : (w 1 : ℂ) ≠ 0 := by
+        intro hw1
+        have hw0 : (w 0 : ℂ) = 0 := by
+          rw [hw1, zero_mul, add_zero] at hwv'
+          exact (mul_eq_zero.mp hwv').resolve_right ha
+        apply hw
+        funext i
+        fin_cases i
+        · exact_mod_cast hw0
+        · exact_mod_cast hw1
+      have hba : b = (-(w 0 : ℂ) / (w 1 : ℂ)) * a := by
+        field_simp
+        linear_combination hwv'
+      have hM10 : M 1 0 = (-(w 0 : ℂ) / (w 1 : ℂ)) * M 0 0 := by
+        have h : a * M 1 0 = a * ((-(w 0 : ℂ) / (w 1 : ℂ)) * M 0 0) := by
+          rw [hI, hba]; ring
+        exact mul_left_cancel₀ ha h
+      have hM11 : M 1 1 = (-(w 0 : ℂ) / (w 1 : ℂ)) * M 0 1 := by
+        have h : a * M 1 1 = a * ((-(w 0 : ℂ) / (w 1 : ℂ)) * M 0 1) := by
+          rw [hII, hba]; ring
+        exact mul_left_cancel₀ ha h
+      left
+      refine ⟨![-(w 0 / w 1), -1], ?_, ?_⟩
+      · intro h0
+        have h11 := congrFun h0 1
+        simp at h11
+      · intro j
+        fin_cases j
+        · simp only [Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one]
+          push_cast
+          rw [hM10]; ring
+        · simp only [Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one]
+          push_cast
+          rw [hM11]; ring
+  · intro h M hM hdet
+    rcases h M hM hdet with ⟨w, hw, hwM⟩ | ⟨v, hv, hvM⟩
+    · -- Row dependence `wᵀ M = 0` gives `wᵀ M v = 0` for any `v ≠ 0`.
+      refine ⟨w, ![1, 0], hw, ?_, ?_⟩
+      · intro h0
+        have h00 := congrFun h0 0
+        simp at h00
+      · have h0 := hwM 0
+        simp only [Fin.sum_univ_two] at h0
+        simpa [Fin.sum_univ_two] using h0
+    · -- Column dependence `M v = 0` gives `wᵀ M v = 0` for any `w ≠ 0`.
+      refine ⟨![1, 0], v, ?_, hv, ?_⟩
+      · intro h0
+        have h00 := congrFun h0 0
+        simp at h00
+      · have h0 := hvM 0
+        simp only [Fin.sum_univ_two] at h0
+        simpa [Fin.sum_univ_two] using h0
+
+/-- The common core of Thms 3.1 and 3.2: given the `p`-adic MCC and the
+packaged class-field input — (i) a singular regulator factors through a
+singular isotypic compression (Frobenius group determinant), (ii) every
+isotypic compression has its entries in `ℒ_p`, (iii) the Minkowski-unit
+input, i.e. no vanishing rational matrix coefficient can occur in an
+isotypic compression — the regulator is invertible (full rank). -/
+theorem padic_mcc_implies_regulator_full_rank
+    {K : Type*} [Field K] [CharZero K] (Lp : Submodule ℚ K)
+    {r : ℕ} (R : Matrix (Fin r) (Fin r) K)
+    (IsCompression : Matrix (Fin r) (Fin r) K → Matrix (Fin r) (Fin r) K → Prop)
+    (hSLp : ∀ S, IsCompression R S → ∀ i j, S i j ∈ Lp)
+    (hFrobenius : R.det = 0 → ∃ S, IsCompression R S ∧ S.det = 0)
+    (hMinkowski : ∀ S, IsCompression R S →
+      ∀ w v : Fin r → ℚ, w ≠ 0 → v ≠ 0 →
+        (∑ i, ∑ j, (w i : K) * S i j * (v j : K)) ≠ 0)
+    (hPadic : PadicMCC K Lp) :
+    R.det ≠ 0 := by
+  intro hdet
+  obtain ⟨S, hS, hSdet⟩ := hFrobenius hdet
+  obtain ⟨w, v, hw, hv, hwv⟩ := hPadic r S (hSLp S hS) hSdet
+  exact hMinkowski S hS w v hw hv hwv
+
+/-- Theorem 3.1 (Dasgupta–Kakde 2024): `p`-adic MCC implies Leopoldt's
+conjecture. Here `R` is the Leopoldt regulator matrix (entries in `ℒ_p`),
+and `IsCompression` is the isotypic compression onto the `G_∞`-fixed
+subspace (decomposition by the regular representation). The conclusion is
+the regulator's invertibility, i.e. full rank `r`.
+
+First missing lemma (step 2): the isotypic compression + Minkowski-unit
+input — that the compression exists with entries in `ℒ_p`, that the
+Frobenius determinant step holds, and that the only ℚ-relation among the
+`log_p σ(u)` is that their sum is `0` (Minkowski unit) together with
+irreducibility of `π`, so a vanishing coefficient contradicts it. -/
+theorem padic_mcc_implies_leopoldt
+    {K : Type*} [Field K] [CharZero K] (Lp : Submodule ℚ K)
+    {r : ℕ} (R : Matrix (Fin r) (Fin r) K)
+    (IsCompression : Matrix (Fin r) (Fin r) K → Matrix (Fin r) (Fin r) K → Prop)
+    (hR : ∀ i j, R i j ∈ Lp)
+    (hSLp : ∀ S, IsCompression R S → ∀ i j, S i j ∈ Lp)
+    (hFrobenius : R.det = 0 → ∃ S, IsCompression R S ∧ S.det = 0)
+    (hMinkowski : ∀ S, IsCompression R S →
+      ∀ w v : Fin r → ℚ, w ≠ 0 → v ≠ 0 →
+        (∑ i, ∑ j, (w i : K) * S i j * (v j : K)) ≠ 0)
+    (hPadic : PadicMCC K Lp) :
+    R.det ≠ 0 :=
+  padic_mcc_implies_regulator_full_rank Lp R IsCompression hSLp hFrobenius
+    hMinkowski hPadic
+
+/-- Theorem 3.2 (Dasgupta–Kakde 2024): `p`-adic MCC implies the
+Gross–Kuz'min conjecture. Same shape as Thm 3.1, with `IsCompression`
+the isotypic compression onto the `G_𝔭`-fixed subspace instead of the
+`G_∞`-fixed one.
+
+First missing lemma (step 2): the isotypic compression + Minkowski-unit
+input for the Gross–Kuz'min regulator, as in `padic_mcc_implies_leopoldt`. -/
+theorem padic_mcc_implies_gross_kuzmin
+    {K : Type*} [Field K] [CharZero K] (Lp : Submodule ℚ K)
+    {r : ℕ} (R : Matrix (Fin r) (Fin r) K)
+    (IsCompression : Matrix (Fin r) (Fin r) K → Matrix (Fin r) (Fin r) K → Prop)
+    (hR : ∀ i j, R i j ∈ Lp)
+    (hSLp : ∀ S, IsCompression R S → ∀ i j, S i j ∈ Lp)
+    (hFrobenius : R.det = 0 → ∃ S, IsCompression R S ∧ S.det = 0)
+    (hMinkowski : ∀ S, IsCompression R S →
+      ∀ w v : Fin r → ℚ, w ≠ 0 → v ≠ 0 →
+        (∑ i, ∑ j, (w i : K) * S i j * (v j : K)) ≠ 0)
+    (hPadic : PadicMCC K Lp) :
+    R.det ≠ 0 :=
+  padic_mcc_implies_regulator_full_rank Lp R IsCompression hSLp hFrobenius
+    hMinkowski hPadic
+
+/-- The trivial `n = 1` case of MCC: a `1 × 1` singular matrix is `(0)`,
+so `w = v = 1` works. This is the only unconditional case of MCC proved
+in the literature (note §5.1). -/
+theorem mcc_one : MCC 1 := by
+  intro M hM hdet
+  refine ⟨fun _ => 1, fun _ => 1, ?_, ?_, ?_⟩
+  · intro h
+    have h0 := congrFun h 0
+    simp at h0
+  · intro h
+    have h0 := congrFun h 0
+    simp at h0
+  · have h00 : M 0 0 = 0 := by
+      rw [Matrix.det_fin_one] at hdet
+      exact hdet
+    simp only [Fin.sum_univ_one]
+    simp [h00]
