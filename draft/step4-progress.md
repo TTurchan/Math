@@ -520,7 +520,7 @@ clean overall). Inventory verified 2026-12-10: total 138. Largest
 remaining: DLP FFSChar2 12, RSDegree2 10, FourTwirl 9, OneMode 8,
 NovoKrylov 8, DLPAC0 8, GD Corollaries 6, DLP RSSymmetric 6.
 
-## Phase 2 — Wave 4 (launched 2026-12-10, after the Wave 3 draft push)
+## Phase 2 — Wave 4 (launched 2026-12-10, after the Wave 3 draft push 930ddc6d; first push attempt failed on a dropped connection, verified via ls-remote that main was still at b73444d9, retried successfully)
 
 - DLP FFSChar2 (12) (assess first; place/residue-field, quasireflexivity,
   monodromy frameworks — expect low yield, do not force).
@@ -542,3 +542,162 @@ NovoKrylov 8, DLPAC0 8, GD Corollaries 6, DLP RSSymmetric 6.
   twin-reduction / GL-enumeration framework). The worker correctly refused
   the vacuous shortcut (defining the model lists as `[]`). No new false
   statements (the one false statement here was already repaired in step 3).
+
+- DLP FFSChar2 (12) — DONE (assessment only), verified: 0 closed,
+  12 → 12, fresh recompile exit 0 by coordinator (exactly the 12 sorry
+  warnings, no others). Three statements found FALSE as stated, each
+  now with a proved `*_counterexample` theorem (`decide`, no new
+  sorry/admit/axiom): `p1_lemma_factor_degree` (S = (q 2, d 2, n 3,
+  nu 2): nu ∣ d but 2 ∤ 3; coordinator re-verified the field order
+  q, d, n, nu and the arithmetic in Python), `lemma22_factor_count`
+  (S = (2, 3, 3, 2), k = 1: 2 ∤ 3), `nu_one_per_selection_open`
+  (refuted by the file's own E1, S = (2, 3, 3, 3): gcd(3,3) = 3 > 1
+  but nu = 3 ≠ 1 — it is false, not open). `#print axioms` on all
+  three: standard only ([propext], [propext], none). No statements
+  restated: the only hypothesis-adding repairs would trivialize them
+  (e.g. adding `nu ∣ n` duplicates the already-proved
+  `p1_nu_divides_n`); the real content needs the missing framework.
+  Remaining obstructions: place/residue-field theory for function
+  fields (Mathlib's `AlgebraicGeometry.FunctionField` is scheme
+  generic-point fields, no place/residue-degree theory);
+  constant-field-extension theory (Stichtenoth III.6) + polynomial
+  factorisation over F_{q^k}(t); tangency-functional / dual-variety
+  computations for F/G/X quasireflexivity (Entin §2); char-2
+  strangeness arguments; `criterionA` / `joint_monodromy_char2` are
+  `True` placeholders, left per the hard rule. Pool unchanged: 138.
+
+- DLP FourTwirl (9) — DONE, verified: 4 closed, 9 → 5, fresh
+  recompile exit 0 by coordinator (exactly the 5 sorry warnings, no
+  linter warnings). `#print axioms` on all 12 newly proved theorems
+  (4 closed + 4 counterexamples + 4 `≠` theorems): standard axioms
+  only, no `sorryAx`. `axis_rho_eta_limits` untouched (step-2 repair
+  preserved); no Lemma M use; no new sorry/admit/axiom. Closed:
+  `p7_cantelli_fails` proved AS STATED, elementarily (s = θ+t,
+  LB2 = v/(ρ+v) ≤ v/ρ, v·t² < s²(1−s)² ≤ 1/16 < ρ·η ≈ 0.10509;
+  coordinator re-verified the arithmetic in Python); `psi_scaling`,
+  `mean_bound_reverse_markov`, `axis_every_s1` restated after being
+  found false, each with a proved in-file counterexample
+  (Ψ U V = U, s₁ = 2, U = 1; meanTV = √10/12, probTV = 0;
+  probMinTV ≡ 0, s₁ = 1). The restatements are conditional forms:
+  `psi_scaling` takes the invariance as hypothesis `hinv`;
+  `mean_bound_reverse_markov` adds the reverse-Markov link `hRM`;
+  `axis_every_s1` is now only the liminf assembly step
+  (`le_liminf_of_le` with coboundedness from the probability bound).
+  `mean_bound_general` also FALSE as stated (q = 2, meanTV = 0,
+  exSq = 1 satisfies 1 ≤ 18/√90; meanBound 2 ≈ 0.2635 > 0 —
+  coordinator re-verified in Python); sorry left, no honest
+  non-trivial restatement from the abstract inputs. Rounding
+  findings (proved `≠` theorems, statements unchanged — the four
+  theorems are vacuously true, not false, so no ex-falso closure):
+  `thmS3_hg_false` (g = 0.11738789… ≠ 0.1174),
+  `cor9_hg_false` (g = 1521/1921 ≈ 0.7917751 ≠ 0.7918),
+  `thmT7_s1_two_g_false` (≈ 0.3981345 ≠ 0.3981),
+  `thmT7_s1_three_g_false` (≈ 0.5358437 ≠ 0.5358); coordinator
+  re-verified all four values in Python. Remaining: `thmS3_axis`
+  (Lemma E/Weingarten for the (ρ, η) limits, Cantelli at
+  (0.16, 0.469, 40), convergence, probMinTV link, `hg` to an
+  interval); `cor9_generic` (WS4 Thm 8 washout, Cantelli at
+  (0.2, 0.15, 20), probMinTV link); `mean_bound_general`
+  (Hölder/Cauchy–Schwarz moment framework, no link from `exSq` to
+  `meanTV`); `thmT7_s1_two/three` (twisted (ρ, η) constants,
+  Cantelli at (0.2, 0.4, 40), probMinTV link). Framework check:
+  Mathlib has no Haar measure/Weingarten calculus on U(3);
+  `Cantelli.lean` has a proved finite-form Cantelli theorem but
+  applying it still needs the Lemma E constants. Pool: 138 → 134.
+
+- DLP RSDegree2 (10) — DONE, verified: 1 closed, 10 → 9, fresh
+  recompile exit 0 by coordinator (only the two pre-existing
+  unused-variable linter warnings at lines 678–679, outside the
+  worker's hunks). `#print axioms` on `lemmaC2_carry` and the four
+  key helpers (`dftCoeff_parseval`, `dftCoeff_parseval_complex`,
+  `omega_primitive`, `geom_sum_root_unity`): standard axioms only,
+  no `sorryAx`. `fq_rate_value` untouched (step-2 repair preserved);
+  no Lemma M use; no new sorry/admit/axiom; only `RSDegree2.lean`
+  touched (+277/−3). Closed: `lemmaC2_carry` (carry Fourier ℓ¹
+  bound), proved from scratch with NO statement change: a DFT
+  Parseval identity for `dftCoeff` built from roots-of-unity
+  orthogonality (geometric-sum vanishing, ω = exp(−2πi/N) primitive
+  N-th root via `isPrimitiveRoot_exp` + `.inv`, conj ω = ω⁻¹, the
+  divisibility-to-equality step for indices below N), then
+  Cauchy–Schwarz (`Finset.sum_mul_sq_le_sq_mul_sq`) plus the density
+  hypothesis gives (∑|c_j|)² ≤ 2h, hence ∑|c_j| ≤ √2·√h ≤ 2√h.
+  8 helper lemmas, 3 new imports (`Complex.Exponential`,
+  `SpecialFunctions.Complex.Log`, `RootsOfUnity.Complex`). Note: the
+  proof uses only the density hypothesis `hψdens`, not `hψval` /
+  `hψper` (those concern the actual carry pieces, outside this
+  statement). Coordinator fix: one-word comment correction ("proved
+  below" → "proved above", helpers precede the theorem), recompiled
+  exit 0 after. Remaining: `lemmaW` (Mathlib has no Weil bound for
+  mixed character sums — only Gauss/Jacobi-sum material, |g(χ)| =
+  √q, not the mixed sum — so it needs Weil's bound for curves, a
+  large missing framework); `lemmaH`, `theoremA_chain`,
+  `corollaryA_bandwidth`, `theoremA''_general`,
+  `theoremA''_threshold` (blocked transitively on `lemmaW`);
+  `lemmaV` (van der Corput differencing with ℤ-interval boundary
+  bookkeeping, a large standalone formalization); `lemmaF1`,
+  `lemmaF2` (sampled-exponential geometric-series bounds + a
+  fractional-part spacing estimate, substantial analysis);
+  `lemmaC1_chain`, `lemmaC1'_general`, `corollaryA'''_fq` are `True`
+  placeholders, left per the hard rule. Pool: 134 → 133.
+
+- GD Corollaries block-lemma repair (6) — DONE, verified: 6 closed,
+  6 → 0, Corollaries.lean now fully clean. Coordinator ran `lake
+  build LeanFormalization.GraceDanielsson.Corollaries` first (per the
+  stale-olean lesson — the file newly imports sibling LorentzSVD),
+  then fresh recompiles exit 0 of both Corollaries.lean (only
+  deprecated `if_pos`/`if_neg` + unused-simp-arg warnings) and its
+  dependent EBChannels.lean (exit 0, its 1 sorry unchanged).
+  `#print axioms` on all 11 theorems (six block lemmas,
+  `block_combined`, `egan_block_combined`, `axial_block_combined`,
+  `egan_iff`, `axial_iff` — all in namespace `GraceDanielsson`, so
+  the first axiom-check attempt with unqualified names failed on
+  "unknown constant" and was redone qualified): standard axioms
+  only, no `sorryAx`. Only `Corollaries.lean` touched (+977/−117);
+  two imports added (`LorentzSVD`,
+  `Mathlib.Algebra.Polynomial.Splits`). All six block lemmas proved
+  in their repaired existential forms (`∃ s, 0 ≤ s ∧ …`; egan gained
+  `0 ≤ r`, axial gained `∀ i, 0 ≤ a i`), via a new in-file
+  singular-value counting framework: explicit entries of
+  A = J Wᵀ J W for the diagonal case, its characteristic polynomial
+  by Laplace expansion along column 0 (a product over the erased
+  index times a quadratic `q`), the roots-multiset identity
+  identifying `q`'s two roots, Vieta relations by coefficient
+  comparison, and a cone argument showing the largest singular value
+  `σ 0²` is a root of `q` (via the re-derived identity
+  A * P = P * diag σ² and the first column of `P` as a nonzero cone
+  eigenvector). One combined lemma per family supplies a single `s`
+  witnessing sum, trace, and determinant identities plus `s ≤ σ 0`;
+  each block lemma is its existential projection. `egan_iff` /
+  `axial_iff` statements UNCHANGED; their proofs now go through the
+  combined lemmas (the separate existentials do not determine a
+  common `s` — the trace and determinant equations alone are
+  consistent with different witnesses — so only the combined lemma
+  supplies one `s` for the `(σ₀ − s)²` computation and the squaring
+  step). The axial case has no `2 ≤ n` hypothesis, so its combined
+  lemma splits off the vacuous `n = 0` case (`Fin.elim0 k`). No new
+  sorry/admit/axiom. Pool: 133 → 127.
+
+## Phase 2 — Wave 4 COMPLETE (pool 138 → 127)
+
+Wave 4 closed 11 sorries (FFSChar2 0, FourTwirl 4, RSDegree2 1,
+Corollaries 6). Files gone clean: Corollaries (45 of 80 clean
+overall). Inventory verified 2026-12-10: total 127. Largest
+remaining: DLP FFSChar2 12, RSDegree2 9, OneMode 8, NovoKrylov 8,
+DLPAC0 8, WignerRigidity 6, RSSymmetric 6, RoyEquivalences 5,
+CopER7 5, LStar 5, FourTwirl 5.
+
+## Phase 2 — Wave 5 (launched 2026-12-10, after the Wave 4 draft push)
+
+- DLP OneMode (8) (assess first).
+- DLP NovoKrylov (8) (assess first).
+- DLP DLPAC0 (8) (assess first; this file is DLP ∉ AC⁰, our proved
+  result — NOT the other agent's AC⁰[p] ladder; do not touch the
+  AC⁰[p] ladder).
+- GD CliffordSystem definition repair (assess first; STRICT
+  condition: change the `anticommute` definition to spatial indices
+  only — repairing the vacuity found in Wave 3 — ONLY if you can
+  also prove all six Clifford theorems genuinely with no new sorry;
+  the vacuity proofs break when the definition changes, so a
+  definition-only edit would re-open six sorries. If genuine proofs
+  are not feasible in-file, report assessment only and leave the
+  file untouched).

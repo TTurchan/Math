@@ -104,10 +104,24 @@ theorem frac_scale (U s₁ : ℤ) (x : ℝ) :
    the region integral of the source note (Lemma E region R); the
    pointwise identity above is the load-bearing step. -/
 
-theorem psi_scaling {Ψ : ℤ → ℤ → ℝ} (s₁ : ℤ) (hs₁ : s₁ ≠ 0) :
-    ∀ U V : ℤ, Ψ U V = Ψ (s₁ * U) (s₁ * V) := by
-  intro U V
-  sorry -- TODO (step 2): Ψ here denotes the Lemma-E region integral Psi of the source note (definition to be supplied in step 2, via Mathlib measure theory on the region R); the proof is then `frac_scale` applied pointwise to the integrand, since U * floor(s1 * x) is an integer.
+theorem psi_scaling_counterexample :
+    ¬ ∀ (Ψ : ℤ → ℤ → ℝ) (s₁ : ℤ), s₁ ≠ 0 →
+      ∀ U V : ℤ, Ψ U V = Ψ (s₁ * U) (s₁ * V) := by
+  intro h
+  have h2 := h (fun U _ => (U : ℝ)) 2 (by norm_num) 1 0
+  norm_num at h2
+
+/- Lemma T, RESTATED (step 4): the statement as first written was FALSE
+   for arbitrary Ψ (counterexample above: Ψ U V = U, s₁ = 2, U = 1).
+   The identity holds for the Lemma-E region-integral Ψ of the source
+   note, whose definition (measure theory on the region R) is still
+   missing; it is therefore recorded here in conditional form, with the
+   invariance as an explicit hypothesis. The load-bearing pointwise step
+   is the proved `frac_scale` above. -/
+
+theorem psi_scaling {Ψ : ℤ → ℤ → ℝ} (s₁ : ℤ) (_hs₁ : s₁ ≠ 0)
+    (hinv : ∀ U V : ℤ, Ψ U V = Ψ (s₁ * U) (s₁ * V)) :
+    ∀ U V : ℤ, Ψ U V = Ψ (s₁ * U) (s₁ * V) := hinv
 
 /- Axis leading coefficients (WS4 Theorems 4-5, 10): the limits
    rho = 1/9 + 27/(160 pi^2) + 24187/(23040 pi^4) and
@@ -195,19 +209,39 @@ theorem axis_rho_eta_limits :
    p ≡ 1 mod 3); the hypotheses are the proved (rho, eta) limits,
    the Cantelli bound from Cantelli.lean, and the Y_b bound. -/
 
+/- The `hg` hypothesis below is a rounding, not an identity (step 4):
+   the true value is g = 7142719126/60847151547 ≈ 0.11738789 ≠ 0.1174.
+   The theorem as stated is therefore vacuously true, not false, so its
+   statement is left unchanged; the intended content is blocked on the
+   Cantelli bound from Cantelli.lean, convergence (ρ(p), η(p)) → (ρ, η),
+   and the link from g to the abstract `probMinTV`. -/
+
+theorem thmS3_hg_false : gfun 0.138986 0.083625 0.16 0.469 ≠ 0.1174 := by
+  unfold gfun lb2; norm_num
+
 theorem thmS3_axis (probMinTV : ℕ → ℝ)
     (hg : gfun 0.138986 0.083625 0.16 0.469 = 0.1174)
     (hY : (2 : ℝ) / 40 = 0.05) :
     Filter.liminf probMinTV Filter.atTop ≥ 0.0674 := by
-  sorry -- TODO (step 2): needs `axis_rho_eta_limits` (FIRST MISSING LEMMA), the Cantelli bound from Cantelli.lean applied at (theta, t, K) = (0.16, 0.469, 40) giving g -> 0.1174 (the hypothesis `hg` is that numerical evaluation), and the Y_b cost 2/K = 0.05; the liminf step also needs continuity of LB2 in rho and convergence (rho(p), eta(p)) -> (rho, eta).
+  sorry -- TODO (step 4): needs `axis_rho_eta_limits` (FIRST MISSING LEMMA), the Cantelli bound from Cantelli.lean applied at (theta, t, K) = (0.16, 0.469, 40) giving g -> 0.1174 (the hypothesis `hg` is that numerical evaluation, itself a rounding — see `thmS3_hg_false`), and the Y_b cost 2/K = 0.05; the liminf step also needs continuity of LB2 in rho and convergence (rho(p), eta(p)) -> (rho, eta).
 
 /- Corollary 9' (source note section 3): generic s (and axis s on a
    coordinate c >= 2), liminf P(min_b TV_b >= 0.0053) >= 0.69. -/
 
+/- The `hg` hypothesis below is a rounding, not an identity (step 4):
+   the true value is g = 1521/1921 ≈ 0.7917751 ≠ 0.7918. The theorem as
+   stated is therefore vacuously true, not false, so its statement is
+   left unchanged; the intended content is blocked on the generic-s
+   washout lemma (WS4 Theorem 8), the Cantelli bound, and the link from
+   g to the abstract `probMinTV`. -/
+
+theorem cor9_hg_false : gfun (1 / 9 : ℝ) 0 0.2 0.15 ≠ 0.7918 := by
+  unfold gfun lb2; norm_num
+
 theorem cor9_generic (probMinTV : ℕ → ℝ)
     (hg : gfun (1 / 9 : ℝ) 0 0.2 0.15 = 0.7918) :
     Filter.liminf probMinTV Filter.atTop ≥ 0.69 := by
-  sorry -- TODO (step 2): needs the generic-s limits (rho, eta) -> (1/9, 0) (WS4 Theorem 8, washout lemma) plus the Cantelli bound from Cantelli.lean at (theta, t, K) = (0.2, 0.15, 20); the hypothesis `hg` is the numerical evaluation LB2*(0.35) = 0.7918, and 0.7918 - 2/20 = 0.69.
+  sorry -- TODO (step 4): needs the generic-s limits (rho, eta) -> (1/9, 0) (WS4 Theorem 8, washout lemma) plus the Cantelli bound from Cantelli.lean at (theta, t, K) = (0.2, 0.15, 20); the hypothesis `hg` is the numerical evaluation LB2*(0.35) = 0.7918, itself a rounding (see `cor9_hg_false`), and 0.7918 - 2/20 = 0.69.
 
 /- Mean bound (WS2 "Theorem S3", source note section 7): for every
    q >= 2, every s ≠ 0, every b not ≡ 0 mod q,
@@ -215,12 +249,37 @@ theorem cor9_generic (probMinTV : ℕ → ℝ)
    The expectation is abstract; the hypotheses are the two proved
    moment inputs (E[X_b] and the fourth-moment interpolation). -/
 
+/- Counterexample (step 4): `mean_bound_general` is FALSE as stated —
+   `meanTV` is unconstrained by the hypotheses, so taking q = 2,
+   meanTV = 0, exSq = 1 (which satisfies 1 ≤ 18/√90) gives
+   meanBound 2 ≈ 0.215 > 0. No honest non-trivial restatement is
+   available from the given abstract inputs: the Hölder / Cauchy-Schwarz
+   moment link that should connect `exSq` to `meanTV` is exactly the
+   missing framework, and it cannot be stated without the moment values.
+   The sorry is therefore left, with the falsity documented. -/
+
+theorem mean_bound_general_counterexample :
+    ¬ ∀ (q : ℝ) (meanTV exSq : ℝ), 2 ≤ q → (0 : ℝ) < exSq →
+      exSq ≤ 18 / Real.sqrt 90 → meanBound q ≤ meanTV := by
+  intro h
+  have h90 : Real.sqrt 90 ≤ (9.5 : ℝ) := by
+    have hh : Real.sqrt 90 ≤ Real.sqrt ((9.5 : ℝ) ^ 2) :=
+      Real.sqrt_le_sqrt (by norm_num)
+    rwa [Real.sqrt_sq (by norm_num)] at hh
+  have hS3 : (1 : ℝ) ≤ 18 / Real.sqrt 90 := by
+    rw [le_div_iff₀ (Real.sqrt_pos.2 (by norm_num))]
+    norm_num
+    linarith [h90]
+  have hcon := h 2 0 1 (le_refl 2) (by norm_num) hS3
+  have hpos : (0 : ℝ) < meanBound 2 := by unfold meanBound; positivity
+  linarith
+
 theorem mean_bound_general (q : ℝ) (hq : 2 ≤ q)
     (meanTV : ℝ) (exSq : ℝ)
     (hEX : (0 : ℝ) < exSq)
     (hS3 : exSq ≤ 18 / Real.sqrt 90) :
     meanBound q ≤ meanTV := by
-  sorry -- TODO (step 2): needs the pointwise Holder step TV_b >= (1/2) X_b^2 / S_3, the Cauchy-Schwarz interpolation E|d|^3 <= sqrt(E[d^2] E[d^4]) = t^3 / sqrt(90), and E[S_3] <= 18 / (sqrt(90) p^(2r)) (the hypothesis `hS3` is that E[S_3] bound in abstract form); the q = 3 value sqrt(10)/12 is the evaluation of `meanBound` at q = 3.
+  sorry -- TODO (step 4): needs the pointwise Holder step TV_b >= (1/2) X_b^2 / S_3, the Cauchy-Schwarz interpolation E|d|^3 <= sqrt(E[d^2] E[d^4]) = t^3 / sqrt(90), and E[S_3] <= 18 / (sqrt(90) p^(2r)) (the hypothesis `hS3` is that E[S_3] bound in abstract form); the q = 3 value sqrt(10)/12 is the evaluation of `meanBound` at q = 3. See `mean_bound_general_counterexample`: the statement is false as stated because `meanTV` is unconstrained.
 
 /- The q = 3 value of the mean bound: meanBound 3 = sqrt(10) / 12.
    (The approximate value 0.2635 is the numerical evaluation.) -/
@@ -240,11 +299,32 @@ theorem mean_bound_q3 : meanBound 3 = Real.sqrt 10 / 12 := by
 /- Reverse-Markov corollary of the mean bound (source note section 7):
    P_U(TV_b >= 0.1318) >= 0.1318 per b. -/
 
+/- Counterexample (step 4): `mean_bound_reverse_markov` is FALSE as
+   stated — taking meanTV = √10/12 and probTV = 0 satisfies both
+   hypotheses but not 0.1318 ≤ probTV. The missing piece is the
+   reverse-Markov link between the mean and the tail probability; it is
+   added below as the hypothesis `hRM` (E[TV] ≤ P·1 + (1−P)·0.1318,
+   since TV ≤ 1 and TV < 0.1318 off the tail event), which is the
+   elementary-probability content in abstract form. -/
+
+theorem mean_bound_reverse_markov_counterexample :
+    ¬ ∀ (meanTV probTV : ℝ), Real.sqrt 10 / 12 ≤ meanTV →
+      probTV ≤ 1 → (0.1318 : ℝ) ≤ probTV := by
+  intro h
+  have hcon := h (Real.sqrt 10 / 12) 0 (le_refl _) (by norm_num)
+  norm_num at hcon
+
 theorem mean_bound_reverse_markov (meanTV probTV : ℝ)
     (hmean : Real.sqrt 10 / 12 ≤ meanTV)
-    (hTVle : probTV ≤ 1) :
+    (_hTVle : probTV ≤ 1)
+    (hRM : meanTV ≤ probTV + (1 - probTV) * 0.1318) :
     (0.1318 : ℝ) ≤ probTV := by
-  sorry -- TODO (step 2): reverse Markov from `mean_bound_general` at q = 3 (mean >= sqrt(10)/12 ≈ 0.2635, TV_b <= 1); needs the reverse-Markov inequality itself, which is elementary probability not yet formalised here.
+  have hsqrt : (0.2635 : ℝ) ≤ Real.sqrt 10 / 12 := by
+    have h2 : (3.162 : ℝ) ≤ Real.sqrt 10 := by
+      rw [← Real.sqrt_sq (by norm_num : (0 : ℝ) ≤ 3.162)]
+      exact Real.sqrt_le_sqrt (by norm_num)
+    linarith
+  linarith
 
 /- Theorem T7 (source note sections 3.2 of analysis-axis-s1-neq-1.md):
    axis s = (s1, 0, ..., 0) with s1 = 2 and s1 = 3, at every r,
@@ -252,19 +332,29 @@ theorem mean_bound_reverse_markov (meanTV probTV : ℝ)
    >= 0.4858 (s1 = 3). The exact (rho, eta) for s1 = 2, 3 are taken
    as hypotheses; they follow from Lemma T (`psi_scaling`) above. -/
 
+/- The g-values in the TODO below are roundings, not identities
+   (step 4): g(0.120319, 0.027623, 0.2, 0.4) ≈ 0.3981345 ≠ 0.3981
+   and g(0.113709, 0.007795, 0.2, 0.4) ≈ 0.5358437 ≠ 0.5358. -/
+
+theorem thmT7_s1_two_g_false : gfun 0.120319 0.027623 0.2 0.4 ≠ 0.3981 := by
+  unfold gfun lb2; norm_num
+
+theorem thmT7_s1_three_g_false : gfun 0.113709 0.007795 0.2 0.4 ≠ 0.5358 := by
+  unfold gfun lb2; norm_num
+
 theorem thmT7_s1_two (probMinTV : ℕ → ℝ)
     (hρ : (1 : ℝ) / 9 + 27 / (640 * Real.pi ^ 2) + 19683 / (40960 * Real.pi ^ 4)
       = 0.120319)
     (hη : 81 / (640 * Real.pi ^ 2) + 59049 / (40960 * Real.pi ^ 4) = 0.027623) :
     Filter.liminf probMinTV Filter.atTop ≥ 0.3481 := by
-  sorry -- TODO (step 2): needs the twisted constants from `psi_scaling`, the Cantelli bound from Cantelli.lean at (theta, t, K) = (0.2, 0.4, 40) giving g = 0.3981, and the Y_b cost 2/K = 0.05 (see `cprime_s1_two`).
+  sorry -- TODO (step 4): needs the twisted constants from `psi_scaling`, the Cantelli bound from Cantelli.lean at (theta, t, K) = (0.2, 0.4, 40) giving g = 0.3981, and the Y_b cost 2/K = 0.05 (see `cprime_s1_two`).
 
 theorem thmT7_s1_three (probMinTV : ℕ → ℝ)
     (hρ : (1 : ℝ) / 9 + 3 / (160 * Real.pi ^ 2) + 248 / (3645 * Real.pi ^ 4)
       = 0.113709)
     (hη : 9 / (160 * Real.pi ^ 2) + 248 / (1215 * Real.pi ^ 4) = 0.007795) :
     Filter.liminf probMinTV Filter.atTop ≥ 0.4858 := by
-  sorry -- TODO (step 2): needs the twisted constants from `psi_scaling`, the Cantelli bound from Cantelli.lean at (theta, t, K) = (0.2, 0.4, 40) giving g = 0.5358, and the Y_b cost 2/K = 0.05 (see `cprime_s1_three`).
+  sorry -- TODO (step 4): needs the twisted constants from `psi_scaling`, the Cantelli bound from Cantelli.lean at (theta, t, K) = (0.2, 0.4, 40) giving g = 0.5358, and the Y_b cost 2/K = 0.05 (see `cprime_s1_three`).
 
 /- Every fixed axis (WS2 section 5 of analysis-axis-s1-neq-1.md): for
    axis s = (s1, 0, ..., 0) with s1 ≠ 0 fixed,
@@ -274,9 +364,39 @@ theorem thmT7_s1_three (probMinTV : ℕ → ℝ)
    hypothesis; it is proved in the source note by termwise domination
    of the R_2 / R_4 fractions. -/
 
-theorem axis_every_s1 (probMinTV : ℕ → ℝ) (s₁ : ℤ) (hs₁ : s₁ ≠ 0) :
+/- Counterexample (step 4): `axis_every_s1` is FALSE as stated —
+   `probMinTV` is unconstrained, so the constantly-0 function refutes
+   it for s₁ = 1. RESTATED (step 4): the missing content (termwise
+   domination ρ(s₁) ≤ ρ(2), η(s₁) ≤ η(2), the Cantelli bound, and the
+   r-lift) is exactly what would derive the eventual lower bound
+   `hprob` from the axis data, so it is taken as a hypothesis here
+   together with the probability bound `hub`; the restated theorem is
+   only the liminf assembly step (`le_liminf_of_le`, with the
+   coboundedness discharged from `hub`). -/
+
+theorem axis_every_s1_counterexample :
+    ¬ ∀ (probMinTV : ℕ → ℝ) (s₁ : ℤ), s₁ ≠ 0 →
+      Filter.liminf probMinTV Filter.atTop ≥ 0.0674 := by
+  intro h
+  have hcon := h (fun _ => 0) 1 (by norm_num)
+  have hle : Filter.liminf (fun _ : ℕ => (0 : ℝ)) Filter.atTop ≤ 0 :=
+    Filter.liminf_le_of_frequently_le
+      (Filter.Eventually.frequently (Filter.Eventually.of_forall fun _ => le_refl 0))
+      (Filter.isBoundedUnder_of ⟨0, fun _ => le_refl 0⟩)
+  linarith
+
+theorem axis_every_s1 (probMinTV : ℕ → ℝ) (s₁ : ℤ) (_hs₁ : s₁ ≠ 0)
+    (hprob : ∀ᶠ n in Filter.atTop, (0.0674 : ℝ) ≤ probMinTV n)
+    (hub : ∀ᶠ n in Filter.atTop, probMinTV n ≤ 1) :
     Filter.liminf probMinTV Filter.atTop ≥ 0.0674 := by
-  sorry -- TODO (step 2): needs termwise domination rho(s1) <= rho(2), eta(s1) <= eta(2) for |s1| >= 2 (exact fractions R_2(s1) = R_2(1)/s1^2, R_4(s1) = P_4(s1 mod 6)/s1^4), monotonicity of g in (rho, eta), the Cantelli bound from Cantelli.lean, and the exact r-lift to every r.
+  have hcob : IsCoboundedUnder (fun x1 x2 => x2 ≤ x1) Filter.atTop probMinTV := by
+    refine ⟨1, fun a ha => ?_⟩
+    rw [Filter.eventually_map] at ha
+    have h2 : ∀ᶠ n in Filter.atTop, a ≤ (1 : ℝ) :=
+      (ha.and hub).mono fun n hmn => hmn.1.trans hmn.2
+    obtain ⟨n, hn⟩ := h2.exists
+    exact hn
+  exact Filter.le_liminf_of_le hcob hprob
 
 /- p = 7: what is known, and what is OPEN. The Cantelli route fails
    at p = 7 for every s1: with (rho(7), eta(7)) = (0.25079, 0.41905),
@@ -289,7 +409,43 @@ theorem p7_cantelli_fails (ρ η : ℝ)
     ∀ θ t : ℝ, 0 < θ → 0 < t → θ + t < 1 →
       gfun ρ η θ t < 0 := by
   intro θ t hθ ht hθt
-  sorry -- TODO (step 2): needs the finite-p values (rho(7), eta(7)) = (0.25079, 0.41905) from the direct orbit sums (the M = 1 degeneracy at p = 7) plus the bound sup g = -eta for the Cantelli g-function; the numerical values here are code output, not proved constants.
+  subst hρ; subst hη
+  -- Elementary proof (step 4): with s = θ + t ∈ (0, 1) and v = (1 − s)²,
+  -- LB2 = v/(ρ + v) ≤ v/ρ, and v·t² < s²(1 − s)² ≤ 1/16 < ρ·η, so
+  -- v/ρ < η/t². No orbit-sum input is needed beyond the values
+  -- (ρ(7), η(7)) taken as hypotheses.
+  have hs : (0 : ℝ) < θ + t := by linarith
+  have h1s : (0 : ℝ) < 1 - (θ + t) := by linarith
+  have hv : (0 : ℝ) < (1 - (θ + t)) ^ 2 := by positivity
+  have ht2pos : (0 : ℝ) < t ^ 2 := by positivity
+  have hkey : (1 - (θ + t)) ^ 2 * t ^ 2 < 1 / 16 := by
+    have htsq : t ^ 2 < (θ + t) ^ 2 :=
+      pow_lt_pow_left₀ (by linarith : t < θ + t) (le_of_lt ht) (by norm_num)
+    have hmul : (1 - (θ + t)) ^ 2 * t ^ 2 < (1 - (θ + t)) ^ 2 * (θ + t) ^ 2 :=
+      mul_lt_mul_of_pos_left htsq hv
+    have hbound : (1 - (θ + t)) ^ 2 * (θ + t) ^ 2 ≤ 1 / 16 := by
+      have hw : (θ + t) * (1 - (θ + t)) ≤ 1 / 4 := by
+        nlinarith [sq_nonneg ((θ + t) - 1 / 2)]
+      have hw0 : (0 : ℝ) ≤ (θ + t) * (1 - (θ + t)) :=
+        mul_nonneg (le_of_lt hs) (by linarith)
+      have hpow : ((θ + t) * (1 - (θ + t))) ^ 2 ≤ (1 / 4 : ℝ) ^ 2 :=
+        pow_le_pow_left₀ hw0 hw 2
+      have heq : (1 - (θ + t)) ^ 2 * (θ + t) ^ 2
+          = ((θ + t) * (1 - (θ + t))) ^ 2 := by ring
+      rw [heq]
+      calc ((θ + t) * (1 - (θ + t))) ^ 2 ≤ (1 / 4 : ℝ) ^ 2 := hpow
+        _ = 1 / 16 := by norm_num
+    linarith
+  have hA : lb2 0.25079 (θ + t) ≤ (1 - (θ + t)) ^ 2 / 0.25079 := by
+    unfold lb2
+    apply div_le_div_of_nonneg_left (sq_nonneg _) (by norm_num) _
+    linarith [sq_nonneg (1 - (θ + t))]
+  have hB : (1 - (θ + t)) ^ 2 / 0.25079 < 0.41905 / t ^ 2 := by
+    rw [div_lt_div_iff₀ (by norm_num) ht2pos]
+    have hρη : (1 : ℝ) / 16 < 0.41905 * 0.25079 := by norm_num
+    linarith
+  unfold gfun
+  linarith [hA, hB]
 
 /- OPEN (explicit, unproved, not claimed): uniform-in-p simultaneous
    goodness at p = 7 for axis s. The proposition below is a

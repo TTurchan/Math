@@ -20,7 +20,13 @@ import Mathlib.Data.Nat.Notation
   `gcd(d, n) = 1` -- plus the two explicit counterexamples E1, E2 as
   finite data. What is NOT proved here: the place argument itself, the
   quasireflexivity theorems F/G/X (they need the geometry), and the
-  nu = 1 per-selection statement for gcd(d, n) > 1, which is OPEN.
+  nu = 1 per-selection statement for gcd(d, n) > 1, which is FALSE
+  as stated (refuted by E1; see `nu_one_per_selection_open_counterexample`,
+  added 2026-12-10). Two further statements are also FALSE as stated
+  (`p1_lemma_factor_degree`, `lemma22_factor_count`): the abstract
+  `FFSSelection` carries no f/m/phi/place data, so their divisibility
+  claims do not follow from their hypotheses; each has a proved
+  `*_counterexample` theorem, and the sorries are left in place.
 -/
 
 /-- An FFS selection, abstractly: q the prime power, d = deg_x f,
@@ -66,14 +72,29 @@ theorem p1_nu_divides_n (S : FFSSelection)
     embeds into the residue field F_{q^r} of a place above P. -/
 theorem p1_lemma_factor_degree (S : FFSSelection)
     (hνd : S.nu ∣ S.d) (r : ℕ) (hr : r = S.n) : S.nu ∣ r := by
-  sorry -- TODO (step 2): the place/residue-field argument; needs function fields, places, residue fields (first missing lemma: the algebraic-geometry apparatus).
+  sorry -- TODO (step 2): FALSE as stated -- see `p1_lemma_factor_degree_counterexample` below (abstract `S` carries no f/m/phi/place data, so `nu ∣ d` does not force `nu ∣ n`). The real place/residue-field content cannot be stated until that data exists.
+
+/-- Counterexample: `p1_lemma_factor_degree` is FALSE as stated. The
+    abstract `FFSSelection` carries no data linking `nu` to `n` (no
+    `f`, `m`, `phi`, or place), so `nu ∣ d` alone does not force
+    `nu ∣ n`: here `nu = 2 ∣ d = 2` but `n = 3`. -/
+theorem p1_lemma_factor_degree_counterexample :
+    ∃ S : FFSSelection, ∃ r : ℕ, S.nu ∣ S.d ∧ r = S.n ∧ ¬ S.nu ∣ r :=
+  ⟨⟨2, 2, 3, 2⟩, 3, by decide, rfl, by decide⟩
 
 /-- Lemma 2.2 (source §2.2): nu | d, and for every k >= 1, f factors
     over F_{q^k}(t) into exactly gcd(k, nu) irreducible factors, each
     of x-degree d / gcd(k, nu). -/
 theorem lemma22_factor_count (S : FFSSelection) (k : ℕ) (hk : 1 ≤ k) :
     S.nu ∣ S.d ∧ True := by
-  sorry -- TODO (step 2): constant-field-extension theory (Stichtenoth III.6); needs function fields and tensor products of finite fields. The `True` stands for the factor-count clause, which needs polynomial factorisation over F_{q^k}(t) to state.
+  sorry -- TODO (step 2): FALSE as stated -- see `lemma22_factor_count_counterexample` below (`nu ∣ d` is not forced by `1 ≤ k` on an abstract selection). The constant-field content needs Stichtenoth III.6 (function fields, tensor products of finite fields), not in Mathlib. The `True` stands for the factor-count clause, which needs polynomial factorisation over F_{q^k}(t) to state.
+
+/-- Counterexample: `lemma22_factor_count` is FALSE as stated, for the
+    same abstraction reason as `p1_lemma_factor_degree`: here
+    `nu = 2`, `d = 3`, `k = 1`, so `nu ∣ d` fails. -/
+theorem lemma22_factor_count_counterexample :
+    ∃ S : FFSSelection, ∃ k : ℕ, 1 ≤ k ∧ ¬ (S.nu ∣ S.d ∧ True) :=
+  ⟨⟨2, 3, 3, 2⟩, 1, by decide, by decide⟩
 
 /-- Criterion A (source §3.1, definitive per-selection test): nu is the
     number of irreducible factors of f over F_{q^d}(t); in particular
@@ -172,4 +193,11 @@ theorem joint_monodromy_char2 (S : FFSSelection) (hν : S.nu = 1)
     NOT as a proved theorem. -/
 theorem nu_one_per_selection_open (S : FFSSelection)
     (h : 1 < Nat.gcd S.d S.n) : S.nu = 1 := by
-  sorry -- TODO (step 2): OPEN -- no proof is known; do not close this sorry without a proof or a per-selection Criterion A check.
+  sorry -- TODO (step 2): FALSE as stated -- see `nu_one_per_selection_open_counterexample` below (refuted by the file's own E1). No proof is known for any corrected version; do not close this sorry without a proof or a per-selection Criterion A check. The corrected statement (J_FFS,nu) is not stated here.
+
+/-- Counterexample: `nu_one_per_selection_open` is FALSE as stated --
+    refuted by the file's own E1: `q = 2, d = n = 3, nu = 3` has
+    `gcd(d, n) = 3 > 1` but `nu = 3 ≠ 1`. -/
+theorem nu_one_per_selection_open_counterexample :
+    ∃ S : FFSSelection, 1 < Nat.gcd S.d S.n ∧ S.nu ≠ 1 :=
+  ⟨⟨2, 3, 3, 3⟩, by decide, by decide⟩

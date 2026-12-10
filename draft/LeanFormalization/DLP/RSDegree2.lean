@@ -43,6 +43,9 @@ import Mathlib.Data.Nat.Notation
 import Mathlib.Order.Interval.Finset.Nat
 import Mathlib.Data.Int.Interval
 import Mathlib.Tactic.NormNum
+import Mathlib.Analysis.Complex.Exponential
+import Mathlib.Analysis.SpecialFunctions.Complex.Log
+import Mathlib.RingTheory.RootsOfUnity.Complex
 
 /- Evaluation of a multilinear bit-polynomial, and the sign (-1)^(P(u)). -/
 noncomputable def evalBitPoly (P : Finset (Finset ℕ)) (u : ℕ) : ZMod 2 :=
@@ -91,6 +94,240 @@ noncomputable def dftCoeff (N : ℕ) (ψ : ℕ → ℂ) (j : ℕ) : ℂ :=
    Here psi is an arbitrary function satisfying the piece hypotheses;
    the statement that the actual carry pieces satisfy them is part of
    the carry decomposition and is NOT proved here. -/
+lemma geom_sum_root_unity {N : ℕ} (ζ : ℂ) (hζN : ζ ^ N = 1) :
+    ∑ j ∈ Finset.range N, ζ ^ j = if ζ = 1 then (N : ℂ) else 0 := by
+  by_cases h1 : ζ = 1
+  · simp [h1]
+  · have h2 : (∑ j ∈ Finset.range N, ζ ^ j) * (ζ - 1) = 0 := by
+      rw [geom_sum_mul, hζN]; simp
+    have h3 : (∑ j ∈ Finset.range N, ζ ^ j) = 0 := by
+      rcases mul_eq_zero.mp h2 with h | h
+      · exact h
+      · exact absurd (sub_eq_zero.mp h) h1
+    simp [h1, h3]
+
+lemma omega_pow (N : ℕ) (hN : 0 < N) :
+    (Complex.exp (-2 * Real.pi * Complex.I / (N : ℂ))) ^ N = 1 := by
+  have hNc : (N : ℂ) ≠ 0 := by exact_mod_cast hN.ne'
+  rw [← Complex.exp_nat_mul]
+  have : (N : ℂ) * (-2 * Real.pi * Complex.I / (N : ℂ)) = -(2 * Real.pi * Complex.I) := by
+    field_simp
+  rw [this]
+  have h2pi : Complex.exp (2 * Real.pi * Complex.I) = 1 := Complex.exp_two_pi_mul_I
+  rw [Complex.exp_neg, h2pi]; simp
+
+lemma omega_conj (N : ℕ) :
+    (starRingEnd ℂ) (Complex.exp (-2 * Real.pi * Complex.I / (N : ℂ)))
+      = (Complex.exp (-2 * Real.pi * Complex.I / (N : ℂ)))⁻¹ := by
+  have h1 : (starRingEnd ℂ) (Complex.exp (-2 * Real.pi * Complex.I / (N : ℂ)))
+      = Complex.exp (2 * Real.pi * Complex.I / (N : ℂ)) := by
+    rw [← Complex.exp_conj]
+    congr 1
+    simp only [map_neg, map_div₀, map_mul, map_natCast, map_ofNat, Complex.conj_ofReal, Complex.conj_I]
+    ring
+  rw [h1]
+  apply eq_inv_of_mul_eq_one_left
+  rw [← Complex.exp_add,
+    show 2 * Real.pi * Complex.I / (N : ℂ) + -2 * Real.pi * Complex.I / (N : ℂ) = 0 by ring,
+    Complex.exp_zero]
+
+lemma omega_primitive (N : ℕ) (hN : 0 < N) :
+    IsPrimitiveRoot (Complex.exp (-2 * Real.pi * Complex.I / (N : ℂ))) N := by
+  have h0 : IsPrimitiveRoot (Complex.exp (2 * Real.pi * Complex.I / (N : ℂ))) N :=
+    Complex.isPrimitiveRoot_exp N hN.ne'
+  have hinv := h0.inv
+  have heq : (Complex.exp (2 * Real.pi * Complex.I / (N : ℂ)))⁻¹
+      = Complex.exp (-2 * Real.pi * Complex.I / (N : ℂ)) := by
+    rw [← Complex.exp_neg]
+    congr 1
+    ring
+  rwa [heq] at hinv
+
+lemma exp_eq_omega_pow (N : ℕ) (hN : 0 < N) (j v : ℕ) :
+    Complex.exp (-2 * Real.pi * Complex.I * (j : ℂ) * (v : ℂ) / (N : ℂ))
+      = (Complex.exp (-2 * Real.pi * Complex.I / (N : ℂ))) ^ (j * v) := by
+  have hNc : (N : ℂ) ≠ 0 := by exact_mod_cast hN.ne'
+  rw [← Complex.exp_nat_mul]
+  congr 1
+  push_cast
+  field_simp
+
+lemma dvd_sub_eq_of_lt {N v w : ℕ} (hN : 0 < N) (hv : v < N) (hw : w < N)
+    (h : (N : ℤ) ∣ (w : ℤ) - (v : ℤ)) : v = w := by
+  obtain ⟨k, hk⟩ := h
+  have hN' : (0 : ℤ) < N := by exact_mod_cast hN
+  have hlt : (w : ℤ) - (v : ℤ) < (N : ℤ) := by
+    have hw' : (w : ℤ) < N := by exact_mod_cast hw
+    have hv0 : (0 : ℤ) ≤ v := by exact_mod_cast Nat.zero_le v
+    linarith
+  have hgt : -(N : ℤ) < (w : ℤ) - (v : ℤ) := by
+    have hv' : (v : ℤ) < N := by exact_mod_cast hv
+    have hw0 : (0 : ℤ) ≤ w := by exact_mod_cast Nat.zero_le w
+    linarith
+  have hk1 : k < 1 := by
+    apply lt_of_not_ge
+    intro hcon
+    have hle : (N : ℤ) * 1 ≤ (N : ℤ) * k :=
+      mul_le_mul_of_nonneg_left hcon (le_of_lt hN')
+    rw [mul_one, ← hk] at hle
+    linarith
+  have hk2 : -1 < k := by
+    apply lt_of_not_ge
+    intro hcon
+    have hle : (N : ℤ) * k ≤ (N : ℤ) * (-1) :=
+      mul_le_mul_of_nonneg_left hcon (le_of_lt hN')
+    rw [mul_neg, mul_one, ← hk] at hle
+    linarith
+  have hk0 : k = 0 := by omega
+  rw [hk0, mul_zero] at hk
+  omega
+
+lemma dftCoeff_parseval_complex {N : ℕ} (hN : 0 < N) (ψ : ℕ → ℤ) :
+    ∑ j ∈ Finset.range N, (dftCoeff N (fun v => (ψ v : ℂ)) j
+      * (starRingEnd ℂ) (dftCoeff N (fun v => (ψ v : ℂ)) j))
+      = (1 / (N : ℂ)) * ∑ v ∈ Finset.range N, ((ψ v : ℂ)) ^ 2 := by
+  have hNc : (N : ℂ) ≠ 0 := by exact_mod_cast hN.ne'
+  have hωN0 : (Complex.exp (-2 * Real.pi * Complex.I / (N : ℂ))) ^ N = 1 :=
+    omega_pow N hN
+  have hωc0 : (starRingEnd ℂ) (Complex.exp (-2 * Real.pi * Complex.I / (N : ℂ)))
+      = (Complex.exp (-2 * Real.pi * Complex.I / (N : ℂ)))⁻¹ := omega_conj N
+  have hωprim0 : IsPrimitiveRoot (Complex.exp (-2 * Real.pi * Complex.I / (N : ℂ))) N :=
+    omega_primitive N hN
+  set ω : ℂ := Complex.exp (-2 * Real.pi * Complex.I / (N : ℂ)) with hω
+  have hωN : ω ^ N = 1 := hωN0
+  have hωc : (starRingEnd ℂ) ω = ω⁻¹ := hωc0
+  have hωprim : IsPrimitiveRoot ω N := hωprim0
+  have hω0 : ω ≠ 0 := Complex.exp_ne_zero _
+  have hcj : ∀ j, dftCoeff N (fun v => (ψ v : ℂ)) j
+      = (1 / (N : ℂ)) * ∑ v ∈ Finset.range N, (ψ v : ℂ) * ω ^ (j * v) := by
+    intro j
+    unfold dftCoeff
+    congr 1
+    apply Finset.sum_congr rfl
+    intro v _
+    rw [exp_eq_omega_pow N hN j v, ← hω]
+  have hconj : ∀ j, (starRingEnd ℂ) (dftCoeff N (fun v => (ψ v : ℂ)) j)
+      = (1 / (N : ℂ)) * ∑ w ∈ Finset.range N,
+          (ψ w : ℂ) * ((starRingEnd ℂ) ω) ^ (j * w) := by
+    intro j
+    rw [hcj j, map_mul, map_sum]
+    congr 1
+    · simp
+    · apply Finset.sum_congr rfl
+      intro w _
+      rw [map_mul, map_intCast, map_pow]
+  have hpow : ∀ j v w, ω ^ (j * v) * ((starRingEnd ℂ) ω) ^ (j * w)
+      = (ω ^ v * ((starRingEnd ℂ) ω) ^ w) ^ j := by
+    intro j v w
+    rw [mul_pow, ← pow_mul, ← pow_mul, mul_comm v j, mul_comm w j]
+  have hζN : ∀ v w, (ω ^ v * ((starRingEnd ℂ) ω) ^ w) ^ N = 1 := by
+    intro v w
+    have h2 : ((starRingEnd ℂ) ω) ^ N = 1 := by
+      rw [← map_pow, hωN]; simp
+    have e1 : (ω ^ v) ^ N = 1 := by
+      rw [← pow_mul, mul_comm v N, pow_mul, hωN, one_pow]
+    have e2 : (((starRingEnd ℂ) ω) ^ w) ^ N = 1 := by
+      rw [← pow_mul, mul_comm w N, pow_mul, h2, one_pow]
+    rw [mul_pow, e1, e2, mul_one]
+  have hζ1 : ∀ v w, v < N → w < N →
+      (ω ^ v * ((starRingEnd ℂ) ω) ^ w = 1 ↔ v = w) := by
+    intro v w hv hw
+    constructor
+    · intro h
+      rw [hωc, inv_pow] at h
+      have hvw : ω ^ v = ω ^ w := by
+        have h2 : ω ^ v / ω ^ w = 1 := by rw [div_eq_mul_inv]; exact h
+        exact (div_eq_one_iff_eq (pow_ne_zero _ hω0)).mp h2
+      have hz : ω ^ ((v : ℤ) - (w : ℤ)) = 1 := by
+        rw [zpow_sub₀ hω0, zpow_natCast, zpow_natCast, hvw]
+        exact div_self (pow_ne_zero _ hω0)
+      have hdvd : (N : ℤ) ∣ (v : ℤ) - (w : ℤ) :=
+        (hωprim.zpow_eq_one_iff_dvd _).mp hz
+      have hdvd2 : (N : ℤ) ∣ (w : ℤ) - (v : ℤ) := by
+        have h3 := hdvd
+        rw [show (v : ℤ) - (w : ℤ) = -((w : ℤ) - (v : ℤ)) by ring, dvd_neg] at h3
+        exact h3
+      exact dvd_sub_eq_of_lt hN hv hw hdvd2
+    · intro h; subst h
+      rw [hωc, inv_pow, mul_inv_cancel₀ (pow_ne_zero _ hω0)]
+  have hinner : ∀ v w, v < N → w < N →
+      ∑ j ∈ Finset.range N, (ω ^ v * ((starRingEnd ℂ) ω) ^ w) ^ j
+        = if v = w then (N : ℂ) else 0 := by
+    intro v w hv hw
+    rw [geom_sum_root_unity _ (hζN v w)]
+    by_cases hvw : v = w
+    · rw [ite_eq_left ((hζ1 v w hv hw).mpr hvw), ite_eq_left hvw]
+    · rw [ite_eq_right (fun h => hvw ((hζ1 v w hv hw).mp h)), ite_eq_right hvw]
+  have hprod : ∀ j, dftCoeff N (fun v => (ψ v : ℂ)) j
+        * (starRingEnd ℂ) (dftCoeff N (fun v => (ψ v : ℂ)) j)
+      = (1 / (N : ℂ)) ^ 2 * ∑ v ∈ Finset.range N, ∑ w ∈ Finset.range N,
+          (ψ v : ℂ) * (ψ w : ℂ) * (ω ^ v * ((starRingEnd ℂ) ω) ^ w) ^ j := by
+    intro j
+    rw [hconj j, hcj j, mul_mul_mul_comm, ← pow_two, Finset.sum_mul_sum]
+    congr 1
+    refine Finset.sum_congr rfl fun v _ => ?_
+    refine Finset.sum_congr rfl fun w _ => ?_
+    rw [← hpow j v w]
+    ring
+  calc ∑ j ∈ Finset.range N, (dftCoeff N (fun v => (ψ v : ℂ)) j
+          * (starRingEnd ℂ) (dftCoeff N (fun v => (ψ v : ℂ)) j))
+      = ∑ j ∈ Finset.range N, ((1 / (N : ℂ)) ^ 2 * ∑ v ∈ Finset.range N,
+          ∑ w ∈ Finset.range N,
+            (ψ v : ℂ) * (ψ w : ℂ) * (ω ^ v * ((starRingEnd ℂ) ω) ^ w) ^ j) :=
+        Finset.sum_congr rfl (fun j _ => hprod j)
+    _ = ∑ v ∈ Finset.range N, ∑ w ∈ Finset.range N, ∑ j ∈ Finset.range N,
+          (1 / (N : ℂ)) ^ 2 * ((ψ v : ℂ) * (ψ w : ℂ) *
+            (ω ^ v * ((starRingEnd ℂ) ω) ^ w) ^ j) := by
+        simp only [Finset.mul_sum]
+        rw [Finset.sum_comm]
+        apply Finset.sum_congr rfl
+        intro v _
+        rw [Finset.sum_comm]
+    _ = ∑ v ∈ Finset.range N, ∑ w ∈ Finset.range N,
+          (1 / (N : ℂ)) ^ 2 * ((ψ v : ℂ) * (ψ w : ℂ) *
+            ∑ j ∈ Finset.range N, (ω ^ v * ((starRingEnd ℂ) ω) ^ w) ^ j) := by
+        apply Finset.sum_congr rfl
+        intro v _
+        apply Finset.sum_congr rfl
+        intro w _
+        rw [← Finset.mul_sum, ← Finset.mul_sum]
+    _ = ∑ v ∈ Finset.range N, ∑ w ∈ Finset.range N,
+          (1 / (N : ℂ)) ^ 2 * ((ψ v : ℂ) * (ψ w : ℂ) *
+            (if v = w then (N : ℂ) else 0)) := by
+        apply Finset.sum_congr rfl
+        intro v hv
+        apply Finset.sum_congr rfl
+        intro w hw
+        rw [hinner v w (Finset.mem_range.mp hv) (Finset.mem_range.mp hw)]
+    _ = ∑ v ∈ Finset.range N,
+          (1 / (N : ℂ)) ^ 2 * ((ψ v : ℂ) * (ψ v : ℂ) * (N : ℂ)) := by
+        apply Finset.sum_congr rfl
+        intro v hv
+        have hvN : v < N := Finset.mem_range.mp hv
+        rw [Finset.sum_eq_single v]
+        · rw [ite_eq_left rfl]
+        · intro w _ hwv
+          simp only [ite_eq_right (fun h : v = w => hwv h.symm), mul_zero]
+        · intro hnot; exact absurd (Finset.mem_range.mpr hvN) hnot
+    _ = (1 / (N : ℂ)) * ∑ v ∈ Finset.range N, ((ψ v : ℂ)) ^ 2 := by
+        rw [Finset.mul_sum]
+        apply Finset.sum_congr rfl
+        intro v _
+        field_simp
+
+lemma dftCoeff_parseval {N : ℕ} (hN : 0 < N) (ψ : ℕ → ℤ) :
+    ∑ j ∈ Finset.range N, ‖dftCoeff N (fun v => (ψ v : ℂ)) j‖ ^ 2
+      = (1 / (N : ℝ)) * ∑ v ∈ Finset.range N, ((ψ v : ℤ) : ℝ) ^ 2 := by
+  have h := dftCoeff_parseval_complex hN ψ
+  have per : ∀ j, (((‖dftCoeff N (fun v => (ψ v : ℂ)) j‖ : ℝ) : ℂ) ^ 2)
+      = dftCoeff N (fun v => (ψ v : ℂ)) j * (starRingEnd ℂ) (dftCoeff N (fun v => (ψ v : ℂ)) j) := by
+    intro j
+    rw [← Complex.ofReal_pow, ← Complex.normSq_eq_norm_sq, Complex.mul_conj]
+  apply Complex.ofReal_inj.mp
+  push_cast
+  rw [← h]
+  exact Finset.sum_congr rfl (fun j _ => per j)
+
 theorem lemmaC2_carry {h t : ℕ}
     (ψ : ℕ → ℤ)
     (hψval : ∀ v, ψ v = 0 ∨ ψ v = 1 ∨ ψ v = -1)
@@ -99,9 +336,46 @@ theorem lemmaC2_carry {h t : ℕ}
     ∑ j ∈ Finset.range (2 ^ (t + 2)),
         ‖dftCoeff (2 ^ (t + 2)) (fun v => (ψ v : ℂ)) j‖ ≤
       2 * Real.sqrt (h : ℝ) := by
-  -- TODO (step 2): Cauchy–Schwarz on Z/2^(t+2): ∑|c_j| ≤ √(2^(t+2)) * ‖psi‖₂;
-  -- needs the DFT Parseval identity for dftCoeff, which is not yet proved.
-  sorry -- TODO (step 2): see the comment directly above
+  -- Proved (step 4, 2026-12-09) via the DFT Parseval identity for dftCoeff
+  -- (proved above from roots-of-unity orthogonality) plus Cauchy–Schwarz:
+  -- (∑|c_j|)² ≤ 2^(t+2) * (1/2^(t+2)) * ∑ ψ² ≤ 2h. The value/periodicity
+  -- hypotheses are not needed for this bound; only the density bound is used.
+
+  have hN : 0 < 2 ^ (t + 2) := by positivity
+  have hNpos : (0 : ℝ) < ((2 ^ (t + 2) : ℕ) : ℝ) := by positivity
+  have hNne : ((2 ^ (t + 2) : ℕ) : ℝ) ≠ 0 := ne_of_gt hNpos
+  have hcs := Finset.sum_mul_sq_le_sq_mul_sq (Finset.range (2 ^ (t + 2)))
+    (fun j => ‖dftCoeff (2 ^ (t + 2)) (fun v => (ψ v : ℂ)) j‖) (fun _ => (1 : ℝ))
+  rw [dftCoeff_parseval hN ψ] at hcs
+  simp only [mul_one, one_pow] at hcs
+  rw [Finset.sum_const, Finset.card_range] at hcs
+  simp only [nsmul_eq_mul, mul_one] at hcs
+  have hψ2 : (∑ v ∈ Finset.range (2 ^ (t + 2)), ((ψ v : ℤ) : ℝ) ^ 2) ≤ 2 * (h : ℝ) := by
+    exact_mod_cast hψdens
+  have hbound : (∑ j ∈ Finset.range (2 ^ (t + 2)),
+        ‖dftCoeff (2 ^ (t + 2)) (fun v => (ψ v : ℂ)) j‖) ^ 2 ≤ 2 * (h : ℝ) := by
+    have hS : (1 / ((2 ^ (t + 2) : ℕ) : ℝ)) *
+          (∑ v ∈ Finset.range (2 ^ (t + 2)), ((ψ v : ℤ) : ℝ) ^ 2) *
+          ((2 ^ (t + 2) : ℕ) : ℝ)
+        = ∑ v ∈ Finset.range (2 ^ (t + 2)), ((ψ v : ℤ) : ℝ) ^ 2 := by
+      field_simp
+    rw [hS] at hcs
+    exact le_trans hcs hψ2
+  have hnn : 0 ≤ ∑ j ∈ Finset.range (2 ^ (t + 2)),
+      ‖dftCoeff (2 ^ (t + 2)) (fun v => (ψ v : ℂ)) j‖ :=
+    Finset.sum_nonneg (fun j _ => norm_nonneg _)
+  have h1 : (∑ j ∈ Finset.range (2 ^ (t + 2)),
+        ‖dftCoeff (2 ^ (t + 2)) (fun v => (ψ v : ℂ)) j‖) ≤ Real.sqrt (2 * (h : ℝ)) :=
+    (Real.le_sqrt hnn (by positivity)).mpr hbound
+  have h2 : Real.sqrt (2 * (h : ℝ)) ≤ 2 * Real.sqrt (h : ℝ) := by
+    have hle : Real.sqrt (2 * (h : ℝ)) ≤ Real.sqrt (4 * (h : ℝ)) :=
+      Real.sqrt_le_sqrt (by
+        have hh : (0 : ℝ) ≤ h := by exact_mod_cast Nat.zero_le h
+        linarith)
+    rwa [show (4 : ℝ) * (h : ℝ) = (2 : ℝ) ^ 2 * (h : ℝ) by ring,
+      Real.sqrt_mul (by norm_num : (0 : ℝ) ≤ (2 : ℝ) ^ 2),
+      Real.sqrt_sq (by norm_num : (0 : ℝ) ≤ (2 : ℝ))] at hle
+  exact le_trans h1 h2
 
 /- Lemma F1 (sampled exponential, §6.3): ∑_m |d_m| ≤ 3 + ln l. -/
 theorem lemmaF1 {ℓ K : ℕ} (hℓ : Nat.Prime ℓ) (j : ℤ) :
