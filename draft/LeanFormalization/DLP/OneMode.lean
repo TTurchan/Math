@@ -56,6 +56,21 @@ import Mathlib.Tactic.NormNum
   in-file and PROVED. Remaining sorries: the two `True` placeholders,
   theorem3_q_uniform_rate, and the two Barabanov grid+Lipschitz
   certificates.
+
+  Status 2026-12-10 (step 4, wave 25): the Lipschitz half of the
+  Barabanov certificate is now PROVED in-file — `barabanovG_lip_y`
+  (2.1092; note the source's "Lip_y ≤ 2.1091" is the 4-decimal rounding
+  of the derivation's 0.67136π ≈ 2.10914, so 2.1092 is the honest bound),
+  `barabanovG_lip_alpha` (1.06), `barabanov_bridge_total`, and the
+  conditional reductions `barabanov_g_uniform_lower_of_grid`,
+  `barabanov_switched_of_grid`, `barabanov_certified_min_of_grid`,
+  which reduce both Barabanov sorries to one finite grid hypothesis
+  (32 × 1025 × 16385 real inequalities). The grid evaluation itself is
+  the entire remaining gap for those two sorries: Real.cos/sin at
+  rational multiples of π are noncomputable, so no `decide` /
+  `native_decide` can discharge it. The two companion `True`
+  placeholders are unchanged (no F_q Fourier framework built; see their
+  comments). Remaining sorries: still five.
 -/
 
 /-- The phase-shifted transfer operator (fq file §2):
@@ -738,7 +753,23 @@ theorem one_mode_super_eigenfunction_false :
     `analysis-rs-fq-companion.md` §2 (pairing recursion, Lemma B5'). -/
 theorem one_mode_companion_lemma (q : ℕ) (hq : q ≥ 3 ∧ q % 2 = 1)
     (m : ℕ) : True := by
-  sorry -- TODO (step 2): pairing recursion + Lemma B5' applied to one_mode_super_eigenfunction; needs the F_q Fourier framework (first missing lemma for the assembly half).
+  sorry -- OBSTRUCTION (step 4, wave 25): this is a `True` placeholder with no
+    -- real content (closing it with `trivial` is forbidden), and its real content
+    -- needs the F_q Fourier framework of `analysis-rs-fq-companion.md` §2, none
+    -- of which exists in this file or in the imports: the function g_S on ZMod M
+    -- (M = 2^{m+1}) via roots of unity ω = e^{2πi/q}, its Fourier transform ĝ_S
+    -- and the ℓ¹ norm ‖ĝ_S‖₁, Lemma B5′ (the product formula
+    -- |ĝ_S(k)| = ∏_j |cos(πk2^j/M − φ_j)|), the pairing recursion
+    -- A_M(S;φ) = 2·A_{M/2}(S′; T_{φ₀}φ), and the induction over the bits using
+    -- `one_mode_super_eigenfunction` + monotonicity of T_α. What Mathlib does
+    -- have is only the first step: additive-character orthogonality
+    -- (`AddChar.sum_eq_zero_of_ne_one`, `AddChar.sum_eq_card_of_eq_one`) and
+    -- primitive characters on ZMod / finite fields
+    -- (`AddChar.primitiveZModChar`, `AddChar.primitiveCharFiniteField`) in
+    -- `Mathlib.NumberTheory.LegendreSymbol.AddCharacter` (not imported here).
+    -- Restating this placeholder with real content requires defining ĝ_S and
+    -- proving Lemma B5′ first — a standalone formalization project, not a
+    -- wave-sized step. No partial framework was built here.
 
 /- Taylor tail bound for exp, used for the rigorous log bounds below:
     exact terms through x^5/120, geometric tail. -/
@@ -909,6 +940,462 @@ theorem barabanov_rho : (2 : ℚ) * (678 / 1000) = 1356 / 1000 := by norm_num
     C = (1 + a)/(1 - a) = 1.06/0.94 = 53/47 = 1.1277 (rounded). -/
 theorem barabanov_C : (106 : ℚ) / 94 = 53 / 47 := by norm_num
 
+/-- The Barabanov gap function g_{i,j,α}(y) = μ h^{(j)}(y) - (T_α h^{(i)})(y)
+    with μ = 0.678. The switched super-eigenfunction inequality
+    `barabanov_switched` is g ≥ 0; the certified minimum
+    `barabanov_certified_min` is g ≥ 0.004607. -/
+noncomputable def barabanovG (i j : ℕ) (α y : ℝ) : ℝ :=
+  0.678 * barabanovH j y - transferOp α (barabanovH i) y
+
+/-- Product of Lipschitz functions is Lipschitz, with the explicit
+    constant Cf * Kg + Cg * Kf. Used for the two terms of the transfer
+    operator, where one factor is a weight and the other a test-function
+    value. -/
+lemma abs_mul_sub_le {f g : ℝ → ℝ} {Kf Kg Cf Cg : ℝ}
+    (hKf : 0 ≤ Kf) (hCf : 0 ≤ Cf)
+    (hf : ∀ x y, |f x - f y| ≤ Kf * |x - y|)
+    (hg : ∀ x y, |g x - g y| ≤ Kg * |x - y|)
+    (hfb : ∀ x, |f x| ≤ Cf) (hgb : ∀ x, |g x| ≤ Cg) :
+    ∀ x y, |f x * g x - f y * g y| ≤ (Cf * Kg + Cg * Kf) * |x - y| := by
+  intro x y
+  have e : f x * g x - f y * g y = f x * (g x - g y) + (f x - f y) * g y := by ring
+  rw [e]
+  calc |f x * (g x - g y) + (f x - f y) * g y|
+      ≤ |f x * (g x - g y)| + |(f x - f y) * g y| := abs_add_le _ _
+    _ = |f x| * |g x - g y| + |f x - f y| * |g y| := by rw [abs_mul, abs_mul]
+    _ ≤ Cf * (Kg * |x - y|) + (Kf * |x - y|) * Cg := by
+        apply add_le_add
+        · exact mul_le_mul (hfb x) (hg x y) (abs_nonneg _) hCf
+        · exact mul_le_mul (hf x y) (hgb y) (abs_nonneg _)
+            (mul_nonneg hKf (abs_nonneg _))
+    _ = (Cf * Kg + Cg * Kf) * |x - y| := by ring
+
+/-- Each Barabanov test function is at most 1.06 in absolute value
+    (a = 0.06). -/
+lemma barabanovH_abs_le (s : ℕ) (y : ℝ) : |barabanovH s y| ≤ 1.06 := by
+  show |1 - 0.06 * Real.cos (2 * Real.pi * (y - (s : ℝ) / 32))| ≤ 1.06
+  calc |1 - 0.06 * Real.cos (2 * Real.pi * (y - (s : ℝ) / 32))|
+      ≤ |1| + |0.06 * Real.cos (2 * Real.pi * (y - (s : ℝ) / 32))| := abs_sub _ _
+    _ = 1 + 0.06 * |Real.cos (2 * Real.pi * (y - (s : ℝ) / 32))| := by
+        rw [abs_one, abs_mul, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 0.06)]
+    _ ≤ 1 + 0.06 * 1 := by
+        have h : 0.06 * |Real.cos (2 * Real.pi * (y - (s : ℝ) / 32))| ≤ 0.06 * 1 :=
+          mul_le_mul_of_nonneg_left (Real.abs_cos_le_one _) (by norm_num)
+        linarith [h]
+    _ = 1.06 := by norm_num
+
+/-- Each Barabanov test function is (0.12π)-Lipschitz in y: the cosine is
+    1-Lipschitz and its argument 2π(y - s/32) has slope 2π, times a = 0.06. -/
+lemma barabanovH_lip (s : ℕ) (y₁ y₂ : ℝ) :
+    |barabanovH s y₁ - barabanovH s y₂| ≤ (0.12 * Real.pi) * |y₁ - y₂| := by
+  have e : barabanovH s y₁ - barabanovH s y₂
+      = 0.06 * (Real.cos (2 * Real.pi * (y₂ - (s : ℝ) / 32))
+          - Real.cos (2 * Real.pi * (y₁ - (s : ℝ) / 32))) := by
+    simp only [barabanovH]; ring
+  rw [e, abs_mul, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 0.06)]
+  calc (0.06 : ℝ) * |Real.cos (2 * Real.pi * (y₂ - (s : ℝ) / 32))
+          - Real.cos (2 * Real.pi * (y₁ - (s : ℝ) / 32))|
+      ≤ 0.06 * |2 * Real.pi * (y₂ - (s : ℝ) / 32)
+          - 2 * Real.pi * (y₁ - (s : ℝ) / 32)| :=
+        mul_le_mul_of_nonneg_left (Real.abs_cos_sub_cos_le _ _) (by norm_num : (0 : ℝ) ≤ 0.06)
+    _ = (0.12 * Real.pi) * |y₁ - y₂| := by
+        have h : 2 * Real.pi * (y₂ - (s : ℝ) / 32)
+            - 2 * Real.pi * (y₁ - (s : ℝ) / 32)
+            = (2 * Real.pi) * (y₂ - y₁) := by ring
+        rw [h, abs_mul, abs_of_pos (show (0 : ℝ) < 2 * Real.pi by positivity),
+          abs_sub_comm]
+        ring
+
+/-- Precomposing with y ↦ y/2 halves a Lipschitz constant. -/
+lemma lip_half {f : ℝ → ℝ} {K : ℝ} (hf : ∀ x y, |f x - f y| ≤ K * |x - y|)
+    (x y : ℝ) : |f (x / 2) - f (y / 2)| ≤ (K / 2) * |x - y| := by
+  have h := hf (x / 2) (y / 2)
+  have h2 : |x / 2 - y / 2| = (1 / 2) * |x - y| := by
+    rw [show x / 2 - y / 2 = (1 / 2) * (x - y) by ring, abs_mul,
+      abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 1 / 2)]
+  rw [h2] at h
+  calc |f (x / 2) - f (y / 2)| ≤ K * ((1 / 2) * |x - y|) := h
+    _ = (K / 2) * |x - y| := by ring
+
+/-- Precomposing with y ↦ (y+1)/2 halves a Lipschitz constant. -/
+lemma lip_half_add_one {f : ℝ → ℝ} {K : ℝ} (hf : ∀ x y, |f x - f y| ≤ K * |x - y|)
+    (x y : ℝ) : |f ((x + 1) / 2) - f ((y + 1) / 2)| ≤ (K / 2) * |x - y| := by
+  have h := hf ((x + 1) / 2) ((y + 1) / 2)
+  have h2 : |(x + 1) / 2 - (y + 1) / 2| = (1 / 2) * |x - y| := by
+    rw [show (x + 1) / 2 - (y + 1) / 2 = (1 / 2) * (x - y) by ring, abs_mul,
+      abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 1 / 2)]
+  rw [h2] at h
+  calc |f ((x + 1) / 2) - f ((y + 1) / 2)| ≤ K * ((1 / 2) * |x - y|) := h
+    _ = (K / 2) * |x - y| := by ring
+
+/-- The weight |cos(πy/2 - α)| is (π/2)-Lipschitz in y. -/
+lemma abs_cos_weight_lip_y (α y₁ y₂ : ℝ) :
+    abs (|Real.cos (Real.pi * y₁ / 2 - α)| - |Real.cos (Real.pi * y₂ / 2 - α)|)
+      ≤ (Real.pi / 2) * |y₁ - y₂| := by
+  calc abs (|Real.cos (Real.pi * y₁ / 2 - α)| - |Real.cos (Real.pi * y₂ / 2 - α)|)
+      ≤ |Real.cos (Real.pi * y₁ / 2 - α) - Real.cos (Real.pi * y₂ / 2 - α)| :=
+        abs_abs_sub_abs_le_abs_sub _ _
+    _ ≤ |(Real.pi * y₁ / 2 - α) - (Real.pi * y₂ / 2 - α)| :=
+        Real.abs_cos_sub_cos_le _ _
+    _ = (Real.pi / 2) * |y₁ - y₂| := by
+        have h : (Real.pi * y₁ / 2 - α) - (Real.pi * y₂ / 2 - α)
+            = (Real.pi / 2) * (y₁ - y₂) := by ring
+        rw [h, abs_mul, abs_of_pos (show (0 : ℝ) < Real.pi / 2 by linarith [Real.pi_pos])]
+
+/-- The weight |sin(πy/2 - α)| is (π/2)-Lipschitz in y. -/
+lemma abs_sin_weight_lip_y (α y₁ y₂ : ℝ) :
+    abs (|Real.sin (Real.pi * y₁ / 2 - α)| - |Real.sin (Real.pi * y₂ / 2 - α)|)
+      ≤ (Real.pi / 2) * |y₁ - y₂| := by
+  calc abs (|Real.sin (Real.pi * y₁ / 2 - α)| - |Real.sin (Real.pi * y₂ / 2 - α)|)
+      ≤ |Real.sin (Real.pi * y₁ / 2 - α) - Real.sin (Real.pi * y₂ / 2 - α)| :=
+        abs_abs_sub_abs_le_abs_sub _ _
+    _ ≤ |(Real.pi * y₁ / 2 - α) - (Real.pi * y₂ / 2 - α)| :=
+        Real.abs_sin_sub_sin_le _ _
+    _ = (Real.pi / 2) * |y₁ - y₂| := by
+        have h : (Real.pi * y₁ / 2 - α) - (Real.pi * y₂ / 2 - α)
+            = (Real.pi / 2) * (y₁ - y₂) := by ring
+        rw [h, abs_mul, abs_of_pos (show (0 : ℝ) < Real.pi / 2 by linarith [Real.pi_pos])]
+
+/-- The weight |cos(πy/2 - α)| is 1-Lipschitz in α. -/
+lemma abs_cos_weight_lip_alpha (y α₁ α₂ : ℝ) :
+    abs (|Real.cos (Real.pi * y / 2 - α₁)| - |Real.cos (Real.pi * y / 2 - α₂)|)
+      ≤ |α₁ - α₂| := by
+  calc abs (|Real.cos (Real.pi * y / 2 - α₁)| - |Real.cos (Real.pi * y / 2 - α₂)|)
+      ≤ |Real.cos (Real.pi * y / 2 - α₁) - Real.cos (Real.pi * y / 2 - α₂)| :=
+        abs_abs_sub_abs_le_abs_sub _ _
+    _ ≤ |(Real.pi * y / 2 - α₁) - (Real.pi * y / 2 - α₂)| :=
+        Real.abs_cos_sub_cos_le _ _
+    _ = |α₁ - α₂| := by
+        rw [show (Real.pi * y / 2 - α₁) - (Real.pi * y / 2 - α₂) = α₂ - α₁ by ring,
+          abs_sub_comm]
+
+/-- The weight |sin(πy/2 - α)| is 1-Lipschitz in α. -/
+lemma abs_sin_weight_lip_alpha (y α₁ α₂ : ℝ) :
+    abs (|Real.sin (Real.pi * y / 2 - α₁)| - |Real.sin (Real.pi * y / 2 - α₂)|)
+      ≤ |α₁ - α₂| := by
+  calc abs (|Real.sin (Real.pi * y / 2 - α₁)| - |Real.sin (Real.pi * y / 2 - α₂)|)
+      ≤ |Real.sin (Real.pi * y / 2 - α₁) - Real.sin (Real.pi * y / 2 - α₂)| :=
+        abs_abs_sub_abs_le_abs_sub _ _
+    _ ≤ |(Real.pi * y / 2 - α₁) - (Real.pi * y / 2 - α₂)| :=
+        Real.abs_sin_sub_sin_le _ _
+    _ = |α₁ - α₂| := by
+        rw [show (Real.pi * y / 2 - α₁) - (Real.pi * y / 2 - α₂) = α₂ - α₁ by ring,
+          abs_sub_comm]
+
+/-- The transfer operator applied to a Barabanov test function is
+    (0.59π)-Lipschitz in y. Each of the two terms is a product of a
+    (π/2)-Lipschitz weight (bounded by 1) with a (0.06π)-Lipschitz
+    preimage value (bounded by 1.06), hence (0.59π)-Lipschitz; the
+    overall 1/2 factor leaves 0.59π. This is the fq §4.1 derivation
+    Lip(T_α h) ≤ (π/2)(1 + a) + πa with a = 0.06. -/
+lemma transferOp_barabanovH_lip_y (i : ℕ) (α y₁ y₂ : ℝ) :
+    |transferOp α (barabanovH i) y₁ - transferOp α (barabanovH i) y₂|
+      ≤ (0.59 * Real.pi) * |y₁ - y₂| := by
+  have hterm1 := abs_mul_sub_le (f := fun y => |Real.cos (Real.pi * y / 2 - α)|)
+    (g := fun y => barabanovH i (y / 2))
+    (Kf := Real.pi / 2) (Kg := 0.06 * Real.pi) (Cf := 1) (Cg := 1.06)
+    (by positivity) (by norm_num)
+    (abs_cos_weight_lip_y α)
+    (fun x y => by
+      have h := lip_half (barabanovH_lip i) x y
+      have e : (0.12 * Real.pi) / 2 = 0.06 * Real.pi := by ring
+      rwa [e] at h)
+    (fun y => by simpa using Real.abs_cos_le_one (Real.pi * y / 2 - α))
+    (fun y => barabanovH_abs_le i (y / 2))
+  have hterm2 := abs_mul_sub_le (f := fun y => |Real.sin (Real.pi * y / 2 - α)|)
+    (g := fun y => barabanovH i ((y + 1) / 2))
+    (Kf := Real.pi / 2) (Kg := 0.06 * Real.pi) (Cf := 1) (Cg := 1.06)
+    (by positivity) (by norm_num)
+    (abs_sin_weight_lip_y α)
+    (fun x y => by
+      have h := lip_half_add_one (barabanovH_lip i) x y
+      have e : (0.12 * Real.pi) / 2 = 0.06 * Real.pi := by ring
+      rwa [e] at h)
+    (fun y => by simpa using Real.abs_sin_le_one (Real.pi * y / 2 - α))
+    (fun y => barabanovH_abs_le i ((y + 1) / 2))
+  have e : transferOp α (barabanovH i) y₁ - transferOp α (barabanovH i) y₂
+      = (1 / 2) * ((|Real.cos (Real.pi * y₁ / 2 - α)| * barabanovH i (y₁ / 2)
+            - |Real.cos (Real.pi * y₂ / 2 - α)| * barabanovH i (y₂ / 2))
+          + (|Real.sin (Real.pi * y₁ / 2 - α)| * barabanovH i ((y₁ + 1) / 2)
+            - |Real.sin (Real.pi * y₂ / 2 - α)| * barabanovH i ((y₂ + 1) / 2))) := by
+    simp only [transferOp]; ring
+  rw [e, abs_mul, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 1 / 2)]
+  calc (1 / 2) * |(|Real.cos (Real.pi * y₁ / 2 - α)| * barabanovH i (y₁ / 2)
+            - |Real.cos (Real.pi * y₂ / 2 - α)| * barabanovH i (y₂ / 2))
+          + (|Real.sin (Real.pi * y₁ / 2 - α)| * barabanovH i ((y₁ + 1) / 2)
+            - |Real.sin (Real.pi * y₂ / 2 - α)| * barabanovH i ((y₂ + 1) / 2))|
+      ≤ (1 / 2) * (abs (|Real.cos (Real.pi * y₁ / 2 - α)| * barabanovH i (y₁ / 2)
+              - |Real.cos (Real.pi * y₂ / 2 - α)| * barabanovH i (y₂ / 2))
+            + abs (|Real.sin (Real.pi * y₁ / 2 - α)| * barabanovH i ((y₁ + 1) / 2)
+              - |Real.sin (Real.pi * y₂ / 2 - α)| * barabanovH i ((y₂ + 1) / 2))) :=
+        mul_le_mul_of_nonneg_left (abs_add_le _ _) (by norm_num : (0 : ℝ) ≤ 1 / 2)
+    _ ≤ (1 / 2) * (((1 * (0.06 * Real.pi) + 1.06 * (Real.pi / 2)) * |y₁ - y₂|)
+          + ((1 * (0.06 * Real.pi) + 1.06 * (Real.pi / 2)) * |y₁ - y₂|)) := by
+        refine mul_le_mul_of_nonneg_left ?_ (by norm_num : (0 : ℝ) ≤ 1 / 2)
+        exact add_le_add (hterm1 y₁ y₂) (hterm2 y₁ y₂)
+    _ = (0.59 * Real.pi) * |y₁ - y₂| := by ring
+
+/-- The transfer operator applied to a Barabanov test function is
+    1.06-Lipschitz in α: each weight is 1-Lipschitz in α and each
+    preimage value is constant in α and bounded by 1.06, so each term
+    is 1.06-Lipschitz and the 1/2 factor leaves 1.06. -/
+lemma transferOp_barabanovH_lip_alpha (i : ℕ) (y α₁ α₂ : ℝ) :
+    |transferOp α₁ (barabanovH i) y - transferOp α₂ (barabanovH i) y|
+      ≤ 1.06 * |α₁ - α₂| := by
+  have hterm1 := abs_mul_sub_le (f := fun α => |Real.cos (Real.pi * y / 2 - α)|)
+    (g := fun _ => barabanovH i (y / 2))
+    (Kf := 1) (Kg := 0) (Cf := 1) (Cg := 1.06)
+    (by norm_num) (by norm_num)
+    (fun α₁ α₂ => by simpa using abs_cos_weight_lip_alpha y α₁ α₂)
+    (fun _ _ => by simp)
+    (fun α => by simpa using Real.abs_cos_le_one (Real.pi * y / 2 - α))
+    (fun _ => barabanovH_abs_le i (y / 2))
+  have hterm2 := abs_mul_sub_le (f := fun α => |Real.sin (Real.pi * y / 2 - α)|)
+    (g := fun _ => barabanovH i ((y + 1) / 2))
+    (Kf := 1) (Kg := 0) (Cf := 1) (Cg := 1.06)
+    (by norm_num) (by norm_num)
+    (fun α₁ α₂ => by simpa using abs_sin_weight_lip_alpha y α₁ α₂)
+    (fun _ _ => by simp)
+    (fun α => by simpa using Real.abs_sin_le_one (Real.pi * y / 2 - α))
+    (fun _ => barabanovH_abs_le i ((y + 1) / 2))
+  have e : transferOp α₁ (barabanovH i) y - transferOp α₂ (barabanovH i) y
+      = (1 / 2) * ((|Real.cos (Real.pi * y / 2 - α₁)| * barabanovH i (y / 2)
+            - |Real.cos (Real.pi * y / 2 - α₂)| * barabanovH i (y / 2))
+          + (|Real.sin (Real.pi * y / 2 - α₁)| * barabanovH i ((y + 1) / 2)
+            - |Real.sin (Real.pi * y / 2 - α₂)| * barabanovH i ((y + 1) / 2))) := by
+    simp only [transferOp]; ring
+  rw [e, abs_mul, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 1 / 2)]
+  calc (1 / 2) * |(|Real.cos (Real.pi * y / 2 - α₁)| * barabanovH i (y / 2)
+            - |Real.cos (Real.pi * y / 2 - α₂)| * barabanovH i (y / 2))
+          + (|Real.sin (Real.pi * y / 2 - α₁)| * barabanovH i ((y + 1) / 2)
+            - |Real.sin (Real.pi * y / 2 - α₂)| * barabanovH i ((y + 1) / 2))|
+      ≤ (1 / 2) * (abs (|Real.cos (Real.pi * y / 2 - α₁)| * barabanovH i (y / 2)
+              - |Real.cos (Real.pi * y / 2 - α₂)| * barabanovH i (y / 2))
+            + abs (|Real.sin (Real.pi * y / 2 - α₁)| * barabanovH i ((y + 1) / 2)
+              - |Real.sin (Real.pi * y / 2 - α₂)| * barabanovH i ((y + 1) / 2))) :=
+        mul_le_mul_of_nonneg_left (abs_add_le _ _) (by norm_num : (0 : ℝ) ≤ 1 / 2)
+    _ ≤ (1 / 2) * (((1 * 0 + 1.06 * 1) * |α₁ - α₂|)
+          + ((1 * 0 + 1.06 * 1) * |α₁ - α₂|)) := by
+        refine mul_le_mul_of_nonneg_left ?_ (by norm_num : (0 : ℝ) ≤ 1 / 2)
+        exact add_le_add (hterm1 α₁ α₂) (hterm2 α₁ α₂)
+    _ = 1.06 * |α₁ - α₂| := by ring
+
+/-- The gap function is 2.1092-Lipschitz in y. The derivation gives
+    0.678·(0.12π) + 0.59π = 0.67136π ≈ 2.10914, so the source's
+    "Lip_y ≤ 2.1091" is the 4-decimal rounding of that value and is NOT
+    what the derivation proves (2.10914 > 2.1091); the honest bound from
+    the derivation is 2.1092, which is what is proved here. The true
+    constant is much smaller (numerically ≈ 1.14), but the crude
+    product bound is what is available in Lean. The certified minimum
+    0.004607 still follows with 2.1092 (see `barabanov_bridge_total`). -/
+lemma barabanovG_lip_y (i j : ℕ) (α y₁ y₂ : ℝ) :
+    |barabanovG i j α y₁ - barabanovG i j α y₂| ≤ 2.1092 * |y₁ - y₂| := by
+  have h1 := barabanovH_lip j y₁ y₂
+  have h2 := transferOp_barabanovH_lip_y i α y₁ y₂
+  have hcoef : 0.678 * (0.12 * Real.pi) + 0.59 * Real.pi ≤ 2.1092 := by
+    have e : 0.678 * (0.12 * Real.pi) + 0.59 * Real.pi = 0.67136 * Real.pi := by ring
+    rw [e]
+    calc (0.67136 : ℝ) * Real.pi ≤ 0.67136 * 3.1416 :=
+          mul_le_mul_of_nonneg_left (le_of_lt Real.pi_lt_d4) (by norm_num : (0 : ℝ) ≤ 0.67136)
+      _ ≤ 2.1092 := by norm_num
+  have e : barabanovG i j α y₁ - barabanovG i j α y₂
+      = 0.678 * (barabanovH j y₁ - barabanovH j y₂)
+        - (transferOp α (barabanovH i) y₁ - transferOp α (barabanovH i) y₂) := by
+    simp only [barabanovG]; ring
+  rw [e]
+  calc |0.678 * (barabanovH j y₁ - barabanovH j y₂)
+        - (transferOp α (barabanovH i) y₁ - transferOp α (barabanovH i) y₂)|
+      ≤ |0.678 * (barabanovH j y₁ - barabanovH j y₂)|
+        + |transferOp α (barabanovH i) y₁ - transferOp α (barabanovH i) y₂| :=
+        abs_sub _ _
+    _ = 0.678 * |barabanovH j y₁ - barabanovH j y₂|
+        + |transferOp α (barabanovH i) y₁ - transferOp α (barabanovH i) y₂| := by
+        rw [abs_mul, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 0.678)]
+    _ ≤ 0.678 * ((0.12 * Real.pi) * |y₁ - y₂|) + (0.59 * Real.pi) * |y₁ - y₂| :=
+        add_le_add (mul_le_mul_of_nonneg_left h1 (by norm_num : (0 : ℝ) ≤ 0.678)) h2
+    _ = (0.678 * (0.12 * Real.pi) + 0.59 * Real.pi) * |y₁ - y₂| := by ring
+    _ ≤ 2.1092 * |y₁ - y₂| :=
+        mul_le_mul_of_nonneg_right hcoef (abs_nonneg _)
+
+/-- The gap function is 1.06-Lipschitz in α (the μ h^{(j)} term does not
+    depend on α). -/
+lemma barabanovG_lip_alpha (i j : ℕ) (α₁ α₂ y : ℝ) :
+    |barabanovG i j α₁ y - barabanovG i j α₂ y| ≤ 1.06 * |α₁ - α₂| := by
+  have e : barabanovG i j α₁ y - barabanovG i j α₂ y
+      = -(transferOp α₁ (barabanovH i) y - transferOp α₂ (barabanovH i) y) := by
+    simp only [barabanovG]; ring
+  rw [e, abs_neg]
+  exact transferOp_barabanovH_lip_alpha i y α₁ α₂
+
+/-- The two Lipschitz bridges for the certificate, in total: with the
+    y-grid of 16384 points (half-spacing 1/32768) and the α-grid of
+    1025 points in [0, π] (half-spacing π/2048), the bridges sum to at
+    most 0.0016904, so a grid minimum of 0.006298 certifies a uniform
+    minimum of 0.006298 - 0.0016904 = 0.0046076 ≥ 0.004607. -/
+lemma barabanov_bridge_total :
+    (1.06 : ℝ) * (Real.pi / 2048) + 2.1092 / 32768 ≤ 0.0016904 := by
+  have hpi : Real.pi < 3.1416 := Real.pi_lt_d4
+  have h1 : (1.06 : ℝ) * (Real.pi / 2048) ≤ 1.06 * (3.1416 / 2048) := by
+    have hdiv : Real.pi / 2048 ≤ 3.1416 / 2048 := by
+      rw [div_eq_mul_inv, div_eq_mul_inv]
+      exact mul_le_mul_of_nonneg_right (le_of_lt hpi) (by positivity)
+    exact mul_le_mul_of_nonneg_left hdiv (by norm_num : (0 : ℝ) ≤ 1.06)
+  have h2 : (1.06 : ℝ) * (3.1416 / 2048) + 2.1092 / 32768 ≤ 0.0016904 := by norm_num
+  linarith [h1, h2]
+
+/-- Nearest-point lemma for a grid of spacing 1: every t ∈ [0, N] is
+    within 1/2 of some k ∈ {0, …, N}. Applied below with t = 16384·y
+    (y-grid) and t = 1024·α/π (α-grid). -/
+lemma nearest_grid_point {N : ℕ} {t : ℝ} (ht0 : 0 ≤ t) (ht1 : t ≤ N) :
+    ∃ k : ℕ, k ≤ N ∧ |t - (k : ℝ)| ≤ 1 / 2 := by
+  refine ⟨⌊t + 1 / 2⌋₊, ?_, ?_⟩
+  · have h1 : t + 1 / 2 < (N : ℝ) + 1 := by
+      have h2 : (N : ℝ) + 1 / 2 < (N : ℝ) + 1 := by linarith
+      linarith [ht1]
+    have h3 : ⌊t + 1 / 2⌋₊ < N + 1 := by
+      apply (Nat.floor_lt (by linarith)).mpr
+      push_cast
+      linarith [ht1]
+    omega
+  · have h1 : (⌊t + 1 / 2⌋₊ : ℝ) ≤ t + 1 / 2 := Nat.floor_le (by linarith)
+    have h2 : t + 1 / 2 < (⌊t + 1 / 2⌋₊ : ℝ) + 1 := Nat.lt_floor_add_one _
+    rw [abs_le]
+    constructor <;> linarith
+
+/-- Grid + Lipschitz-bridge reduction (PROVED, step 4, wave 25): IF the
+    finite grid check holds — for every i < 32 and every α-grid point
+    cπ/1024 (c ≤ 1024) some j < 32 has g ≥ 0.006298 at every y-grid
+    point k/16384 (k ≤ 16384) — THEN the gap is uniformly ≥ 0.004607:
+    the same j works for every α ∈ [0, π) and every y ∈ [0, 1], by
+    bridging from the nearest grid points with the Lipschitz bounds
+    `barabanovG_lip_y` (2.1092) and `barabanovG_lip_alpha` (1.06).
+    The grid hypothesis is a finite statement (32 × 1025 × 16385 real
+    inequalities), but it cannot be discharged in Lean: each grid value
+    involves Real.cos / Real.sin at rational multiples of π, which are
+    noncomputable, so `decide` / `native_decide` cannot evaluate them,
+    and a rigorous interval-arithmetic check over ~5·10⁸ points is
+    infeasible. The grid evaluation is the entire remaining gap for
+    `barabanov_switched` and `barabanov_certified_min`. -/
+theorem barabanov_g_uniform_lower_of_grid
+    (hgrid : ∀ i : ℕ, i < 32 → ∀ c : ℕ, c ≤ 1024 → ∃ j : ℕ, j < 32 ∧
+      ∀ k : ℕ, k ≤ 16384 →
+        0.006298 ≤ barabanovG i j ((c : ℝ) * Real.pi / 1024) ((k : ℝ) / 16384))
+    (i : ℕ) (hi : i < 32) (α : ℝ) (hα : 0 ≤ α ∧ α < Real.pi) :
+    ∃ j : ℕ, j < 32 ∧ ∀ y : ℝ, 0 ≤ y → y ≤ 1 →
+      0.004607 ≤ barabanovG i j α y := by
+  -- Nearest α-grid point.
+  obtain ⟨c, hc_le, hc_near⟩ := nearest_grid_point (t := 1024 * α / Real.pi)
+    (N := 1024)
+    (div_nonneg (mul_nonneg (by norm_num : (0 : ℝ) ≤ 1024) hα.1) (le_of_lt Real.pi_pos))
+    (by
+      have hle : 1024 * α ≤ 1024 * Real.pi :=
+        mul_le_mul_of_nonneg_left (le_of_lt hα.2) (by norm_num : (0 : ℝ) ≤ 1024)
+      rw [div_le_iff₀ Real.pi_pos]
+      have hcast : ((1024 : ℕ) : ℝ) = 1024 := by norm_num
+      rw [hcast]
+      linarith [hle])
+  have hαdist : |α - (c : ℝ) * Real.pi / 1024| ≤ Real.pi / 2048 := by
+    have hπ : Real.pi ≠ 0 := ne_of_gt Real.pi_pos
+    have e : α - (c : ℝ) * Real.pi / 1024
+        = (Real.pi / 1024) * (1024 * α / Real.pi - (c : ℝ)) := by
+      field_simp
+    rw [e, abs_mul, abs_of_pos (by positivity : (0 : ℝ) < Real.pi / 1024)]
+    calc (Real.pi / 1024) * |1024 * α / Real.pi - (c : ℝ)|
+        ≤ (Real.pi / 1024) * (1 / 2) :=
+          mul_le_mul_of_nonneg_left hc_near (by positivity : (0 : ℝ) ≤ Real.pi / 1024)
+      _ = Real.pi / 2048 := by ring
+  obtain ⟨j, hj, hgj⟩ := hgrid i hi c hc_le
+  refine ⟨j, hj, fun y hy0 hy1 => ?_⟩
+  -- Nearest y-grid point.
+  obtain ⟨k, hk_le, hk_near⟩ := nearest_grid_point (t := 16384 * y) (N := 16384)
+    (mul_nonneg (by norm_num : (0 : ℝ) ≤ 16384) hy0)
+    (by
+      have h : (16384 : ℝ) * y ≤ 16384 * 1 :=
+        mul_le_mul_of_nonneg_left hy1 (by norm_num : (0 : ℝ) ≤ 16384)
+      rw [mul_one] at h
+      have hcast : ((16384 : ℕ) : ℝ) = 16384 := by norm_num
+      rw [hcast]
+      exact h)
+  have hydist : |y - (k : ℝ) / 16384| ≤ 1 / 32768 := by
+    have e : y - (k : ℝ) / 16384 = (16384 * y - (k : ℝ)) / 16384 := by ring
+    rw [e, abs_div, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ (16384 : ℝ))]
+    calc |16384 * y - (k : ℝ)| / 16384
+        ≤ (1 / 2) / 16384 := by
+          rw [div_eq_mul_inv, div_eq_mul_inv]
+          exact mul_le_mul_of_nonneg_right hk_near (by positivity)
+      _ = 1 / 32768 := by norm_num
+  have hgrid_pt := hgj k hk_le
+  have hαlip := barabanovG_lip_alpha i j α ((c : ℝ) * Real.pi / 1024) y
+  have hylip := barabanovG_lip_y i j ((c : ℝ) * Real.pi / 1024) y ((k : ℝ) / 16384)
+  have hbridge : barabanovG i j α y ≥
+      barabanovG i j ((c : ℝ) * Real.pi / 1024) ((k : ℝ) / 16384)
+        - 1.06 * |α - (c : ℝ) * Real.pi / 1024|
+        - 2.1092 * |y - (k : ℝ) / 16384| := by
+    have htri : |barabanovG i j α y
+          - barabanovG i j ((c : ℝ) * Real.pi / 1024) ((k : ℝ) / 16384)|
+        ≤ 1.06 * |α - (c : ℝ) * Real.pi / 1024|
+          + 2.1092 * |y - (k : ℝ) / 16384| := by
+      have hsplit : barabanovG i j α y
+            - barabanovG i j ((c : ℝ) * Real.pi / 1024) ((k : ℝ) / 16384)
+          = (barabanovG i j α y - barabanovG i j ((c : ℝ) * Real.pi / 1024) y)
+            + (barabanovG i j ((c : ℝ) * Real.pi / 1024) y
+              - barabanovG i j ((c : ℝ) * Real.pi / 1024) ((k : ℝ) / 16384)) := by
+        ring
+      rw [hsplit]
+      calc |(barabanovG i j α y - barabanovG i j ((c : ℝ) * Real.pi / 1024) y)
+            + (barabanovG i j ((c : ℝ) * Real.pi / 1024) y
+              - barabanovG i j ((c : ℝ) * Real.pi / 1024) ((k : ℝ) / 16384))|
+          ≤ |barabanovG i j α y - barabanovG i j ((c : ℝ) * Real.pi / 1024) y|
+            + |barabanovG i j ((c : ℝ) * Real.pi / 1024) y
+              - barabanovG i j ((c : ℝ) * Real.pi / 1024) ((k : ℝ) / 16384)| :=
+            abs_add_le _ _
+        _ ≤ 1.06 * |α - (c : ℝ) * Real.pi / 1024|
+            + 2.1092 * |y - (k : ℝ) / 16384| := add_le_add hαlip hylip
+    have hneg := neg_le_abs (barabanovG i j α y
+      - barabanovG i j ((c : ℝ) * Real.pi / 1024) ((k : ℝ) / 16384))
+    linarith [htri, hneg]
+  have hb1 : 1.06 * |α - (c : ℝ) * Real.pi / 1024| ≤ 1.06 * (Real.pi / 2048) :=
+    mul_le_mul_of_nonneg_left hαdist (by norm_num : (0 : ℝ) ≤ 1.06)
+  have hb2 : 2.1092 * |y - (k : ℝ) / 16384| ≤ 2.1092 / 32768 := by
+    calc 2.1092 * |y - (k : ℝ) / 16384| ≤ 2.1092 * (1 / 32768) :=
+          mul_le_mul_of_nonneg_left hydist (by norm_num : (0 : ℝ) ≤ 2.1092)
+      _ = 2.1092 / 32768 := by ring
+  have hnum : 0.006298 - (1.06 * (Real.pi / 2048) + 2.1092 / 32768) ≥ 0.004607 := by
+    have h := barabanov_bridge_total
+    linarith [h]
+  linarith [hbridge, hgrid_pt, hb1, hb2, hnum]
+
+/-- The switched super-eigenfunction inequality, conditional on the
+    finite grid check (see `barabanov_g_uniform_lower_of_grid`). -/
+theorem barabanov_switched_of_grid
+    (hgrid : ∀ i : ℕ, i < 32 → ∀ c : ℕ, c ≤ 1024 → ∃ j : ℕ, j < 32 ∧
+      ∀ k : ℕ, k ≤ 16384 →
+        0.006298 ≤ barabanovG i j ((c : ℝ) * Real.pi / 1024) ((k : ℝ) / 16384))
+    (i : ℕ) (hi : i < 32) (α : ℝ) (hα : 0 ≤ α ∧ α < Real.pi) :
+    ∃ j : ℕ, j < 32 ∧ ∀ y : ℝ, 0 ≤ y → y ≤ 1 →
+      transferOp α (barabanovH i) y ≤ 0.678 * barabanovH j y := by
+  obtain ⟨j, hj, hjy⟩ := barabanov_g_uniform_lower_of_grid hgrid i hi α hα
+  refine ⟨j, hj, fun y hy0 hy1 => ?_⟩
+  have h := hjy y hy0 hy1
+  simp only [barabanovG] at h
+  linarith [h]
+
+/-- The certified minimum, conditional on the finite grid check
+    (see `barabanov_g_uniform_lower_of_grid`). -/
+theorem barabanov_certified_min_of_grid
+    (hgrid : ∀ i : ℕ, i < 32 → ∀ c : ℕ, c ≤ 1024 → ∃ j : ℕ, j < 32 ∧
+      ∀ k : ℕ, k ≤ 16384 →
+        0.006298 ≤ barabanovG i j ((c : ℝ) * Real.pi / 1024) ((k : ℝ) / 16384))
+    (i : ℕ) (hi : i < 32) (α : ℝ) (hα : 0 ≤ α ∧ α < Real.pi)
+    (y : ℝ) (hy : 0 ≤ y ∧ y ≤ 1) :
+    ∃ j : ℕ, j < 32 ∧
+      0.004607 ≤ 0.678 * barabanovH j y - transferOp α (barabanovH i) y := by
+  obtain ⟨j, hj, hjy⟩ := barabanov_g_uniform_lower_of_grid hgrid i hi α hα
+  refine ⟨j, hj, ?_⟩
+  have h := hjy y hy.1 hy.2
+  simp only [barabanovG] at h
+  exact h
+
 /-- Theorem (switched super-eigenfunction, PROVED in the source §1):
     with mu = 0.678, for every i in {0, ..., 31} and every
     alpha in [0, pi) there is a j = sigma(i, alpha) in {0, ..., 31}
@@ -918,7 +1405,19 @@ theorem barabanov_switched (i : ℕ) (hi : i < 32) (α : ℝ)
     (hα : 0 ≤ α ∧ α < Real.pi) :
     ∃ j : ℕ, j < 32 ∧ ∀ y : ℝ, 0 ≤ y → y ≤ 1 →
       transferOp α (barabanovH i) y ≤ 0.678 * barabanovH j y := by
-  sorry -- TODO (step 2): the switched super-eigenfunction inequality + Lipschitz-bridge certificate (first missing lemma): grid evaluation (y-grid 16384, alpha-grid 1024) plus exact Lipschitz bounds Lip_y <= 2.1091, Lip_alpha <= 1.06. Certified min g = 0.004607 > 0.
+  sorry -- OBSTRUCTION (step 4, wave 25): only the finite grid evaluation
+    -- remains. The Lipschitz half of the certificate is now PROVED in-file
+    -- (`barabanovG_lip_y`, `barabanovG_lip_alpha`, `barabanov_bridge_total`),
+    -- and `barabanov_switched_of_grid` reduces this statement to a finite grid
+    -- hypothesis (32 × 1025 × 16385 real inequalities, grid min 0.006298).
+    -- The grid values involve Real.cos / Real.sin at rational multiples of π,
+    -- which are noncomputable, so `decide` / `native_decide` cannot evaluate
+    -- them, and a rigorous interval-arithmetic check over ~5·10⁸ points is
+    -- infeasible in Lean. Numerically re-verified 2026-12-10 (independent
+    -- script): grid sup ratio 0.671841 < 0.678, grid min g = 0.006298,
+    -- certified min 0.004607; no counterexample in 3000 random (i, α, y).
+    -- Note: the source's "Lip_y ≤ 2.1091" is the 4-decimal rounding of the
+    -- derivation's 0.67136π ≈ 2.10914; the Lean-proved bound is 2.1092.
 
 /-- The certified minimum (source §1, §5): with the argmin switch,
     g_{i,alpha}(y) = mu h^{(sigma(i,alpha))}(y) - (T_alpha h^{(i)})(y)
@@ -928,7 +1427,9 @@ theorem barabanov_certified_min (i : ℕ) (hi : i < 32) (α : ℝ)
     (hα : 0 ≤ α ∧ α < Real.pi) (y : ℝ) (hy : 0 ≤ y ∧ y ≤ 1) :
     ∃ j : ℕ, j < 32 ∧
       0.004607 ≤ 0.678 * barabanovH j y - transferOp α (barabanovH i) y := by
-  sorry -- TODO (step 2): grid + Lipschitz-bridge certificate; needs the same real-analysis / trig apparatus as barabanov_switched (first missing lemma).
+  sorry -- OBSTRUCTION (step 4, wave 25): same as `barabanov_switched` — only
+    -- the finite grid evaluation remains; see `barabanov_certified_min_of_grid`
+    -- and the Lipschitz lemmas above. The grid hypothesis is the entire gap.
 
 /-- Theorem (companion lemma, q-uniform, PROVED in the source §2):
     for every prime q, every m, every S and every (c_j) in F_q^{m+1},
@@ -937,7 +1438,19 @@ theorem barabanov_certified_min (i : ℕ) (hi : i < 32) (α : ℝ)
     framework of the fq file §2. -/
 theorem barabanov_companion_q_uniform (q : ℕ) (hq : Nat.Prime q)
     (m : ℕ) : True := by
-  sorry -- TODO (step 2): pairing recursion with the switch (induction over the bits, using barabanov_switched at each step); needs the F_q Fourier framework.
+  sorry -- OBSTRUCTION (step 4, wave 25): this is a `True` placeholder with no
+    -- real content (closing it with `trivial` is forbidden), and its real
+    -- content needs the F_q Fourier framework of
+    -- `analysis-rs-fq-companion.md` §2 — the same framework as
+    -- `one_mode_companion_lemma` (ĝ_S, Lemma B5′, the pairing recursion),
+    -- plus the switched super-eigenfunction inequality `barabanov_switched`
+    -- (itself still open, reduced to a grid check by
+    -- `barabanov_switched_of_grid`) applied at each induction step.
+    -- Mathlib has only the additive-character orthogonality first step
+    -- (`AddChar.sum_eq_zero_of_ne_one`, `AddChar.sum_eq_card_of_eq_one`;
+    -- `Mathlib.NumberTheory.LegendreSymbol.AddCharacter`, not imported here).
+    -- Restating with real content requires defining ĝ_S and proving Lemma B5′
+    -- first — a standalone formalization project. No partial framework built here.
 
 /- Corollary (Theorem 3, q-uniform rate, PROVED in the source §2):
     for every prime q and every F_q-linear form L, in both

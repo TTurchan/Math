@@ -3143,3 +3143,154 @@ Inventory verified 2026-12-10: total **94**. Largest remaining: DLP FFSChar2 12,
 RSDegree2 6, WignerRigidity 6, RSSymmetric 6, DLPAC0 5, LStar 5, OneMode 5,
 RoyEquivalences 4, CopER7 4, R2Width 4, RSDegree3 4, OrthoInfinite 3, CopER11 3,
 TorusL2 3, FPPR 3.
+
+Draft push after Wave 24: commit `96021773` ("draft: Wave 24 complete
+(RobberBound clean, jennrich proved, o7infrel false; pool 98 -> 94)"),
+manifest 108/108 verified before push, remote HEAD confirmed.
+
+## Phase 2 — Wave 25 (launched 2026-12-10; pool 94 verified by inventory)
+
+Items: TorusL2 (3), FPPR (3), OneMode (5), RSDegree3 (4); SRC/RoyEquivalences excluded pending Trevor's decision. Attempt-or-assess.
+
+## Phase 2 — Wave 25 COMPLETE (pool 94 → 94; 0 closed)
+
+All four workers finished; every claim verified by the coordinator with fresh
+recompiles, recounts, `#print axioms` (oleans rebuilt first via `lake build`),
+an independent Python re-check of the OneMode Lipschitz arithmetic and the
+RSDegree3 two-point character-sum identity, and by reading each counterexample
+theorem. No new `sorry`/`admit`/`axiom` anywhere; `RoyEquivalences.lean`/SRC
+untouched; Lemma M not attempted; Meyniel placeholder axioms untouched;
+`compiled-push/`, `quantum-lifting/`, `Lifting/` untouched. Diff +1184/−30
+across the four files.
+
+### TorusL2 (3 → 3, docs only) — all three FALSE as stated
+
+Counterexamples proving falsity were already in-file (step 4 wave 2, commit
+`bb823e5`); verified by hand and by compilation, no `sorryAx` (`#print axioms`
+on all three counterexamples + `msum_collapse`: standard only). Stale step-2
+TODOs replaced with precise one-paragraph obstructions; sorries deliberately
+left in place (closing them would require weakening, forbidden).
+- `s_d_self_term`: S ≡ 0, q=2, p=2, r=1, d=1 gives LHS 0 vs RHS 2·2 = 4.
+  Repair needs the actual definition of `S_d(s; v)` as the torus character
+  sum (additive character over F_p^r, Y_d invertible, C_d(η) ≠ 0, μ^c fixes
+  Y_d(s) only for c ≡ 0 mod q); the orthogonality lemma itself is unbuilt in
+  Mathlib in this form and must be constructed from scratch.
+- `s_d_cross_term_distinct`: S ≡ S' ≡ 1, d=1 gives sum 2 ≠ 0. Repair needs
+  `S_d, S'_d` defined from s, s' in distinct μ-orbits (Y_d invertible, so
+  Y_d(s') = μ^c Y_d(s) iff s' = μ^c s) plus the distinct-orbit hypothesis.
+- `l2_dagger`: A, B, S, S' are unrelated free variables (ω never used, `hω`
+  isn't even primitivity): A ≡ B ≡ 0, S ≡ 1, S' ≡ 0, q=2 gives LHS 0 vs RHS
+  2·‖1‖² = 2. Repair needs A_m, B_m defined as Fourier coefficients built
+  from S_d, S'_d (ω a *primitive* q-th root) plus S_{q−d} = conj(S_d) from
+  the exact-order-q eigenvalue hypothesis; then the already-proved
+  `msum_collapse` does the m-sum. The missing work is the definition layer,
+  not the collapse.
+
+### FPPR (3 → 3, docs only) — all three FALSE as stated
+
+Counterexamples already in-file (wave 2, `bb823e5`); verified, no axioms at
+all (`#print axioms`: all three depend on no axioms).
+- `fppr_dff_eq_two`: the `KostersYeoCor411` hypothesis as formalised is a free
+  predicate variable constraining nothing — the counterexample (predicate
+  constantly `True`, system with first fall degree 3) proves no definition of
+  D_ff can rescue the theorem as stated. Honest repair is a *different*
+  theorem about the concrete Weil-descent system (S₃ over F_{2^n}, descent
+  basis, field equations) with D_ff defined in PQ's sense, proved via the
+  trace combination Σ_s Tr(θ_s/x_R²)·[f]_s (Kosters–Yeo Cor. 4.11); needs
+  finite fields, multivariate polynomials, Weil descent, and the trace map
+  formalised — none present.
+- `fppr_dreg_values`: no Gröbner-basis/F4 apparatus in Mathlib, so no
+  definition for `decide`/`native_decide` to evaluate and no hand computation
+  is feasible — smallest case (n = 11, 12 Boolean variables) is already a full
+  F4 run; degree-4 Macaulay matrix at n = 29 is ~40k × 41k. Values are
+  per-seed facts (random V, x_R, a₆), so the true statement must first pin
+  down exact seed data from `check_fppr_degree.py` / `fppr_degree_results.json`.
+- `fppr_t3_nullity`: repair needs the T3 top-matrix blocks defined (R = n·n₀
+  rows, C = n₀·C(n₀,2) columns) and exact F₂ ranks — up to 12800 × 252800 bits
+  (≈ 404 MB bit-packed) at n = 160; even the smallest listed case (n = 11) is
+  a 66 × 90 F₂ rank whose entries depend on unformalised random seed data.
+  Also, per the source's own correction, "nullity exactly n" is proved only as
+  nullity ≥ n (exactness is generic; counterexamples at (10,5), (12,6)), so
+  the repaired statement is a per-seed computational fact, not a theorem about
+  an abstract system.
+
+### OneMode (5 → 5, no sorry closed) — Barabanov certificate half-proved
+
+18 new lemmas/theorems, all standard axioms only (`#print axioms` after
+`lake build` olean refresh). The Lipschitz apparatus, bridge arithmetic, and
+conditional reductions of both Barabanov sorries to a single finite grid
+hypothesis are now proved in-file.
+- `barabanovG` (def) + generic product-Lipschitz lemma `abs_mul_sub_le`;
+  `barabanovH_abs_le` (|h| ≤ 1.06), `barabanovH_lip` (0.12π-Lipschitz),
+  `lip_half`, `lip_half_add_one`, four weight-Lipschitz lemmas;
+  `transferOp_barabanovH_lip_y` (0.59π), `transferOp_barabanovH_lip_alpha`
+  (1.06), `barabanovG_lip_y` (**2.1092**), `barabanovG_lip_alpha` (**1.06**),
+  `barabanov_bridge_total` (bridge sum ≤ 0.0016904), `nearest_grid_point`
+  (floor-based); conditional reductions `barabanov_g_uniform_lower_of_grid`,
+  `barabanov_switched_of_grid`, `barabanov_certified_min_of_grid` — if the
+  finite grid check holds (32 × 1025 × 16385 real inequalities, grid min
+  0.006298), both Barabanov sorries follow.
+- Correction found (verified by coordinator in Python): the source's
+  "Lip_y ≤ 2.1091" is the 4-decimal rounding of the derivation's 0.67136π ≈
+  **2.10914** — so the literal 2.1091 is *not* what the derivation proves.
+  The honest Lean-proved bound is **2.1092**; the certified min 0.004607
+  still follows with it (0.006298 − 0.0016904 = 0.0046076 ≥ 0.004607).
+  Documented in `barabanovG_lip_y`. Numerics independently re-run by the
+  worker (fresh script): grid sup ratio 0.671841 < 0.678; grid min g =
+  0.006298; certified min 0.004607; 0/3000 random (i, α, y) points lacked a
+  working j; sampled true Lipschitz constants (≈1.14 in y, ≈0.53 in α) sit
+  well inside the proved bounds.
+- Remaining, one sentence each: `one_mode_companion_lemma` (`True`
+  placeholder) — needs the F_q Fourier framework (g_S on ZMod M, ĝ_S and
+  ‖·‖₁, Lemma B5′, pairing recursion, induction over bits); Mathlib has only
+  the first step (`AddChar.sum_eq_zero_of_ne_one` / `sum_eq_card_of_eq_one`
+  and primitive characters, in `Mathlib.NumberTheory.LegendreSymbol.AddCharacter`,
+  not imported here); restating needs ĝ_S + Lemma B5′ first — a standalone
+  project. `barabanov_switched` / `barabanov_certified_min` — only the grid
+  evaluation remains; grid values are Real.cos/sin at rational multiples of π
+  (noncomputable), so `decide`/`native_decide` cannot work, and rigorous
+  interval arithmetic over ~5·10⁸ points is infeasible in Lean.
+  `barabanov_companion_q_uniform` (`True` placeholder) — same framework gap,
+  plus needs `barabanov_switched` at each induction step.
+  `theorem3_q_uniform_rate` — false as stated (counterexample proved);
+  no honest repair without the real character-sum definition of E plus the
+  companion lemma.
+
+### RSDegree3 (4 → 4, no sorry closed) — 10 helper theorems proved
+
+All 10 new theorems standard axioms only (`#print axioms` on fresh
+elaboration). `lemmaM_degree3` and `theoremD_degree3` now carry
+`(hχnontriv : ∃ v, χ v = -1)` — the minimal repair for the documented
+abstract-χ defect, exactly as wave 23 did for `lemmaW2`; both remain sorries.
+`theoremD_threshold` untouched (true but trivially; must NOT be closed by the
+crude bound — the worker confirmed in a `/tmp`-only scratch copy, not copied
+into the file, that |rsCorr| ≤ (X−1)/X < 1 follows from χ 0 = 0 alone).
+- χ basics: `chi_one` (χ 1 = 1), `chi_eq_one_or_neg_one` (χ a = ±1 for
+  a ≠ 0), `chi_sq_eq_one`, `chi_inv` (χ a⁻¹ = χ a), `chi_mul_inv`
+  (χ(a·b⁻¹) = χ a · χ b). Wrinkle: `ZMod ℓ` is only a field given a `Fact
+  (Nat.Prime ℓ)` instance, so proofs take `hℓ` and use a local `haveI`;
+  `a / b` can't appear in a statement without that instance, hence the `* ⁻¹`
+  formulation.
+- `chi_sum_eq_zero` (∑ χ = 0, by reindexing with a w with χ w = −1);
+  `two_point_sum_eq_neg_one` (∑ χ(v)·χ(v+h) = −1 for h ≠ 0 — the Weil bound
+  in genus 0, via the bijection t = v·(v+h)⁻¹ from F_ℓ∖{0,−h} to F_ℓ∖{0,1}),
+  plus the ℂ version `two_point_sum_complex` (coordinator re-checked the
+  identity in Python for ℓ = 5, 7, 11, 13, 29 and h = 1, 2, 3: all −1);
+  `lemmaW2_trivial_bound` (‖W2 sum‖ ≤ ℓ); `lemmaW2_degenerate_m0`
+  (`lemmaW2` at m = 0 when h₀ = h₁ or h₀ + h₁ = 0, with bound 2 — the
+  four-point product collapses to a two-point product up to one vanishing
+  point; needs ℓ ≠ 2 so that 2h₀ ≠ 0).
+- Remaining, one sentence each: `lemmaW2` (generic case) — the
+  four-distinct-roots case is genuinely the genus-1 Weil bound; the only
+  known elementary route is Stepanov's method (auxiliary polynomial vanishing
+  to high order along y² = P(v) + Bézout-type zero count), not in Mathlib and
+  itself a substantial formalization (hundreds of lines); the elementary pieces
+  (two-point identity, trivial bound, degenerate m = 0 cases) are proved
+  in-file above it. `lemmaM_degree3` — needs generic `lemmaW2` + AP-merging /
+  AP-vanishing + Lemma C1''. `theoremD_degree3` — needs Lemma V + Lemma D1 +
+  Lemma M. `theoremD_threshold` — true but trivially; sorry left deliberately.
+
+Inventory verified 2026-12-10: total **94** (unchanged). Largest remaining:
+DLP FFSChar2 12, RSDegree2 6, WignerRigidity 6, RSSymmetric 6, DLPAC0 5,
+LStar 5, OneMode 5, RoyEquivalences 4, CopER7 4, R2Width 4, RSDegree3 4,
+OrthoInfinite 3, CopER11 3, TorusL2 3, FPPR 3.

@@ -16,6 +16,16 @@
   Lemma L* (rho-tightening). Mathlib has no Weil bound for character
   sums, so this lemma is an axiom-shaped statement here (sorry + TODO).
 
+  STEP 4 (2026-12-10): the elementary (genus-0) part of the Weil
+  machinery is now proved in-file: `chi_sum_eq_zero`,
+  `two_point_sum_eq_neg_one` (exact two-point correlation `-1`),
+  `lemmaW2_trivial_bound` (`O(ℓ)`), and `lemmaW2_degenerate_m0`
+  (`lemmaW2` at `m = 0` when `h₀ = h₁` or `h₀ + h₁ = 0`, bound 2).
+  The generic case of `lemmaW2` is still open (see its doc comment).
+  `lemmaM_degree3` and `theoremD_degree3` were restated with the
+  nontriviality hypothesis (the minimal repair for the abstract-χ
+  defect found in wave 23) and remain sorries.
+
   Conventions: l is prime, n is defined by 2^n ≤ l < 2^(n+1) (no Nat.log
   is used anywhere in this file), chi is the Legendre symbol mod l
   (taken as an abstract multiplicative ±1-valued function with chi 0 = 0;
@@ -61,6 +71,497 @@ noncomputable def rsCorr (ℓ : ℕ) (χ : ZMod ℓ → ℤ) (P : Finset (Finset
 noncomputable def rsLogFactor (ℓ n : ℕ) : ℝ :=
   ((n : ℝ) + 3) * (3 + Real.log (ℓ : ℝ)) ^ 3
 
+/- ## Elementary facts about the character χ
+
+   STEP 4 (2026-12-10): the lemmas in this section are the elementary
+   (genus-0) part of the Weil-bound machinery. From multiplicativity,
+   `|χ| ≤ 1`, `χ 0 = 0` and nontriviality, `χ` is `±1`-valued off `0`,
+   `χ 1 = 1`, `χ (a⁻¹) = χ a`, and `χ (a / b) = χ a * χ b`. The two
+   genuinely analytic inputs are `chi_sum_eq_zero` (the orthogonality
+   `∑ χ = 0`, by reindexing with a `w` with `χ w = -1`) and
+   `two_point_sum_eq_neg_one` (the exact two-point correlation
+   `∑ χ(v) χ(v+h) = -1` for `h ≠ 0`, by the change of variables
+   `t = v / (v+h)`; this is the Weil bound in genus 0, i.e. the
+   Jacobi-sum evaluation `|J(χ,χ)| = 1` for the quadratic character).
+   These suffice to prove `lemmaW2` in the degenerate `m = 0` cases
+   (`lemmaW2_degenerate_m0` below); the generic case still needs the
+   full Weil bound (see the obstruction note on `lemmaW2`). -/
+
+theorem chi_one {ℓ : ℕ} [NeZero ℓ] (χ : ZMod ℓ → ℤ)
+    (hχ0 : χ 0 = 0) (hχmul : ∀ a b : ZMod ℓ, χ (a * b) = χ a * χ b)
+    (hχabs : ∀ v : ZMod ℓ, |χ v| ≤ 1)
+    (hχnontriv : ∃ v : ZMod ℓ, χ v = -1) :
+    χ 1 = 1 := by
+  obtain ⟨w, hw⟩ := hχnontriv
+  have hne : χ 1 ≠ 0 := by
+    intro h
+    have hmul := hχmul w 1
+    rw [mul_one, h, mul_zero] at hmul
+    rw [hw] at hmul
+    norm_num at hmul
+  have hsq : χ 1 = χ 1 * χ 1 := by
+    conv_lhs => rw [← mul_one (1 : ZMod ℓ)]
+    exact hχmul 1 1
+  have habs := abs_le.mp (hχabs 1)
+  have hcases : χ 1 = 0 ∨ χ 1 = 1 ∨ χ 1 = -1 := by omega
+  rcases hcases with h | h | h
+  · exact absurd h hne
+  · exact h
+  · rw [h] at hsq
+    norm_num at hsq
+
+theorem chi_eq_one_or_neg_one {ℓ : ℕ} [NeZero ℓ] (hℓ : Nat.Prime ℓ) (χ : ZMod ℓ → ℤ)
+    (hχ0 : χ 0 = 0) (hχmul : ∀ a b : ZMod ℓ, χ (a * b) = χ a * χ b)
+    (hχabs : ∀ v : ZMod ℓ, |χ v| ≤ 1)
+    (hχnontriv : ∃ v : ZMod ℓ, χ v = -1)
+    {a : ZMod ℓ} (ha : a ≠ 0) :
+    χ a = 1 ∨ χ a = -1 := by
+  haveI : Fact (Nat.Prime ℓ) := ⟨hℓ⟩
+  have h1 := chi_one χ hχ0 hχmul hχabs hχnontriv
+  have hne : χ a ≠ 0 := by
+    intro h
+    have hmul := hχmul a a⁻¹
+    rw [mul_inv_cancel₀ ha, h, zero_mul] at hmul
+    rw [h1] at hmul
+    norm_num at hmul
+  have habs := abs_le.mp (hχabs a)
+  omega
+
+theorem chi_sq_eq_one {ℓ : ℕ} [NeZero ℓ] (hℓ : Nat.Prime ℓ) (χ : ZMod ℓ → ℤ)
+    (hχ0 : χ 0 = 0) (hχmul : ∀ a b : ZMod ℓ, χ (a * b) = χ a * χ b)
+    (hχabs : ∀ v : ZMod ℓ, |χ v| ≤ 1)
+    (hχnontriv : ∃ v : ZMod ℓ, χ v = -1)
+    {a : ZMod ℓ} (ha : a ≠ 0) :
+    χ (a * a) = 1 := by
+  rw [hχmul]
+  rcases chi_eq_one_or_neg_one hℓ χ hχ0 hχmul hχabs hχnontriv ha with h | h <;>
+    rw [h] <;> norm_num
+
+theorem chi_inv {ℓ : ℕ} [NeZero ℓ] (hℓ : Nat.Prime ℓ) (χ : ZMod ℓ → ℤ)
+    (hχ0 : χ 0 = 0) (hχmul : ∀ a b : ZMod ℓ, χ (a * b) = χ a * χ b)
+    (hχabs : ∀ v : ZMod ℓ, |χ v| ≤ 1)
+    (hχnontriv : ∃ v : ZMod ℓ, χ v = -1)
+    (a : ZMod ℓ) :
+    χ a⁻¹ = χ a := by
+  haveI : Fact (Nat.Prime ℓ) := ⟨hℓ⟩
+  by_cases ha : a = 0
+  · rw [ha, inv_zero, hχ0]
+  · have h1 := chi_one χ hχ0 hχmul hχabs hχnontriv
+    have hmul := hχmul a a⁻¹
+    rw [mul_inv_cancel₀ ha, h1] at hmul
+    rcases chi_eq_one_or_neg_one hℓ χ hχ0 hχmul hχabs hχnontriv ha with h | h
+    · rw [h] at hmul ⊢
+      have hx : χ a⁻¹ = 1 := by simpa using hmul.symm
+      exact hx
+    · rw [h] at hmul ⊢
+      have hx : χ a⁻¹ = -1 := by linarith
+      exact hx
+
+theorem chi_mul_inv {ℓ : ℕ} [NeZero ℓ] (hℓ : Nat.Prime ℓ) (χ : ZMod ℓ → ℤ)
+    (hχ0 : χ 0 = 0) (hχmul : ∀ a b : ZMod ℓ, χ (a * b) = χ a * χ b)
+    (hχabs : ∀ v : ZMod ℓ, |χ v| ≤ 1)
+    (hχnontriv : ∃ v : ZMod ℓ, χ v = -1)
+    (a b : ZMod ℓ) :
+    χ (a * b⁻¹) = χ a * χ b := by
+  rw [hχmul, chi_inv hℓ χ hχ0 hχmul hχabs hχnontriv b]
+
+theorem chi_sum_eq_zero {ℓ : ℕ} [NeZero ℓ] (hℓ : Nat.Prime ℓ) (χ : ZMod ℓ → ℤ)
+    (hχ0 : χ 0 = 0) (hχmul : ∀ a b : ZMod ℓ, χ (a * b) = χ a * χ b)
+    (hχabs : ∀ v : ZMod ℓ, |χ v| ≤ 1)
+    (hχnontriv : ∃ v : ZMod ℓ, χ v = -1) :
+    ∑ v : ZMod ℓ, χ v = 0 := by
+  haveI : Fact (Nat.Prime ℓ) := ⟨hℓ⟩
+  obtain ⟨w, hw⟩ := hχnontriv
+  have hw0 : w ≠ 0 := by
+    intro h
+    rw [h, hχ0] at hw
+    norm_num at hw
+  have hperm : ∑ v : ZMod ℓ, χ (w * v) = ∑ v : ZMod ℓ, χ v :=
+    Fintype.sum_bijective (w * ·) (mulLeft_bijective₀ w hw0)
+      (fun v => χ (w * v)) χ (fun _ => rfl)
+  have hmul : ∑ v : ZMod ℓ, χ (w * v) = -∑ v : ZMod ℓ, χ v := by
+    have h1 : ∑ v : ZMod ℓ, χ (w * v) = ∑ v : ZMod ℓ, (-χ v) := by
+      apply Finset.sum_congr rfl
+      intro v _
+      rw [hχmul, hw, neg_one_mul]
+    rw [h1, Finset.sum_neg_distrib]
+  have hS : (∑ v : ZMod ℓ, χ v) = -(∑ v : ZMod ℓ, χ v) := by
+    rw [← hmul, hperm]
+  omega
+
+/- The two-point correlation is exactly `-1`. This is the Weil bound
+   in genus 0 (the Jacobi-sum evaluation `|J(χ,χ)| = 1` for the
+   quadratic character): for `v ∉ {0, -h}` the summand is
+   `χ(v / (v+h))`, and `v ↦ v / (v+h)` is a bijection
+   `F_ℓ ∖ {0, -h} → F_ℓ ∖ {0, 1}`, so the sum is
+   `(∑ χ) - χ 0 - χ 1 = -1`. -/
+theorem two_point_sum_eq_neg_one {ℓ : ℕ} [NeZero ℓ] (hℓ : Nat.Prime ℓ)
+    (χ : ZMod ℓ → ℤ)
+    (hχ0 : χ 0 = 0) (hχmul : ∀ a b : ZMod ℓ, χ (a * b) = χ a * χ b)
+    (hχabs : ∀ v : ZMod ℓ, |χ v| ≤ 1)
+    (hχnontriv : ∃ v : ZMod ℓ, χ v = -1)
+    {h : ZMod ℓ} (hh : h ≠ 0) :
+    ∑ v : ZMod ℓ, χ v * χ (v + h) = -1 := by
+  haveI : Fact (Nat.Prime ℓ) := ⟨hℓ⟩
+  have hfilter : ∑ v : ZMod ℓ, χ v * χ (v + h)
+      = ∑ v ∈ Finset.univ.filter (fun v => v ≠ 0 ∧ v ≠ -h),
+          χ v * χ (v + h) := by
+    rw [Finset.sum_filter]
+    apply Finset.sum_congr rfl
+    intro v _
+    by_cases hv : v ≠ 0 ∧ v ≠ -h
+    · simp [hv]
+    · have h0 : χ v * χ (v + h) = 0 := by
+        by_cases h0 : v = 0
+        · simp [h0, hχ0]
+        · have hnh : v = -h := not_not.mp ((not_and.mp hv) h0)
+          simp [hnh, hχ0]
+      simp [hv, h0]
+  have hbij : ∑ v ∈ Finset.univ.filter (fun v => v ≠ 0 ∧ v ≠ -h),
+        χ v * χ (v + h)
+      = ∑ t ∈ Finset.univ.filter (fun t => t ≠ 0 ∧ t ≠ 1), χ t := by
+    apply Finset.sum_bij (fun v _ => v * (v + h)⁻¹)
+    · intro v hv
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hv ⊢
+      obtain ⟨hv0, hvh⟩ := hv
+      have hvh0 : v + h ≠ 0 := by
+        intro hc
+        apply hvh
+        exact eq_neg_of_add_eq_zero_left hc
+      refine ⟨mul_ne_zero hv0 (inv_ne_zero hvh0), ?_⟩
+      intro hc
+      have h1 : v = v + h := by
+        have hmul := congrArg (· * (v + h)) hc
+        simpa [hvh0] using hmul
+      have h2 : h = 0 := by linear_combination -h1
+      exact hh h2
+    · intro v₁ hv₁ v₂ hv₂ heq
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hv₁ hv₂
+      obtain ⟨hv10, hv1h⟩ := hv₁
+      obtain ⟨hv20, hv2h⟩ := hv₂
+      have h1 : v₁ + h ≠ 0 := by
+        intro hc
+        apply hv1h
+        exact eq_neg_of_add_eq_zero_left hc
+      have h2 : v₂ + h ≠ 0 := by
+        intro hc
+        apply hv2h
+        exact eq_neg_of_add_eq_zero_left hc
+      have hcross : v₁ * (v₂ + h) = v₂ * (v₁ + h) := by
+        have hmul := congrArg (· * ((v₁ + h) * (v₂ + h))) heq
+        have e1 : v₁ * (v₁ + h)⁻¹ * ((v₁ + h) * (v₂ + h)) = v₁ * (v₂ + h) := by
+          field_simp
+        have e2 : v₂ * (v₂ + h)⁻¹ * ((v₁ + h) * (v₂ + h)) = v₂ * (v₁ + h) := by
+          field_simp
+        rw [e1, e2] at hmul
+        exact hmul
+      have hvh : v₁ * h = v₂ * h := by linear_combination hcross
+      exact mul_right_cancel₀ hh hvh
+    · intro t ht
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at ht
+      obtain ⟨ht0, ht1⟩ := ht
+      have h1t : (1 : ZMod ℓ) - t ≠ 0 := sub_ne_zero.mpr (Ne.symm ht1)
+      refine ⟨h * t * (1 - t)⁻¹, ?_, ?_⟩
+      · simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+        refine ⟨mul_ne_zero (mul_ne_zero hh ht0) (inv_ne_zero h1t), ?_⟩
+        intro hc
+        have h2 : h * t = -h * (1 - t) := by
+          have hmul := congrArg (· * (1 - t)) hc
+          simpa [h1t] using hmul
+        have h3 : h = 0 := by linear_combination h2
+        exact hh h3
+      · field_simp
+        ring
+    · intro v hv
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hv
+      rw [chi_mul_inv hℓ χ hχ0 hχmul hχabs hχnontriv]
+  have htsum : ∑ t ∈ Finset.univ.filter (fun t => t ≠ 0 ∧ t ≠ 1), χ t = -1 := by
+    have h1 := chi_one χ hχ0 hχmul hχabs hχnontriv
+    have hsum0 := chi_sum_eq_zero hℓ χ hχ0 hχmul hχabs hχnontriv
+    have hsplit := Finset.sum_filter_add_sum_filter_not (s := Finset.univ)
+      (p := fun t : ZMod ℓ => t ≠ 0 ∧ t ≠ 1) (f := χ)
+    have hnot : Finset.univ.filter (fun t : ZMod ℓ => ¬(t ≠ 0 ∧ t ≠ 1)) = {0, 1} := by
+      ext t
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_insert,
+        Finset.mem_singleton]
+      constructor
+      · intro h
+        by_cases h0 : t = 0
+        · exact Or.inl h0
+        · exact Or.inr (not_not.mp ((not_and.mp h) h0))
+      · rintro (rfl | rfl) <;> simp
+    rw [hnot] at hsplit
+    have h01 : ∑ t ∈ ({0, 1} : Finset (ZMod ℓ)), χ t = χ 0 + χ 1 := by
+      rw [Finset.sum_insert (by simp), Finset.sum_singleton]
+    rw [h01, hχ0, h1, hsum0] at hsplit
+    linarith
+  rw [hfilter, hbij]
+  exact htsum
+
+theorem two_point_sum_complex {ℓ : ℕ} [NeZero ℓ] (hℓ : Nat.Prime ℓ)
+    (χ : ZMod ℓ → ℤ)
+    (hχ0 : χ 0 = 0) (hχmul : ∀ a b : ZMod ℓ, χ (a * b) = χ a * χ b)
+    (hχabs : ∀ v : ZMod ℓ, |χ v| ≤ 1)
+    (hχnontriv : ∃ v : ZMod ℓ, χ v = -1)
+    {h : ZMod ℓ} (hh : h ≠ 0) :
+    ∑ v : ZMod ℓ, (χ v : ℂ) * (χ (v + h) : ℂ) = -1 := by
+  have hsum := two_point_sum_eq_neg_one hℓ χ hχ0 hχmul hχabs hχnontriv hh
+  have h2 : ((∑ v : ZMod ℓ, χ v * χ (v + h) : ℤ) : ℂ) = -1 := by
+    rw [hsum]
+    norm_num
+  rw [Int.cast_sum] at h2
+  simp only [Int.cast_mul] at h2
+  exact h2
+
+/- The trivial bound for the `lemmaW2` sum: each term has norm at most
+   1 (the four `χ` factors have norm `≤ 1`, the exponential has norm
+   exactly 1), so the sum has norm at most `ℓ`. This is the
+   `O(ℓ)` bound; the Weil bound `O(√ℓ)` is what is missing. -/
+theorem lemmaW2_trivial_bound {ℓ : ℕ} [NeZero ℓ] (hℓ : Nat.Prime ℓ)
+    (χ : ZMod ℓ → ℤ)
+    (hχ0 : χ 0 = 0) (hχmul : ∀ a b : ZMod ℓ, χ (a * b) = χ a * χ b)
+    (hχabs : ∀ v : ZMod ℓ, |χ v| ≤ 1)
+    {h₀ h₁ m : ZMod ℓ} :
+    ‖∑ v : ZMod ℓ,
+      (χ v : ℂ) * (χ (v + h₁) : ℂ) * (χ (v + h₀) : ℂ) *
+        (χ (v + h₀ + h₁) : ℂ) *
+        Complex.exp (2 * Real.pi * Complex.I * (m.val : ℂ) *
+          (v.val : ℂ) / (ℓ : ℂ))‖ ≤ (ℓ : ℝ) := by
+  calc ‖∑ v : ZMod ℓ,
+          (χ v : ℂ) * (χ (v + h₁) : ℂ) * (χ (v + h₀) : ℂ) *
+            (χ (v + h₀ + h₁) : ℂ) *
+            Complex.exp (2 * Real.pi * Complex.I * (m.val : ℂ) *
+              (v.val : ℂ) / (ℓ : ℂ))‖
+      ≤ ∑ v : ZMod ℓ, ‖(χ v : ℂ) * (χ (v + h₁) : ℂ) * (χ (v + h₀) : ℂ) *
+          (χ (v + h₀ + h₁) : ℂ) *
+          Complex.exp (2 * Real.pi * Complex.I * (m.val : ℂ) *
+            (v.val : ℂ) / (ℓ : ℂ))‖ := norm_sum_le _ _
+    _ ≤ ∑ _v : ZMod ℓ, (1 : ℝ) := by
+        apply Finset.sum_le_sum
+        intro v _
+        have hexp : ‖Complex.exp (2 * Real.pi * Complex.I * (m.val : ℂ) *
+            (v.val : ℂ) / (ℓ : ℂ))‖ = 1 := by
+          have hform : 2 * Real.pi * Complex.I * (m.val : ℂ) *
+              (v.val : ℂ) / (ℓ : ℂ)
+              = ((2 * Real.pi * (m.val : ℝ) * (v.val : ℝ) / (ℓ : ℝ) : ℝ) : ℂ) *
+                Complex.I := by
+            push_cast
+            ring
+          rw [hform, Complex.norm_exp_ofReal_mul_I]
+        have hχnorm : ∀ a : ZMod ℓ, ‖(χ a : ℂ)‖ ≤ 1 := by
+          intro a
+          rw [Complex.norm_intCast, ← Int.cast_abs]
+          exact_mod_cast hχabs a
+        have n1 := hχnorm v
+        have n2 := hχnorm (v + h₁)
+        have n3 := hχnorm (v + h₀)
+        have n4 := hχnorm (v + h₀ + h₁)
+        have p1 := norm_nonneg ((χ v : ℂ))
+        have p2 := norm_nonneg ((χ (v + h₁) : ℂ))
+        have p3 := norm_nonneg ((χ (v + h₀) : ℂ))
+        have p4 := norm_nonneg ((χ (v + h₀ + h₁) : ℂ))
+        rw [norm_mul, norm_mul, norm_mul, norm_mul, hexp, mul_one]
+        have hab : ‖(χ v : ℂ)‖ * ‖(χ (v + h₁) : ℂ)‖ ≤ 1 := by
+          have hmul := mul_le_mul n1 n2 p2 (by norm_num : (0 : ℝ) ≤ 1)
+          simpa using hmul
+        have habc : ‖(χ v : ℂ)‖ * ‖(χ (v + h₁) : ℂ)‖ * ‖(χ (v + h₀) : ℂ)‖ ≤ 1 := by
+          have hmul := mul_le_mul hab n3 p3 (by norm_num : (0 : ℝ) ≤ 1)
+          simpa using hmul
+        have hmul := mul_le_mul habc n4 p4 (by norm_num : (0 : ℝ) ≤ 1)
+        simpa using hmul
+    _ = (ℓ : ℝ) := by
+        simp [Finset.sum_const, Finset.card_univ, ZMod.card, nsmul_eq_mul]
+
+/- `lemmaW2` in the degenerate `m = 0` cases. When `h₀ = h₁` the
+   polynomial is `v (v+h₀)² (v+2h₀)`, and when `h₀ + h₁ = 0` it is
+   `v² (v-h₀) (v+h₀)`; in both cases the four-point sum collapses to a
+   two-point sum (up to the single point where a squared factor
+   vanishes), which is exactly `-1` by `two_point_sum_eq_neg_one`,
+   so the norm is at most `2`. The hypothesis `ℓ ≠ 2` is needed so
+   that `2 * h₀ ≠ 0` (in characteristic 2 the shift collapses and the
+   two-point identity does not apply). The generic case, with four
+   distinct roots, still needs the full Weil bound. -/
+theorem lemmaW2_degenerate_m0 {ℓ : ℕ} [NeZero ℓ] (hℓ : Nat.Prime ℓ)
+    (χ : ZMod ℓ → ℤ)
+    (hχ0 : χ 0 = 0) (hχmul : ∀ a b : ZMod ℓ, χ (a * b) = χ a * χ b)
+    (hχabs : ∀ v : ZMod ℓ, |χ v| ≤ 1)
+    (hχnontriv : ∃ v : ZMod ℓ, χ v = -1)
+    {h₀ h₁ : ZMod ℓ} (hh₀ : h₀ ≠ 0) (hh₁ : h₁ ≠ 0)
+    (hdeg : h₀ = h₁ ∨ h₀ + h₁ = 0) (hℓ2 : ℓ ≠ 2) :
+    ‖∑ v : ZMod ℓ,
+      (χ v : ℂ) * (χ (v + h₁) : ℂ) * (χ (v + h₀) : ℂ) *
+        (χ (v + h₀ + h₁) : ℂ) *
+        Complex.exp (2 * Real.pi * Complex.I * ((0 : ZMod ℓ).val : ℂ) *
+          (v.val : ℂ) / (ℓ : ℂ))‖ ≤ 2 := by
+  haveI : Fact (Nat.Prime ℓ) := ⟨hℓ⟩
+  -- The exponential is 1 at m = 0.
+  have hexp : ∀ v : ZMod ℓ, Complex.exp (2 * Real.pi * Complex.I *
+      ((0 : ZMod ℓ).val : ℂ) * (v.val : ℂ) / (ℓ : ℂ)) = 1 := by
+    intro v
+    have h0 : ((0 : ZMod ℓ).val : ℂ) = 0 := by simp
+    rw [h0]
+    simp
+  have hsum : ∑ v : ZMod ℓ,
+      (χ v : ℂ) * (χ (v + h₁) : ℂ) * (χ (v + h₀) : ℂ) *
+        (χ (v + h₀ + h₁) : ℂ) *
+        Complex.exp (2 * Real.pi * Complex.I * ((0 : ZMod ℓ).val : ℂ) *
+          (v.val : ℂ) / (ℓ : ℂ))
+      = ∑ v : ZMod ℓ,
+      (χ v : ℂ) * (χ (v + h₁) : ℂ) * (χ (v + h₀) : ℂ) *
+        (χ (v + h₀ + h₁) : ℂ) := by
+    apply Finset.sum_congr rfl
+    intro v _
+    rw [hexp v, mul_one]
+  -- 2 ≠ 0 in ZMod ℓ since ℓ is an odd prime.
+  have h2 : (2 : ZMod ℓ) ≠ 0 := by
+    intro hc
+    have hc' : ((2 : ℕ) : ZMod ℓ) = 0 := by simpa using hc
+    have hdvd : ℓ ∣ 2 := (ZMod.natCast_eq_zero_iff 2 ℓ).mp hc'
+    rcases (Nat.dvd_prime Nat.prime_two).mp hdvd with h | h
+    · exact absurd h hℓ.ne_one
+    · exact hℓ2 h
+  have h2h₀ : (2 : ZMod ℓ) * h₀ ≠ 0 := mul_ne_zero h2 hh₀
+  have hnorm_neg : ‖(χ (-h₀) : ℂ)‖ = 1 := by
+    have hne : -h₀ ≠ 0 := neg_ne_zero.mpr hh₀
+    rcases chi_eq_one_or_neg_one hℓ χ hχ0 hχmul hχabs hχnontriv hne with hc | hc <;>
+      rw [hc] <;> simp
+  have hnorm_h₀ : ‖(χ h₀ : ℂ)‖ = 1 := by
+    rcases chi_eq_one_or_neg_one hℓ χ hχ0 hχmul hχabs hχnontriv hh₀ with hc | hc <;>
+      rw [hc] <;> simp
+  have hnorm2 : ∀ c : ℂ, ‖c‖ = 1 → ‖(-1 : ℂ) - c‖ ≤ 2 := by
+    intro c hc
+    calc ‖(-1 : ℂ) - c‖ ≤ ‖(-1 : ℂ)‖ + ‖c‖ := norm_sub_le _ _
+      _ = 2 := by rw [hc, norm_neg, norm_one]; norm_num
+  rcases hdeg with hcase | hcase
+  · -- h₀ = h₁: P(v) = v (v+h₀)² (v+2h₀).
+    subst hcase
+    rw [hsum]
+    have hterm : ∀ v : ZMod ℓ,
+        (χ v : ℂ) * (χ (v + h₀) : ℂ) * (χ (v + h₀) : ℂ) * (χ (v + h₀ + h₀) : ℂ)
+        = if v = -h₀ then (0 : ℂ) else (χ v : ℂ) * (χ (v + 2 * h₀) : ℂ) := by
+      intro v
+      by_cases hv : v = -h₀
+      · rw [if_pos hv, hv]
+        simp [hχ0]
+      · rw [if_neg hv]
+        have hne : v + h₀ ≠ 0 := by
+          intro hc
+          apply hv
+          exact eq_neg_of_add_eq_zero_left hc
+        have hsq : (χ (v + h₀) : ℂ) * (χ (v + h₀) : ℂ) = 1 := by
+          rcases chi_eq_one_or_neg_one hℓ χ hχ0 hχmul hχabs hχnontriv hne with hc | hc <;>
+            rw [hc] <;> norm_num
+        have h2eq : v + h₀ + h₀ = v + 2 * h₀ := by ring
+        rw [h2eq]
+        calc (χ v : ℂ) * (χ (v + h₀) : ℂ) * (χ (v + h₀) : ℂ) * (χ (v + 2 * h₀) : ℂ)
+            = (χ v : ℂ) * ((χ (v + h₀) : ℂ) * (χ (v + h₀) : ℂ)) * (χ (v + 2 * h₀) : ℂ) := by
+              ring
+          _ = (χ v : ℂ) * 1 * (χ (v + 2 * h₀) : ℂ) := by rw [hsq]
+          _ = (χ v : ℂ) * (χ (v + 2 * h₀) : ℂ) := by ring
+    have hsum2 : ∑ v : ZMod ℓ, (χ v : ℂ) * (χ (v + h₀) : ℂ) * (χ (v + h₀) : ℂ) *
+        (χ (v + h₀ + h₀) : ℂ) = -1 - (χ (-h₀) : ℂ) * (χ (h₀) : ℂ) := by
+      calc ∑ v : ZMod ℓ, (χ v : ℂ) * (χ (v + h₀) : ℂ) * (χ (v + h₀) : ℂ) *
+            (χ (v + h₀ + h₀) : ℂ)
+          = ∑ v : ZMod ℓ, (if v = -h₀ then (0 : ℂ) else
+              (χ v : ℂ) * (χ (v + 2 * h₀) : ℂ)) :=
+            Finset.sum_congr rfl fun v _ => hterm v
+        _ = ∑ v ∈ Finset.univ.erase (-h₀), (χ v : ℂ) * (χ (v + 2 * h₀) : ℂ) := by
+            have hsub : ∑ v ∈ Finset.univ.erase (-h₀),
+                  (if v = -h₀ then (0 : ℂ) else (χ v : ℂ) * (χ (v + 2 * h₀) : ℂ))
+                = ∑ v : ZMod ℓ,
+                  (if v = -h₀ then (0 : ℂ) else (χ v : ℂ) * (χ (v + 2 * h₀) : ℂ)) :=
+              Finset.sum_subset (Finset.erase_subset _ _) (fun v _ hv => by
+                have hveq : v = -h₀ := by
+                  by_contra hne
+                  exact hv (Finset.mem_erase.mpr ⟨hne, Finset.mem_univ v⟩)
+                rw [if_pos hveq])
+            rw [← hsub]
+            apply Finset.sum_congr rfl
+            intro v hv
+            rw [if_neg (Finset.mem_erase.mp hv).1]
+        _ = (∑ v : ZMod ℓ, (χ v : ℂ) * (χ (v + 2 * h₀) : ℂ))
+              - (χ (-h₀) : ℂ) * (χ ((-h₀) + 2 * h₀) : ℂ) := by
+            have h := Finset.add_sum_erase Finset.univ
+              (fun v : ZMod ℓ => (χ v : ℂ) * (χ (v + 2 * h₀) : ℂ))
+              (Finset.mem_univ (-h₀))
+            exact eq_sub_of_add_eq' h
+        _ = -1 - (χ (-h₀) : ℂ) * (χ (h₀) : ℂ) := by
+            have h2p := two_point_sum_complex hℓ χ hχ0 hχmul hχabs hχnontriv h2h₀
+            have hge : (-h₀) + 2 * h₀ = h₀ := by ring
+            rw [hge, h2p]
+    rw [hsum2]
+    apply hnorm2
+    rw [norm_mul, hnorm_neg, hnorm_h₀, mul_one]
+  · -- h₀ + h₁ = 0: P(v) = v² (v-h₀) (v+h₀).
+    have hh1 : h₁ = -h₀ := eq_neg_of_add_eq_zero_right hcase
+    subst hh1
+    rw [hsum]
+    have hterm : ∀ v : ZMod ℓ,
+        (χ v : ℂ) * (χ (v + -h₀) : ℂ) * (χ (v + h₀) : ℂ) * (χ (v + h₀ + -h₀) : ℂ)
+        = if v = 0 then (0 : ℂ) else (χ (v - h₀) : ℂ) * (χ (v + h₀) : ℂ) := by
+      intro v
+      by_cases hv : v = 0
+      · rw [if_pos hv, hv]
+        simp [hχ0]
+      · rw [if_neg hv]
+        have hsq : (χ v : ℂ) * (χ v : ℂ) = 1 := by
+          rcases chi_eq_one_or_neg_one hℓ χ hχ0 hχmul hχabs hχnontriv hv with hc | hc <;>
+            rw [hc] <;> norm_num
+        have h3 : v + h₀ + -h₀ = v := by ring
+        have h4 : v + -h₀ = v - h₀ := (sub_eq_add_neg v h₀).symm
+        rw [h3, h4]
+        calc (χ v : ℂ) * (χ (v - h₀) : ℂ) * (χ (v + h₀) : ℂ) * (χ v : ℂ)
+            = ((χ v : ℂ) * (χ v : ℂ)) * ((χ (v - h₀) : ℂ) * (χ (v + h₀) : ℂ)) := by
+              ring
+          _ = 1 * ((χ (v - h₀) : ℂ) * (χ (v + h₀) : ℂ)) := by rw [hsq]
+          _ = (χ (v - h₀) : ℂ) * (χ (v + h₀) : ℂ) := by ring
+    have hshift : ∑ v : ZMod ℓ, (χ (v - h₀) : ℂ) * (χ (v + h₀) : ℂ) = -1 := by
+      have h2p := two_point_sum_complex hℓ χ hχ0 hχmul hχabs hχnontriv h2h₀
+      calc ∑ v : ZMod ℓ, (χ (v - h₀) : ℂ) * (χ (v + h₀) : ℂ)
+          = ∑ v : ZMod ℓ, (χ (v - h₀) : ℂ) * (χ ((v - h₀) + 2 * h₀) : ℂ) :=
+            Finset.sum_congr rfl fun v _ => by
+              have heq : v + h₀ = (v - h₀) + 2 * h₀ := by ring
+              rw [heq]
+        _ = ∑ u : ZMod ℓ, (χ u : ℂ) * (χ (u + 2 * h₀) : ℂ) := by
+            simp only [sub_eq_add_neg]
+            exact Equiv.sum_comp (Equiv.addRight (-h₀))
+              (fun u => (χ u : ℂ) * (χ (u + 2 * h₀) : ℂ))
+        _ = -1 := h2p
+    have hsum2 : ∑ v : ZMod ℓ, (χ v : ℂ) * (χ (v + -h₀) : ℂ) * (χ (v + h₀) : ℂ) *
+        (χ (v + h₀ + -h₀) : ℂ) = -1 - (χ (-h₀) : ℂ) * (χ (h₀) : ℂ) := by
+      calc ∑ v : ZMod ℓ, (χ v : ℂ) * (χ (v + -h₀) : ℂ) * (χ (v + h₀) : ℂ) *
+            (χ (v + h₀ + -h₀) : ℂ)
+          = ∑ v : ZMod ℓ, (if v = 0 then (0 : ℂ) else
+              (χ (v - h₀) : ℂ) * (χ (v + h₀) : ℂ)) :=
+            Finset.sum_congr rfl fun v _ => hterm v
+        _ = ∑ v ∈ Finset.univ.erase (0 : ZMod ℓ),
+              (χ (v - h₀) : ℂ) * (χ (v + h₀) : ℂ) := by
+            have hsub : ∑ v ∈ Finset.univ.erase (0 : ZMod ℓ),
+                  (if v = 0 then (0 : ℂ) else (χ (v - h₀) : ℂ) * (χ (v + h₀) : ℂ))
+                = ∑ v : ZMod ℓ,
+                  (if v = 0 then (0 : ℂ) else (χ (v - h₀) : ℂ) * (χ (v + h₀) : ℂ)) :=
+              Finset.sum_subset (Finset.erase_subset _ _) (fun v _ hv => by
+                have hveq : v = 0 := by
+                  by_contra hne
+                  exact hv (Finset.mem_erase.mpr ⟨hne, Finset.mem_univ v⟩)
+                rw [if_pos hveq])
+            rw [← hsub]
+            apply Finset.sum_congr rfl
+            intro v hv
+            rw [if_neg (Finset.mem_erase.mp hv).1]
+        _ = (∑ v : ZMod ℓ, (χ (v - h₀) : ℂ) * (χ (v + h₀) : ℂ))
+              - (χ ((0 : ZMod ℓ) - h₀) : ℂ) * (χ ((0 : ZMod ℓ) + h₀) : ℂ) := by
+            have h := Finset.add_sum_erase Finset.univ
+              (fun v : ZMod ℓ => (χ (v - h₀) : ℂ) * (χ (v + h₀) : ℂ))
+              (Finset.mem_univ (0 : ZMod ℓ))
+            exact eq_sub_of_add_eq' h
+        _ = -1 - (χ (-h₀) : ℂ) * (χ (h₀) : ℂ) := by
+            rw [hshift]
+            simp
+    rw [hsum2]
+    apply hnorm2
+    rw [norm_mul, hnorm_neg, hnorm_h₀, mul_one]
+
 /- Lemma W2 (two-shift Weil bound) — the FIRST MISSING LEMMA for this
    file. As proved in the source note (§2, via Winger Thm 1.1 applied
    directly to P(v) = v(v+h1)(v+h0)(v+h0+h1), which has d ∈ {3,4}
@@ -79,7 +580,27 @@ noncomputable def rsLogFactor (ℓ n : ℕ) : ℝ :=
    `hχnontriv` (∃ v, χ v = -1): F_ℓ^* is cyclic, so a nontrivial
    multiplicative χ : ZMod ℓ → ℤ is the Legendre character, and the
    restated bound is the true Weil bound. It is still unproved here:
-   Mathlib has no Weil bound for character sums. -/
+   Mathlib has no Weil bound for character sums.
+
+   STEP 4 (2026-12-10) — what is proved and what blocks the rest. The
+   genus-0 part is now in-file: `two_point_sum_eq_neg_one` gives the
+   exact two-point correlation, `lemmaW2_trivial_bound` gives the
+   `O(ℓ)` bound, and `lemmaW2_degenerate_m0` proves the `m = 0`
+   degenerate cases (`h₀ = h₁` or `h₀ + h₁ = 0`, where the
+   four-point product collapses to a two-point product). What remains
+   is the generic case: four distinct roots, i.e. the Weil bound for
+   the genus-1 hyperelliptic character sum `∑ χ(P(v))` (and its
+   additive twist for `m ≠ 0`). Obstruction: no elementary shortcut
+   is known for this polynomial — the bound is genuinely the Weil
+   bound for a genus-1 curve. The only known elementary route is
+   Stepanov's method (an auxiliary polynomial of controlled degree
+   vanishing to high order along `y² = P(v)`, plus a Bézout-type zero
+   count), which is not in Mathlib and would itself be a substantial
+   formalization (hundreds of lines: the auxiliary-polynomial
+   construction by dimension counting, the multiplicity computation,
+   and the zero count). So the sorry stays until either a Weil bound
+   for character sums lands in Mathlib or Stepanov's method is
+   formalized. -/
 theorem lemmaW2 {ℓ : ℕ} [NeZero ℓ] (hℓ : Nat.Prime ℓ) (χ : ZMod ℓ → ℤ)
     (hχ0 : χ 0 = 0) (hχmul : ∀ a b : ZMod ℓ, χ (a * b) = χ a * χ b)
     (hχabs : ∀ v : ZMod ℓ, |χ v| ≤ 1)
@@ -91,10 +612,14 @@ theorem lemmaW2 {ℓ : ℕ} [NeZero ℓ] (hℓ : Nat.Prime ℓ) (χ : ZMod ℓ �
         Complex.exp (2 * Real.pi * Complex.I * (m.val : ℂ) *
           (v.val : ℂ) / (ℓ : ℂ))‖ ≤
       4 * Real.sqrt (ℓ : ℝ) := by
-  -- TODO (step 2): Weil bound for character sums; Mathlib has none.
+  -- TODO (step 4): Weil bound for character sums; Mathlib has none.
   -- Needs Winger Thm 1.1 (the (m+n-1)√q form) applied to the
-  -- degree-4 polynomial P(v) = v(v+h1)(v+h0)(v+h0+h1).
-  sorry -- TODO (step 2): see the comment directly above
+  -- degree-4 polynomial P(v) = v(v+h1)(v+h0)(v+h0+h1). The elementary
+  -- pieces (two-point identity, trivial bound, degenerate m = 0
+  -- cases) are proved in-file above; see the doc comment for the
+  -- precise obstruction (Stepanov's method is the only known
+  -- elementary route and is not formalized).
+  sorry -- TODO (step 4): see the doc comment directly above
 
 /- The original `lemmaW2` (without nontriviality) is FALSE. The
    constant character χ ≡ 1 on F_ℓ^* satisfies every hypothesis, but
@@ -256,11 +781,17 @@ theorem lemmaW2_counterexample :
    repair: add the nontriviality hypothesis ∃ v, χ v = -1. (The
    degree-2 §7.1 version without h₀ ≠ 0 is also false, but this file's
    version already has h₀ ≠ 0 — the falsity here is the abstract-χ
-   defect, not the h₀ = 0 defect.) -/
+   defect, not the h₀ = 0 defect.)
+
+   STEP 4 (2026-12-10): restated with `hχnontriv` (the minimal repair
+   above); the restated version is still unproved — it needs the
+   generic case of Lemma W2 plus the AP-merging / AP-vanishing lemmas
+   of §3 and Lemma C1''. -/
 theorem lemmaM_degree3 {ℓ n : ℕ} (hℓ : Nat.Prime ℓ)
     (hn : 2 ^ n ≤ ℓ ∧ ℓ < 2 ^ (n + 1)) (χ : ZMod ℓ → ℤ)
     (hχ0 : χ 0 = 0) (hχmul : ∀ a b : ZMod ℓ, χ (a * b) = χ a * χ b)
     (hχabs : ∀ v : ZMod ℓ, |χ v| ≤ 1)
+    (hχnontriv : ∃ v : ZMod ℓ, χ v = -1)
     (Q : Finset (Finset ℕ)) (hQ : ∀ S ∈ Q, S.card ≤ 2)
     {h₀ : ZMod ℓ} (hh₀ : h₀ ≠ 0)
     (I : Finset ℕ) (hI : ∀ v ∈ I, v < 2 * ℓ)
@@ -270,9 +801,9 @@ theorem lemmaM_degree3 {ℓ n : ℕ} (hℓ : Nat.Prime ℓ)
           bitSign Q v| ≤
       26 * (rsLogFactor ℓ n) ^ (0.32 : ℝ) *
         (ℓ : ℝ) ^ (0.9698 : ℝ) / Real.sqrt (2 ^ (t₀ + 1) : ℝ) := by
-  -- TODO (step 2): needs Lemma W2 above plus the AP-merging / AP-vanishing
-  -- lemmas of §3 and Lemma C1''.
-  sorry -- TODO (step 2): see the comment directly above
+  -- TODO (step 4): needs Lemma W2 above (generic case — still open)
+  -- plus the AP-merging / AP-vanishing lemmas of §3 and Lemma C1''.
+  sorry -- TODO (step 4): see the comment directly above
 
 /- Lemma D1 (§5.1): |C(h)| for a cubic. The point is the √h, not h:
    keeping the 1/√M0 factor from Lemma M makes the t-sum converge
@@ -303,11 +834,16 @@ theorem lemmaD1_degree3 {ℓ n : ℕ} (hℓ : Nat.Prime ℓ)
    (ℓ−1)/ℓ ≈ 1, while the bound is 46·A^0.107·ℓ^(−0.01008) = 0.9876
    at ℓ = 10^287 (Hstar ≈ 142 ≥ 2, so the Hstar hypotheses are
    satisfiable). No machine-checked counterexample (same primality
-   reason as Lemma M). Minimal repair: add ∃ v, χ v = -1. -/
+   reason as Lemma M). Minimal repair: add ∃ v, χ v = -1.
+
+   STEP 4 (2026-12-10): restated with `hχnontriv` (the minimal repair
+   above); the restated version is still unproved — it needs Lemma V
+   (van der Corput) + Lemma D1 + Lemma M above. -/
 theorem theoremD_degree3 {ℓ n : ℕ} (hℓ : Nat.Prime ℓ)
     (hn : 2 ^ n ≤ ℓ ∧ ℓ < 2 ^ (n + 1)) (χ : ZMod ℓ → ℤ)
     (hχ0 : χ 0 = 0) (hχmul : ∀ a b : ZMod ℓ, χ (a * b) = χ a * χ b)
     (hχabs : ∀ v : ZMod ℓ, |χ v| ≤ 1)
+    (hχnontriv : ∃ v : ZMod ℓ, χ v = -1)
     (P : Finset (Finset ℕ)) (hP : ∀ S ∈ P, S.card ≤ 3)
     (X : ℕ) (hX : 1 ≤ X ∧ X ≤ 2 * ℓ)
     (Hstar : ℝ) (hHstar : Hstar ^ (3 / 2 : ℝ) =
@@ -316,10 +852,10 @@ theorem theoremD_degree3 {ℓ n : ℕ} (hℓ : Nat.Prime ℓ)
     (hHstar2 : 2 ≤ Hstar) :
     |rsCorr ℓ χ P X| ≤
       46 * (rsLogFactor ℓ n) ^ (0.107 : ℝ) * (ℓ : ℝ) ^ (-0.01008 : ℝ) := by
-  -- TODO (step 2): needs Lemma V (van der Corput) + Lemma D1 above;
+  -- TODO (step 4): needs Lemma V (van der Corput) + Lemma D1 above;
   -- the optimisation balances |S|^2 ≤ 8l^2/H + (16/3)*89*A^0.32*l^1.9698*H^(1/2)
   -- at H = ⌊H*⌋. Also needs the factor-2 passage |S|/X ≤ 2|S|/l.
-  sorry -- TODO (step 2): see the comment directly above
+  sorry -- TODO (step 4): see the comment directly above
 
 /- Threshold for the stated bound: it is < 1 for l ≥ 10^287
    (log10 l ≥ 286.4); the assembly bound is < 1 for l ≥ 10^265

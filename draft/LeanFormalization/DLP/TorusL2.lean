@@ -111,7 +111,9 @@ theorem msum_collapse {q : ℕ} (hq : 2 ≤ q) (ω : ℂ) (hω : IsPrimitiveRoot
 
 /- Lemma 1 of the source note (self term): for s ≠ 0 and 1 ≤ d ≤ q - 1,
    the sum over v of |S_d(s; v)|^2 is exactly q * p^r. Here S is the
-   abstract S_d function for the fixed s, and V is the finite set F_p^r. -/
+   abstract S_d function for the fixed s, and V is the finite set F_p^r.
+
+   FALSE as stated — see `s_d_self_term_counterexample` below. -/
 
 theorem s_d_self_term {q p r : ℕ} {V : Type*} [Fintype V] [DecidableEq V]
     (hcard : Fintype.card V = p ^ r)
@@ -119,7 +121,16 @@ theorem s_d_self_term {q p r : ℕ} {V : Type*} [Fintype V] [DecidableEq V]
     ∀ d : ℕ, 1 ≤ d → d ≤ q - 1 →
       ∑ v, ‖S d v‖ ^ 2 = (q : ℝ) * (p : ℝ) ^ r := by
   intro d hd1 hd2
-  sorry -- TODO (step 2): needs additive character orthogonality over F_p^r plus the fact that mu^c fixes Y_d(s) only for c = 0 mod q (Y_d invertible, C_d(eta) ≠ 0).
+  -- OBSTRUCTION (step 4, wave 25, 2026-12-10): FALSE as stated — `s_d_self_term_counterexample`
+  -- below proves S ≡ 0, q = 2, p = 2, r = 1, d = 1 gives LHS 0 ≠ RHS 4. The statement quantifies
+  -- over an arbitrary S with no link to any character sum, so no orthogonality lemma can ever
+  -- close it. The honest repair is to define S_d(s; v) as the actual torus character sum from the
+  -- source note (additive character over F_p^r on the μ-orbit of s, with Y_d invertible and
+  -- C_d(η) ≠ 0 so that μ^c fixes Y_d(s) only for c ≡ 0 mod q), and restate with that definition;
+  -- the additive-character orthogonality lemma itself is not in Mathlib in this form and would
+  -- have to be built from scratch (finite-field additive characters, or via ZMod p and tensor
+  -- powers). The sorry is left in place; do not close it by weakening the statement.
+  sorry
 
 /- Counterexample (step 4): `s_d_self_term` is FALSE as stated — it
    quantifies over an arbitrary `S` with no link to any character sum.
@@ -133,14 +144,25 @@ theorem s_d_self_term_counterexample :
   simp
 
 /- Lemma 2 of the source note (cross term): for s, s' in distinct
-   mu-orbits, the sum over v of S_d(s; v) * conj(S_d(s'; v)) is 0. -/
+   mu-orbits, the sum over v of S_d(s; v) * conj(S_d(s'; v)) is 0.
+
+   FALSE as stated — see `s_d_cross_term_distinct_counterexample` below. -/
 
 theorem s_d_cross_term_distinct {q p r : ℕ} {V : Type*} [Fintype V] [DecidableEq V]
     (S S' : ℕ → V → ℂ) :
     ∀ d : ℕ, 1 ≤ d → d ≤ q - 1 →
       ∑ v, S d v * star (S' d v) = 0 := by
   intro d hd1 hd2
-  sorry -- TODO (step 2): needs additive character orthogonality plus Y_d(s') = mu^c Y_d(s) iff s' = mu^c s (Y_d invertible), so no (k, k') pair contributes for distinct orbits.
+  -- OBSTRUCTION (step 4, wave 25, 2026-12-10): FALSE as stated — `s_d_cross_term_distinct_counterexample`
+  -- below proves S ≡ S' ≡ 1, q = 2, d = 1 gives the sum 2 ≠ 0. The statement quantifies over arbitrary
+  -- S, S' with no distinct-orbit hypothesis and no link between S, S' and any s, s', so orthogonality
+  -- has nothing to act on. The honest repair is to define S_d, S'_d from points s, s' in distinct
+  -- μ-orbits (with Y_d invertible, so Y_d(s') = μ^c Y_d(s) iff s' = μ^c s) and restate with that
+  -- definition plus the distinct-orbit hypothesis; then additive-character orthogonality over F_p^r
+  -- kills every (k, k') pair. That orthogonality lemma is still unbuilt here, and without the
+  -- definition layer the statement is unprovable in principle. The sorry is left in place; do not
+  -- close it by weakening the statement.
+  sorry
 
 /- Counterexample (step 4): `s_d_cross_term_distinct` is FALSE as
    stated — it quantifies over arbitrary `S, S'` with no distinct-orbit
@@ -156,7 +178,9 @@ theorem s_d_cross_term_distinct_counterexample :
 /- The assembled identity (dagger) of the source note, per base point v:
    sum_m (A_m - B_m)^2 = q * sum_d |S_d(s) - S_d(s')|^2. Stated here as
    a theorem whose proof is the m-sum collapse; the collapse itself is
-   the missing step. -/
+   the missing step.
+
+   FALSE as stated — see `l2_dagger_counterexample` below. -/
 
 theorem l2_dagger {q : ℕ} {V : Type*} [Fintype V] [DecidableEq V]
     (hq : 2 ≤ q) (ω : ℂ) (hω : ω ^ q = 1)
@@ -165,7 +189,17 @@ theorem l2_dagger {q : ℕ} {V : Type*} [Fintype V] [DecidableEq V]
       (q : ℝ) * ∑ d ∈ Finset.Icc 1 (q - 1),
         ‖S d v - S' d v‖ ^ 2 := by
   intro v
-  sorry -- TODO (step 2): needs `msum_collapse` plus S_{q-d} = conj(S_d) (no eigenvalue-1 component, since every lambda_c has exact order q).
+  -- OBSTRUCTION (step 4, wave 25, 2026-12-10): FALSE as stated — `l2_dagger_counterexample` below
+  -- proves A ≡ B ≡ 0, S ≡ 1, S' ≡ 0, q = 2 gives LHS 0 ≠ RHS 2. The variables A, B, S, S' are
+  -- unrelated free variables (the hypothesis hω : ω ^ q = 1 is not even primitivity, and ω is never
+  -- used), so `msum_collapse` — already proved — cannot relate the two sides. The honest repair is
+  -- to define A_m, B_m as the Fourier coefficients built from S_d, S'_d (A_m − B_m = Σ_d ω^{−md}
+  -- (S_d − S'_d) in the source-note assembly, with ω a primitive q-th root) and to add the
+  -- conjugation symmetry S_{q−d} = conj(S_d), which follows from the exact-order-q eigenvalue
+  -- hypothesis (no eigenvalue-1 component, since every λ_c has exact order q); then the m-sum
+  -- collapses via `msum_collapse`. The missing work is that definition layer, not the collapse.
+  -- The sorry is left in place; do not close it by weakening the statement.
+  sorry
 
 /- Counterexample (step 4): `l2_dagger` is FALSE as stated — it
    quantifies over arbitrary `A, B, S, S'` with no relation between them.
