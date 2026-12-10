@@ -2180,3 +2180,90 @@ Second passes / infrastructure continuations:
   case), and attempt it if so. Do NOT touch the two sorries.
   If it does not prove out, leave the file untouched and report
   the obstruction.
+
+Draft push after Wave 15: commit 72ed7ec2 (manifest 99/99
+verified before push, remote HEAD confirmed). Wave 16 launched.
+Wave 16 (2026-12-10) — partial: 2 of 3 workers verified; K³ still
+running. Pool 113 → 112 (RoyEquivalences 5 → 4).
+
+- SchanuelZauner DasguptaKakde (2 → 2, 0 sorries closed — but the
+  Schur-complement infrastructure is proved, +2 theorems).
+  Fresh `lake build` exit 0 (exactly the 2 sorry warnings in
+  DasguptaKakde itself plus the 5 known RoyEquivalences sorries
+  through the sibling import); `#print axioms` on
+  `det_fromBlocks_schur` and `isUnit_fromBlocks_iff_schur`:
+  standard axioms only. Only this file touched (+30/−0); no new
+  sorry/admit/axiom. Finding: the task's premise was incorrect —
+  Mathlib already contains the general form
+  (`Mathlib/LinearAlgebra/Matrix/SchurComplement.lean`:
+  `Matrix.det_fromBlocks₁₁`, `Matrix.isUnit_fromBlocks_iff_of_invertible₁₁`).
+  Landed as `det_fromBlocks_schur` (determinant formula in
+  `IsUnit`/`A⁻¹` form) and `isUnit_fromBlocks_iff_schur`
+  (invertibility criterion in the same form); the `IsUnit`/`A⁻¹`
+  restatement is deliberate, since Roy's argument works with
+  `¬ IsUnit` hypotheses. The Roy lemma still needs the induction
+  on `finrank`, maximal-rank element, rank normal form, and the
+  polynomial root-avoidance argument.
+- SchanuelZauner RoyEquivalences (5 → 4) — **Valiant's lemma
+  CLOSED**. Fresh recompile exit 0 (exactly the 4 sorry
+  warnings — the four Schanuel-equivalent theorems, untouched);
+  `lake build` of the module exit 0; `#print axioms` on
+  `valiant_matrix_induction` and
+  `polynomial_eq_det_of_linear_matrix`: standard axioms only, no
+  `sorryAx`. Only this file touched (+104/−5); no new
+  sorry/admit/axiom. New theorem `valiant_matrix_induction`:
+  for every d, every square matrix M of polynomials of total
+  degree ≤ d has the same determinant as some square matrix N
+  of linear forms (degree ≤ 1). Induction on d: base d = 0 and
+  the d+1 ≤ 1 case take N = M; otherwise factor M = A * B via
+  piece (2) (A entries ≤ 1, B entries ≤ d), and replace M by the
+  block matrix [[I, B], [-A, 0]] over `Fin s ⊕ Fin m`
+  (s = m + n*m), whose entries have degree ≤ d, so the IH
+  applies; det equality via right-multiplication by
+  [[I, -B], [0, I]] (det 1) giving [[I, 0], [-A, A*B]]
+  (det = det (A*B)). The block matrix is transported to
+  `Fin (s+m)` via `finSumFinEquiv` (`Matrix.reindex`,
+  `det_reindex_self`). Valiant's lemma assembled from the
+  induction applied to the 1×1 matrix !![P] via
+  `Matrix.det_fin_one_of`. One import added
+  (`Mathlib.Algebra.MvPolynomial.CommRing`, for
+  `MvPolynomial.totalDegree_neg`). Coordinator check of the
+  proof structure: the degree bookkeeping is the load-bearing
+  part — B ≤ d needs d ≥ 1 (handled by the d+1 ≤ 1 branch),
+  −A ≤ 1 ≤ d likewise; the det identity is the standard
+  block-determinant computation. This completes all three
+  pieces of the Wave 13 Valiant build plan; the remaining 4
+  sorries in the file are the Schanuel-equivalent theorems.
+- SchanuelZauner ZaunerRouteANegatives K³ — worker still
+  running at the time of this log entry; Wave 16 draft push
+  held until it reports.
+
+Wave 16 (2026-12-10) — COMPLETE. Pool 113 → 112
+(RoyEquivalences 5 → 4; DasguptaKakde and
+ZaunerRouteANegatives sorry counts unchanged, infrastructure
+proved). Draft push: (pending, see below).
+
+- SchanuelZauner ZaunerRouteANegatives (3 → 3, 0 sorries
+  closed — but the K³ reduction is proved, +1 theorem).
+  Fresh recompile exit 0 (exactly the 3 sorry warnings, lines
+  437, 746, 758 — the same three sorries, line numbers shifted
+  by the +121-line insertion); `lake build` of the module exit
+  0; `#print axioms` on `kMatrix_cube` and `kCubeMoment`:
+  standard axioms only. Only this file touched (+121/−0); no
+  new sorry/admit/axiom. New theorem `kMatrix_cube`: for a
+  pentagon solution E, `(K³) x z = (λ / N) * (C * μ +
+  (1 / √N) * ∑ t, E (x - t) * E t * m t * S₀ (t + z))`
+  with `C = -λ * E 0` (`pentagonConst`), `μ = ∑ w, m w * E w`
+  (new def `mESum`), `S₀(w) = ∑ s, E s * m (-(w+s)) *
+  E (-(w+s))` (new def `kCubeMoment`). Proof: expand
+  K³ = K * K² via `kMatrix_sq`, collect (1/√N)(λ/√N) = λ/N,
+  then apply the pentagon at (y, x) summed against
+  `m (-(y+z)) * E (-(y+z))` — this is the step where the
+  pentagon first enters (K² used only the eigen-condition);
+  division-free, two reindexings (`Equiv.subLeft`,
+  `Equiv.subRight`). Formula verified numerically to ~1e-14
+  before formalising (worker; N = 7, 11). Next step toward
+  `k_trace_fifth`: close the S₀ closed form
+  `S₀(w) = (E 0 ^ 2 - 1) + N * δ_{w,0}` (numerically observed,
+  not proved here), then K⁴ and R3. The three sorries are
+  untouched.

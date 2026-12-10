@@ -1,4 +1,5 @@
 import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
+import Mathlib.LinearAlgebra.Matrix.SchurComplement
 import Mathlib.Data.Fin.VecNotation
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.LinearAlgebra.FiniteDimensional.Defs
@@ -94,6 +95,35 @@ def PadicMCC (K : Type*) [Field K] [CharZero K] (Lp : Submodule ℚ K) : Prop :=
     M.det = 0 →
     ∃ w v : Fin n → ℚ, w ≠ 0 ∧ v ≠ 0 ∧
       ∑ i, ∑ j, (w i : K) * M i j * (v j : K) = 0
+
+/-- Schur-complement determinant formula for a general 2×2 block matrix
+with invertible top-left block, in `IsUnit` form with the nonsingular
+inverse `A⁻¹` (Mathlib's `Matrix.det_fromBlocks₁₁` is stated with an
+`Invertible A` instance and `⅟A`). Infrastructure toward
+`roy_linear_algebra_lemma`: it is the determinant identity behind the
+"complementary block is singular" step of Roy's argument. -/
+theorem det_fromBlocks_schur
+    {R : Type*} [CommRing R] {m n : Type*} [Fintype m] [Fintype n]
+    [DecidableEq m] [DecidableEq n]
+    {A : Matrix m m R} {B : Matrix m n R} {C : Matrix n m R} {D : Matrix n n R}
+    (hA : IsUnit A) :
+    (Matrix.fromBlocks A B C D).det = A.det * (D - C * A⁻¹ * B).det := by
+  letI : Invertible A := hA.invertible
+  rw [Matrix.det_fromBlocks₁₁, Matrix.invOf_eq_nonsing_inv]
+
+/-- Schur-complement invertibility criterion for a general 2×2 block matrix
+with invertible top-left block, in `IsUnit` form (cf. Mathlib's
+`Matrix.isUnit_fromBlocks_iff_of_invertible₁₁`): the block matrix is a unit
+iff its Schur complement `D - C * A⁻¹ * B` is. Infrastructure toward
+`roy_linear_algebra_lemma`. -/
+theorem isUnit_fromBlocks_iff_schur
+    {R : Type*} [CommRing R] {m n : Type*} [Fintype m] [Fintype n]
+    [DecidableEq m] [DecidableEq n]
+    {A : Matrix m m R} {B : Matrix m n R} {C : Matrix n m R} {D : Matrix n n R}
+    (hA : IsUnit A) :
+    IsUnit (Matrix.fromBlocks A B C D) ↔ IsUnit (D - C * A⁻¹ * B) := by
+  letI : Invertible A := hA.invertible
+  rw [Matrix.isUnit_fromBlocks_iff_of_invertible₁₁, Matrix.invOf_eq_nonsing_inv]
 
 /-- Theorem 2.2 (Roy, proof communicated to Dasgupta–Kakde): if `F` is an
 infinite field, `V` finite-dimensional over `F`, and `E ⊆ End(V)` a subspace

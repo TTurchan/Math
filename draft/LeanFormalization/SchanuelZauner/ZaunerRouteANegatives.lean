@@ -595,6 +595,127 @@ theorem kMatrix_sq (E : ZMod N → ℂ) (hE : IsPentagonSolution N a m lam E)
     _ = (lam / sqrtNC N) * E x * m (-(x + z)) * E (-(x + z)) := by
         rw [hkey]; ring
 
+/-- The twisted moment `S₀(w) = ∑ s, E s * m (-(w + s)) * E (-(w + s))`
+appearing in the K³ reduction: it is the inner `y`-sum left over after
+the pentagon at `(y, x)` is summed against `m (-(y + z)) * E (-(y + z))`.
+Numerically (NOTES.md §F3) it is the two-value function
+`S₀(w) = (E 0 ^ 2 - 1) + N * δ_{w,0}`; that closed form is not proved
+here. -/
+def kCubeMoment (E : ZMod N → ℂ) (w : ZMod N) : ℂ :=
+  ∑ s, E s * m (-(w + s)) * E (-(w + s))
+
+/-- `μ = ∑ w, m w * E w`, the total twisted moment. -/
+def mESum (E : ZMod N → ℂ) : ℂ :=
+  ∑ w, m w * E w
+
+/-- The K³ operator reduction (RW Thm 6, second step towards
+`k_trace_fifth`): for a pentagon solution `E`,
+`(K³) x z = (λ / N) * (C * μ + (1 / √N) * ∑ t, E (x - t) * E t * m t * S₀ (t + z))`,
+where `C = -λ * E 0`, `μ = ∑ w, m w * E w` and `S₀` is the twisted
+moment above. This is the step where the pentagon first enters: the
+pentagon at `(y, x)`, summed against `m (-(y + z)) * E (-(y + z))`,
+rewrites `E x * ∑ y, b y x * E y * m (-(y + z)) * E (-(y + z))`.
+Verified numerically in NOTES.md §F3 / `k_operator.py` via the K³ matrix. -/
+theorem kMatrix_cube (E : ZMod N → ℂ) (hE : IsPentagonSolution N a m lam E)
+    (x z : ZMod N) :
+    ((kMatrix N a E) ^ 3) x z =
+      (lam / (N : ℂ)) * (pentagonConst N lam E * mESum N m E +
+        (1 / sqrtNC N) * ∑ t, E (x - t) * E t * m t * kCubeMoment N m E (t + z)) := by
+  have hN : sqrtNC N * sqrtNC N = (N : ℂ) := by
+    show ((Real.sqrt (N : ℝ) : ℂ)) * ((Real.sqrt (N : ℝ) : ℂ)) = (N : ℂ)
+    rw [← Complex.ofReal_mul, Real.mul_self_sqrt (Nat.cast_nonneg N)]
+    exact Complex.ofReal_natCast N
+  have hkey : (1 / sqrtNC N) * (lam / sqrtNC N) = lam / (N : ℂ) := by
+    rw [div_mul_div_comm, one_mul, ← hN]
+  have h3 : (kMatrix N a E) ^ 3 = (kMatrix N a E) * (kMatrix N a E) ^ 2 :=
+    pow_succ' _ _
+  -- Step 1: expand `K³ = K * K²` and use `kMatrix_sq`.
+  have hexpand : ((kMatrix N a E) ^ 3) x z
+      = ((lam / (N : ℂ)) * E x) *
+          (∑ y, b N a y x * E y * m (-(y + z)) * E (-(y + z))) := by
+    rw [h3, Matrix.mul_apply, Finset.mul_sum]
+    refine Finset.sum_congr rfl (fun y _ => ?_)
+    rw [kMatrix_sq N a m lam E hE y z]
+    show (E x * (1 / sqrtNC N) * b N a y x) *
+        ((lam / sqrtNC N) * E y * m (-(y + z)) * E (-(y + z))) = _
+    calc (E x * (1 / sqrtNC N) * b N a y x) *
+          ((lam / sqrtNC N) * E y * m (-(y + z)) * E (-(y + z)))
+        = ((1 / sqrtNC N) * (lam / sqrtNC N)) *
+            (E x * (b N a y x * E y * m (-(y + z)) * E (-(y + z)))) := by ring
+      _ = ((lam / (N : ℂ)) * E x) * (b N a y x * E y * m (-(y + z)) * E (-(y + z))) := by
+          rw [hkey]; ring
+  -- Step 2: the pentagon at `(y, x)`, summed against `m (-(y + z)) * E (-(y + z))`.
+  have hPent : E x * (∑ y, b N a y x * E y * m (-(y + z)) * E (-(y + z)))
+      = pentagonConst N lam E * mESum N m E +
+          (1 / sqrtNC N) * ∑ t, E (x - t) * E t * m t * kCubeMoment N m E (t + z) := by
+    have hpen := hE.2.1
+    have hsum : (∑ y, (b N a y x * E y * E x) * (m (-(y + z)) * E (-(y + z))))
+        = ∑ y, (pentagonConst N lam E +
+            (1 / sqrtNC N) * ∑ t, E (x - t) * E t * m t * E (y - t)) *
+            (m (-(y + z)) * E (-(y + z))) :=
+      Finset.sum_congr rfl (fun y _ => by rw [hpen y x])
+    have hLHS : (∑ y, (b N a y x * E y * E x) * (m (-(y + z)) * E (-(y + z))))
+        = E x * (∑ y, b N a y x * E y * m (-(y + z)) * E (-(y + z))) := by
+      rw [Finset.mul_sum]
+      exact Finset.sum_congr rfl (fun y _ => by ring)
+    have hsplit : (∑ y, (pentagonConst N lam E +
+            (1 / sqrtNC N) * ∑ t, E (x - t) * E t * m t * E (y - t)) *
+            (m (-(y + z)) * E (-(y + z))))
+        = (∑ y, pentagonConst N lam E * (m (-(y + z)) * E (-(y + z)))) +
+          (∑ y, ((1 / sqrtNC N) * ∑ t, E (x - t) * E t * m t * E (y - t)) *
+            (m (-(y + z)) * E (-(y + z)))) := by
+      rw [← Finset.sum_add_distrib]
+      exact Finset.sum_congr rfl (fun y _ => by ring)
+    have hC : (∑ y, pentagonConst N lam E * (m (-(y + z)) * E (-(y + z))))
+        = pentagonConst N lam E * mESum N m E := by
+      rw [← Finset.mul_sum]
+      congr 1
+      show (∑ y, m (-(y + z)) * E (-(y + z))) = ∑ w, m w * E w
+      exact Fintype.sum_equiv (Equiv.subLeft (-z)) _ _ (fun y => by
+        simp only [Equiv.subLeft_apply]
+        rw [show -(y + z) = -z - y from by ring])
+    have hinner : ∀ t : ZMod N,
+        (∑ y, E (y - t) * m (-(y + z)) * E (-(y + z)))
+          = kCubeMoment N m E (t + z) := by
+      intro t
+      show (∑ y, E (y - t) * m (-(y + z)) * E (-(y + z)))
+          = ∑ s, E s * m (-((t + z) + s)) * E (-((t + z) + s))
+      exact Fintype.sum_equiv (Equiv.subRight t) _ _ (fun y => by
+        simp only [Equiv.subRight_apply]
+        rw [show (t + z) + (y - t) = y + z from by ring])
+    have hS : (∑ y, ((1 / sqrtNC N) * ∑ t, E (x - t) * E t * m t * E (y - t)) *
+          (m (-(y + z)) * E (-(y + z))))
+        = (1 / sqrtNC N) * ∑ t, E (x - t) * E t * m t * kCubeMoment N m E (t + z) := by
+      calc (∑ y, ((1 / sqrtNC N) * ∑ t, E (x - t) * E t * m t * E (y - t)) *
+            (m (-(y + z)) * E (-(y + z))))
+          = (1 / sqrtNC N) * ∑ y, (∑ t, E (x - t) * E t * m t * E (y - t)) *
+              (m (-(y + z)) * E (-(y + z))) := by
+            rw [Finset.mul_sum]
+            exact Finset.sum_congr rfl (fun y _ => by ring)
+        _ = (1 / sqrtNC N) * ∑ t, E (x - t) * E t * m t *
+              (∑ y, E (y - t) * m (-(y + z)) * E (-(y + z))) := by
+            congr 1
+            calc (∑ y, (∑ t, E (x - t) * E t * m t * E (y - t)) *
+                  (m (-(y + z)) * E (-(y + z))))
+                = ∑ y, ∑ t, (E (x - t) * E t * m t * E (y - t)) *
+                    (m (-(y + z)) * E (-(y + z))) :=
+                  Finset.sum_congr rfl (fun y _ => Finset.sum_mul _ _ _)
+              _ = ∑ t, ∑ y, (E (x - t) * E t * m t * E (y - t)) *
+                    (m (-(y + z)) * E (-(y + z))) :=
+                  Finset.sum_comm
+              _ = ∑ t, E (x - t) * E t * m t *
+                    (∑ y, E (y - t) * m (-(y + z)) * E (-(y + z))) := by
+                  refine Finset.sum_congr rfl (fun t _ => ?_)
+                  rw [Finset.mul_sum]
+                  exact Finset.sum_congr rfl (fun y _ => by ring)
+        _ = (1 / sqrtNC N) * ∑ t, E (x - t) * E t * m t * kCubeMoment N m E (t + z) := by
+            congr 1
+            exact Finset.sum_congr rfl (fun t _ => by rw [hinner t])
+    rw [← hLHS, hsum, hsplit, hC, hS]
+  rw [hexpand]
+  conv_lhs => rw [mul_assoc]
+  rw [hPent]
+
 /-- The squared Hilbert–Schmidt (Frobenius) norm of a matrix. -/
 def hsNormSq (M : Matrix (ZMod N) (ZMod N) ℂ) : ℝ :=
   ∑ x, ∑ y, ‖M x y‖ ^ 2

@@ -3,6 +3,7 @@ import Mathlib.RingTheory.AlgebraicIndependent.Basic
 import Mathlib.RingTheory.Adjoin.Basic
 import Mathlib.Algebra.MvPolynomial.PDeriv
 import Mathlib.Algebra.MvPolynomial.Degrees
+import Mathlib.Algebra.MvPolynomial.CommRing
 import Mathlib.Algebra.MvPolynomial.Eval
 import Mathlib.Data.Int.Cast.Lemmas
 import Mathlib.LinearAlgebra.Matrix.Rank
@@ -404,6 +405,97 @@ theorem matrix_factorization_rectangular
         exact absurd (Finset.mem_univ i) h
     rw [h1, h2, ← hR i j]
 
+/-- Strengthened induction T(d) (piece (3) of the Valiant-lemma build):
+every square matrix of polynomials of total degree `≤ d` has the same
+determinant as some square matrix of linear forms (total degree `≤ 1`).
+The induction step factors `M = A * B` (piece (2)), then uses the
+block-determinant identity `det (A * B) = det [[I, B], [-A, 0]]` to
+replace `M` by the larger square matrix `[[I, B], [-A, 0]]`, whose
+entries have degree `≤ d - 1`, and applies the induction hypothesis.
+The block matrix is transported from `Fin s ⊕ Fin m` to `Fin (s + m)`
+via `finSumFinEquiv`. -/
+theorem valiant_matrix_induction {k : Type*} [CommRing k] {n : ℕ} :
+    ∀ d : ℕ, ∀ {m : ℕ} (M : Matrix (Fin m) (Fin m) (MvPolynomial (Fin n) k)),
+      (∀ i j, (M i j).totalDegree ≤ d) →
+      ∃ (s : ℕ) (N : Matrix (Fin s) (Fin s) (MvPolynomial (Fin n) k)),
+        (∀ i j, (N i j).totalDegree ≤ 1) ∧ N.det = M.det := by
+  intro d
+  induction d with
+  | zero =>
+    intro m M hM
+    exact ⟨m, M, fun i j => le_trans (hM i j) (Nat.zero_le 1), rfl⟩
+  | succ d ih =>
+    intro m M hM
+    by_cases hd : d + 1 ≤ 1
+    · exact ⟨m, M, fun i j => le_trans (hM i j) hd, rfl⟩
+    · have hd1 : 1 ≤ d := by omega
+      obtain ⟨A, B, hA, hB, hAB⟩ := matrix_factorization_rectangular M hM
+      have hB' : ∀ i j, (B i j).totalDegree ≤ d := fun i j => by
+        have h := hB i j
+        omega
+      set F := Matrix.fromBlocks (1 : Matrix (Fin (m + n * m)) (Fin (m + n * m))
+          (MvPolynomial (Fin n) k))
+          B (-A) (0 : Matrix (Fin m) (Fin m) (MvPolynomial (Fin n) k)) with hF
+      set C := Matrix.reindex finSumFinEquiv finSumFinEquiv F with hC
+      have hCdeg : ∀ i j, (C i j).totalDegree ≤ d := by
+        intro i j
+        induction i using Fin.addCases with
+        | left a =>
+          induction j using Fin.addCases with
+          | left b =>
+            simp only [hC, Matrix.reindex_apply, Matrix.submatrix_apply,
+              finSumFinEquiv_symm_apply_castAdd, hF, Matrix.fromBlocks_apply₁₁]
+            by_cases hab : a = b <;> simp [Matrix.one_apply, hab]
+          | right b =>
+            simp only [hC, Matrix.reindex_apply, Matrix.submatrix_apply,
+              finSumFinEquiv_symm_apply_castAdd, finSumFinEquiv_symm_apply_natAdd,
+              hF, Matrix.fromBlocks_apply₁₂]
+            exact hB' a b
+        | right a =>
+          induction j using Fin.addCases with
+          | left b =>
+            simp only [hC, Matrix.reindex_apply, Matrix.submatrix_apply,
+              finSumFinEquiv_symm_apply_natAdd, finSumFinEquiv_symm_apply_castAdd,
+              hF, Matrix.fromBlocks_apply₂₁, Matrix.neg_apply,
+              MvPolynomial.totalDegree_neg]
+            exact le_trans (hA a b) hd1
+          | right b =>
+            simp only [hC, Matrix.reindex_apply, Matrix.submatrix_apply,
+              finSumFinEquiv_symm_apply_natAdd, hF, Matrix.fromBlocks_apply₂₂]
+            simp
+      have hCdet : C.det = M.det := by
+        rw [hC, Matrix.det_reindex_self, hF]
+        have hmul : Matrix.fromBlocks
+              (1 : Matrix (Fin (m + n * m)) (Fin (m + n * m)) (MvPolynomial (Fin n) k)) B (-A)
+              (0 : Matrix (Fin m) (Fin m) (MvPolynomial (Fin n) k)) *
+            Matrix.fromBlocks
+              (1 : Matrix (Fin (m + n * m)) (Fin (m + n * m)) (MvPolynomial (Fin n) k)) (-B)
+              (0 : Matrix (Fin m) (Fin (m + n * m)) (MvPolynomial (Fin n) k))
+              (1 : Matrix (Fin m) (Fin m) (MvPolynomial (Fin n) k)) =
+            Matrix.fromBlocks
+              (1 : Matrix (Fin (m + n * m)) (Fin (m + n * m)) (MvPolynomial (Fin n) k))
+              (0 : Matrix (Fin (m + n * m)) (Fin m) (MvPolynomial (Fin n) k)) (-A) (A * B) := by
+          rw [Matrix.fromBlocks_multiply]
+          refine Matrix.fromBlocks_inj.mpr ⟨?_, ?_, ?_, ?_⟩ <;> simp
+        have hdet := congrArg Matrix.det hmul
+        rw [Matrix.det_mul] at hdet
+        have hE : (Matrix.fromBlocks
+              (1 : Matrix (Fin (m + n * m)) (Fin (m + n * m)) (MvPolynomial (Fin n) k)) (-B)
+              (0 : Matrix (Fin m) (Fin (m + n * m)) (MvPolynomial (Fin n) k))
+              (1 : Matrix (Fin m) (Fin m) (MvPolynomial (Fin n) k))).det = 1 := by
+          rw [Matrix.det_fromBlocks_zero₂₁]
+          simp
+        have hFdet : (Matrix.fromBlocks
+              (1 : Matrix (Fin (m + n * m)) (Fin (m + n * m)) (MvPolynomial (Fin n) k))
+              (0 : Matrix (Fin (m + n * m)) (Fin m) (MvPolynomial (Fin n) k)) (-A) (A * B)).det
+            = (A * B).det := by
+          rw [Matrix.det_fromBlocks_zero₁₂]
+          simp
+        rw [hFdet, hE, mul_one] at hdet
+        rw [hdet, hAB]
+      obtain ⟨s', N, hN, hNdet⟩ := ih C hCdeg
+      exact ⟨s', N, hN, by rw [hNdet, hCdet]⟩
+
 /-- Lemma 4.13 (Roy; cf. Valiant 1979): every polynomial is the determinant
 of a square matrix whose entries are linear forms (total degree `≤ 1`).
 This is the engine of the hard direction of Roy 1995: a polynomial relation
@@ -412,11 +504,13 @@ theorem polynomial_eq_det_of_linear_matrix
     {k : Type*} [CommRing k] {n : ℕ} (P : MvPolynomial (Fin n) k) :
     ∃ (m : ℕ) (N : Matrix (Fin m) (Fin m) (MvPolynomial (Fin n) k)),
       (∀ i j, MvPolynomial.totalDegree (N i j) ≤ 1) ∧ N.det = P := by
-  -- TODO (step 2): needs the induction on degree in Dasgupta 2023 §4C
-  -- (Lemma 4.14: factor a matrix of degree-`≤ d` polynomials as a product
-  -- with entries of degree `≤ d - 1`; Lemma 4.15: the block-determinant
-  -- identity `det (A * B) = det [[I, B], [-A, 0]]` used to square up).
-  sorry
+  obtain ⟨s, N, hN, hdet⟩ := valiant_matrix_induction (d := P.totalDegree)
+    (!![P] : Matrix (Fin 1) (Fin 1) (MvPolynomial (Fin n) k)) (by
+      intro i j
+      fin_cases i
+      fin_cases j
+      simp)
+  exact ⟨s, N, hN, by rw [hdet]; exact Matrix.det_fin_one_of P⟩
 
 /-- Theorem 1.5 (Roy 1995, Acta Math. 175, 49–73; proof reproduced in
 Dasgupta 2023, §4C, Thm 4.11, Lemmas 4.12–4.15): the Structural Rank
