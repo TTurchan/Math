@@ -2045,3 +2045,138 @@ Second passes, targeted:
   exists, leave the file untouched and report the obstruction.
   Do not touch the other nine sorries unless a proof falls out
   of the same work.
+
+Draft push after Wave 14: commit dc1aaaba (manifest 99/99
+verified before push, remote HEAD confirmed). Wave 15 launched.
+
+- SchanuelZauner RoyEquivalences (5) — DONE, verified: the
+  rectangular factorization LEMMA IS PROVED
+  (`matrix_factorization_rectangular`), sorries 5 → 5 (the
+  lemma adds a theorem; the Valiant sorry is untouched). File
+  378 → 474 lines, 6 → 7 theorems. Fresh recompile exit 0 by
+  coordinator (exactly the 5 sorry warnings, the untouched
+  sorries). `#print axioms` on
+  `matrix_factorization_rectangular` and `mvPolynomial_divByVar`
+  (olean freshly rebuilt first): standard axioms only, no
+  `sorryAx`. Only `RoyEquivalences.lean` touched (+96/−0); no new
+  sorry/admit/axiom. The lemma (line 320, directly after
+  `mvPolynomial_divByVar` and before the Valiant sorry): for any
+  `M : Matrix (Fin m) (Fin m) (MvPolynomial (Fin n) k)` over a
+  commutative ring with all entries of total degree `≤ d`, it
+  produces `A : Matrix (Fin m) (Fin (m + n * m)) _` and `B :
+  Matrix (Fin (m + n * m)) (Fin m) _` with every entry of `A` of
+  total degree `≤ 1`, every entry of `B` of total degree `≤ d -
+  1`, and `A * B = M`. Construction: each entry is split by
+  `mvPolynomial_divByVar` into constant term plus `∑ k, X k *
+  R i j k`; `A` carries the constants in its first `m` columns
+  and single variables in the remaining `n * m` columns (indexed
+  via `finProdFinEquiv`), `B` stacks the identity over the
+  remainders. The product identity is proved by
+  `Fin.sum_univ_add` splitting plus reindexing through
+  `finProdFinEquiv` and `Fintype.sum_prod_type`. Two proof
+  obstacles overcome along the way: `totalDegree_X` needs
+  `Nontrivial`, so the `X`-degree bound goes through
+  `totalDegree_monomial_le` instead; and raw lambda matrices
+  break `rw`/`simp` motive checks, so `A`/`B` are introduced
+  with `set` first. This is piece (2) of the Wave 13 Valiant
+  build plan; piece (3) (strengthened induction) remains.
+
+- SchanuelZauner ZaunerRouteANegatives (3) — DONE, verified:
+  the K² reduction LEMMA IS PROVED (`kMatrix_sq`), sorries
+  3 → 3 (the lemma adds theorems; the three sorries untouched).
+  File 528 → 647 lines, 11 → 15 theorems. Fresh recompile exit
+  0 by coordinator (exactly the 3 sorry warnings). `#print
+  axioms` on `kMatrix_sq` and `b_symm` (olean freshly rebuilt
+  first): standard axioms only, no `sorryAx`. Only
+  `ZaunerRouteANegatives.lean` touched (+119/−0); no new
+  sorry/admit/axiom. The K operator was already defined in this
+  file as `kMatrix` (RW Thm 6, `K f x = E x * f̂(-x)`, matrix
+  `(K δ_y) x = E x * (1/√N) * b y x`) — no new definition was
+  needed, so none was duplicated. New proved lemmas (§(iii),
+  after `kMatrix`): `exp_bichar_congr` (bicharacter exponent
+  depends only on numerator mod N — duplicated from
+  `ZaunerLemma2.lean`, which this file does not import),
+  `b_symm` (`b x y = b y x`), `b_add_right` (`b y x * b y z =
+  b y (x + z)`), and `kMatrix_sq` — the K² reduction: for a
+  pentagon solution `E`, `((kMatrix N a E)^2) x z = (lam /
+  sqrtNC N) * E x * m (-(x + z)) * E (-(x + z))`. IMPORTANT
+  CAVEAT (worker): the K² step uses only the eigen-condition
+  `F⁻ E = λ·m·E` (part of `IsPentagonSolution`), not the pentagon
+  identity itself — the pentagon first enters at the K³ step.
+  The formula was also checked numerically against
+  `k_operator.py` (error ~1e-13 for N = 7, 11) before
+  formalising. This is the first step of the R3 lemma chain
+  (Wave 14 recommendation); K³/K⁴ and R3 remain.
+
+- DLP FFSChar2 (12) — DONE, verified: 0 closed, 12 → 12, file
+  untouched (git clean). Second look: NO HONEST
+  NON-TRIVIALIZING restatement exists for any of the three
+  false statements. (1) `p1_lemma_factor_degree`: adding `hνn :
+  S.nu ∣ S.n` makes the conclusion `S.nu ∣ r` follow by pure
+  substitution (`hr ▸ hνn`) with `hνd` unused — it assumes the
+  conclusion itself, since the whole content of Lemma P1 *is*
+  the place argument yielding `ν ∣ n`, and the abstract
+  `FFSSelection` carries no place data to support a non-trivial
+  proof; the only other provable repair (concluding `ν ∣
+  gcd(d,n)`) duplicates the already-proved
+  `p1_nu_divides_gcd`. (2) `lemma22_factor_count`: adding `hνd :
+  S.nu ∣ S.d` makes the conclusion literally a hypothesis (`∧
+  True` is trivial), and the factor-count clause — the real
+  content — cannot be stated without the
+  polynomial-factorization apparatus; the only alternative repair
+  (via `ν ∣ gcd(d,n)`) duplicates the already-proved
+  `p1_nu_divides_d`. (3) `nu_one_per_selection_open`: the `ν ∣
+  n` repair does not even work here — E1 still refutes it with
+  `ν ∣ n` added (indeed with `ν ∣ gcd(d,n)` added: `3 ∣ 3`,
+  `gcd = 3 > 1`, yet `ν = 3 ≠ 1`), so only assuming `ν = 1`
+  outright or the unstatable Criterion A check would close it.
+  COORDINATOR VERIFICATION: the file was confirmed untouched and
+  the inventory at 12; the worker's reasoning was checked against
+  the three statements in-file (conclusion `S.nu ∣ r` with `hr :
+  r = S.n`; conclusion `S.nu ∣ S.d ∧ True`; hypothesis `1 <
+  gcd d n` with E1 `S = (2,3,3,3)`), and the existence of the
+  proved `p1_nu_divides_gcd` / `p1_nu_divides_d` /
+  `p1_nu_divides_n` theorems (lines 46, 61, 65) was confirmed by
+  grep. No recompile was needed (nothing edited).
+
+## Phase 2 — Wave 15 COMPLETE (pool 113 → 113)
+
+Wave 15 closed 0 sorries (FFSChar2 0, ZaunerRouteANegatives 0 —
+but the K² reduction lemma proved, +4 theorems;
+RoyEquivalences 0 — but the rectangular factorization lemma
+proved, +1 theorem). Files gone clean: none (47 of 80 clean
+overall). Inventory verified 2026-12-10: total 113. Largest
+remaining: DLP FFSChar2 12, RSDegree2 9, NovoKrylov 7, OneMode 6,
+WignerRigidity 6, RSSymmetric 6, DLPAC0 6, RoyEquivalences 5,
+CopER7 5, LStar 5.
+
+## Phase 2 — Wave 16 (launched 2026-12-10, after the Wave 15 draft push)
+
+Second passes / infrastructure continuations:
+- SchanuelZauner RoyEquivalences (5) — Valiant's lemma
+  infrastructure, piece (3) of the Wave 13 build plan: attempt
+  the strengthened induction T(d) over square matrices (not just
+  polynomials), with `Fin r ⊕ Fin m` ↔ `Fin (r+m)` transport at
+  each step, using pieces (1) (`mvPolynomial_divByVar`) and (2)
+  (`matrix_factorization_rectangular`). If the induction proves,
+  assemble Valiant's lemma (`polynomial_eq_det_of_linear_matrix`)
+  from (1)+(2)+(3) and close the sorry. Do NOT touch the four
+  Schanuel-equivalent sorries. If the induction does not prove
+  out, leave the file untouched and report the obstruction.
+- SchanuelZauner ZaunerRouteANegatives (3) — R3 chain, next step
+  after K²: attempt the K³ operator reduction as a proved
+  standalone lemma via the pentagon identity (the pentagon first
+  enters here). Do NOT touch the three sorries. If it does not
+  prove out, leave the file untouched and report the obstruction.
+- SchanuelZauner DasguptaKakde (2) — assess-first on the
+  Schur-complement block-matrix framework (Wave 9: the Roy lemma
+  needs a Schur-complement determinant/invertibility lemma for
+  blocks plus a subspace-of-blocks induction, neither in Mathlib
+  as a ready lemma): determine whether a Schur-complement
+  determinant/invertibility lemma for general blocks is provable
+  as a standalone lemma from Mathlib's existing
+  `Matrix.det_fromBlocks_*` lemmas (note the Wave 13 finding
+  that `Matrix.det_fromBlocks_one₁₁` already gives one special
+  case), and attempt it if so. Do NOT touch the two sorries.
+  If it does not prove out, leave the file untouched and report
+  the obstruction.

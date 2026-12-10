@@ -308,6 +308,102 @@ theorem mvPolynomial_divByVar {σ : Type*} [CommRing R] [Fintype σ] [LinearOrde
       _ ≤ P.totalDegree - 1 :=
           Nat.sub_le_sub_right (MvPolynomial.le_totalDegree hsP) 1
 
+/-- Lemma 4.14 (Dasgupta 2023 §4C; piece (2) of the Valiant-lemma build):
+a square matrix `M` of polynomials of total degree `≤ d` factors as `M = A * B`
+with `A` of size `m × (m + n * m)` whose entries have total degree `≤ 1`
+(constants in the first `m` columns, single variables in the rest) and `B`
+of size `(m + n * m) × m` whose entries have total degree `≤ d - 1`.
+Each entry `M i j` is split by `mvPolynomial_divByVar` into its constant term
+plus `∑ k, X k * R i j k`; the first `m` columns of `A` carry the constants,
+the remaining `n * m` columns carry the variables, and `B` stacks the
+identity over the remainders. -/
+theorem matrix_factorization_rectangular
+    {k : Type*} [CommRing k] {m n d : ℕ}
+    (M : Matrix (Fin m) (Fin m) (MvPolynomial (Fin n) k))
+    (hM : ∀ i j, (M i j).totalDegree ≤ d) :
+    ∃ (A : Matrix (Fin m) (Fin (m + n * m)) (MvPolynomial (Fin n) k))
+      (B : Matrix (Fin (m + n * m)) (Fin m) (MvPolynomial (Fin n) k)),
+      (∀ i j, (A i j).totalDegree ≤ 1) ∧
+      (∀ i j, (B i j).totalDegree ≤ d - 1) ∧
+      A * B = M := by
+  choose R hR hdeg using fun i j => mvPolynomial_divByVar (M i j)
+  have hX : ∀ s : Fin n, (MvPolynomial.X s : MvPolynomial (Fin n) k).totalDegree ≤ 1 := by
+    intro s
+    have h := MvPolynomial.totalDegree_monomial_le (σ := Fin n) (R := k)
+      (Finsupp.single s 1) (1 : k)
+    rw [Finsupp.sum_single_index (by simp)] at h
+    exact h
+  have hC : ∀ (i l : Fin m), (MvPolynomial.C ((M i l).coeff 0) :
+      MvPolynomial (Fin n) k).totalDegree ≤ 1 := by
+    intro i l
+    have h := MvPolynomial.totalDegree_C (σ := Fin n) (R := k) ((M i l).coeff 0)
+    omega
+  set A : Matrix (Fin m) (Fin (m + n * m)) (MvPolynomial (Fin n) k) :=
+    fun i j => Fin.addCases (motive := fun _ => MvPolynomial (Fin n) k)
+      (fun l => MvPolynomial.C ((M i l).coeff 0))
+      (fun l => if (finProdFinEquiv.symm l).2 = i then
+        MvPolynomial.X (finProdFinEquiv.symm l).1 else 0) j with hA
+  set B : Matrix (Fin (m + n * m)) (Fin m) (MvPolynomial (Fin n) k) :=
+    fun j i => Fin.addCases (motive := fun _ => MvPolynomial (Fin n) k)
+      (fun l => if l = i then 1 else 0)
+      (fun l => R (finProdFinEquiv.symm l).2 i (finProdFinEquiv.symm l).1) j with hB
+  refine ⟨A, B, ?_, ?_, ?_⟩
+  · intro i j
+    rw [hA]
+    induction j using Fin.addCases with
+    | left l =>
+      simp only [Fin.addCases_left]
+      exact hC i l
+    | right l =>
+      simp only [Fin.addCases_right]
+      by_cases h : (finProdFinEquiv.symm l).2 = i
+      · rw [ite_eq_left h]
+        exact hX _
+      · rw [ite_eq_right h]
+        simp [MvPolynomial.totalDegree_zero]
+  · intro j i
+    rw [hB]
+    induction j using Fin.addCases with
+    | left l =>
+      simp only [Fin.addCases_left]
+      by_cases h : l = i
+      · rw [ite_eq_left h]
+        simp [MvPolynomial.totalDegree_one]
+      · rw [ite_eq_right h]
+        simp [MvPolynomial.totalDegree_zero]
+    | right l =>
+      simp only [Fin.addCases_right]
+      exact le_trans (hdeg _ _ _) (Nat.sub_le_sub_right (hM _ _) 1)
+  · apply Matrix.ext
+    intro i j
+    rw [Matrix.mul_apply, Fin.sum_univ_add]
+    simp only [hA, hB, Fin.addCases_left, Fin.addCases_right]
+    have h1 : (∑ l : Fin m, MvPolynomial.C ((M i l).coeff 0) *
+          (if l = j then (1 : MvPolynomial (Fin n) k) else 0))
+        = MvPolynomial.C ((M i j).coeff 0) := by
+      rw [Finset.sum_eq_single j]
+      · rw [ite_eq_left rfl, mul_one]
+      · intro l _ hlj
+        rw [ite_eq_right hlj, mul_zero]
+      · intro h
+        exact absurd (Finset.mem_univ j) h
+    have h2 : (∑ l : Fin (n * m), (if (finProdFinEquiv.symm l).2 = i then
+            MvPolynomial.X (finProdFinEquiv.symm l).1 else 0) *
+          R (finProdFinEquiv.symm l).2 j (finProdFinEquiv.symm l).1)
+        = ∑ k : Fin n, MvPolynomial.X k * R i j k := by
+      rw [Equiv.sum_comp finProdFinEquiv.symm (fun p : Fin n × Fin m =>
+        (if p.2 = i then MvPolynomial.X p.1 else 0) * R p.2 j p.1)]
+      rw [Fintype.sum_prod_type]
+      apply Finset.sum_congr rfl
+      intro k _
+      rw [Finset.sum_eq_single i]
+      · rw [ite_eq_left rfl]
+      · intro i' _ hii'
+        rw [ite_eq_right hii', zero_mul]
+      · intro h
+        exact absurd (Finset.mem_univ i) h
+    rw [h1, h2, ← hR i j]
+
 /-- Lemma 4.13 (Roy; cf. Valiant 1979): every polynomial is the determinant
 of a square matrix whose entries are linear forms (total degree `≤ 1`).
 This is the engine of the hard direction of Roy 1995: a polynomial relation

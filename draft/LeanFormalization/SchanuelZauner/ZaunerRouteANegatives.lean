@@ -476,6 +476,125 @@ as a matrix: `(K δ_y) x = E x * (1 / √N) * b y x`. -/
 def kMatrix (E : ZMod N → ℂ) : Matrix (ZMod N) (ZMod N) ℂ :=
   Matrix.of fun x y => E x * (1 / sqrtNC N) * b N a y x
 
+/-- The bicharacter exponent `exp (2πi * P / N)` depends only on `P`
+modulo `N`: if `P = Q + N * k` then the two exponentials agree, since
+`exp (2πi * k) = 1`. (Duplicated from `ZaunerLemma2.lean`, which this
+file does not import, so that this file stands alone.) -/
+theorem exp_bichar_congr {P Q : ℂ} (h : ∃ k : ℤ, P = Q + (N : ℂ) * (k : ℂ)) :
+    Complex.exp (2 * (Real.pi : ℂ) * Complex.I * (P / (N : ℂ)))
+      = Complex.exp (2 * (Real.pi : ℂ) * Complex.I * (Q / (N : ℂ))) := by
+  obtain ⟨k, hk⟩ := h
+  have hN0 : (N : ℂ) ≠ 0 :=
+    Nat.cast_ne_zero.mpr (Nat.pos_iff_ne_zero.mp (NeZero.pos N))
+  have hexp : 2 * (Real.pi : ℂ) * Complex.I * (P / (N : ℂ))
+      = 2 * (Real.pi : ℂ) * Complex.I * (Q / (N : ℂ))
+        + (k : ℂ) * (2 * (Real.pi : ℂ) * Complex.I) := by
+    rw [hk]
+    have e1 : (Q + (N : ℂ) * (k : ℂ)) / (N : ℂ)
+        = Q / (N : ℂ) + (k : ℂ) := by
+      rw [add_div, mul_comm (N : ℂ) (k : ℂ), mul_div_cancel_right₀ _ hN0]
+    rw [e1]
+    ring
+  rw [hexp, Complex.exp_add, Complex.exp_int_mul_two_pi_mul_I, mul_one]
+
+omit [NeZero N] in
+/-- The bicharacter is symmetric: `b x y = b y x`. -/
+theorem b_symm (x y : ZMod N) : b N a x y = b N a y x := by
+  show Complex.exp (2 * (Real.pi : ℂ) * Complex.I *
+        ((a : ℂ) * (x.val : ℂ) * (y.val : ℂ) / (N : ℂ)))
+      = Complex.exp (2 * (Real.pi : ℂ) * Complex.I *
+        ((a : ℂ) * (y.val : ℂ) * (x.val : ℂ) / (N : ℂ)))
+  congr 1
+  ring
+
+/-- `b y x * b y z = b y (x + z)` (the exponents add mod `N`). -/
+theorem b_add_right (y x z : ZMod N) :
+    b N a y x * b N a y z = b N a y (x + z) := by
+  have hcongr : ((y.val : ℤ) * (x.val : ℤ) + (y.val : ℤ) * (z.val : ℤ))
+      ≡ ((y.val : ℤ) * ((x + z).val : ℤ)) [ZMOD (N : ℤ)] := by
+    rw [← ZMod.intCast_eq_intCast_iff]
+    push_cast
+    rw [ZMod.natCast_zmod_val, ZMod.natCast_zmod_val, ZMod.natCast_zmod_val,
+      ZMod.natCast_zmod_val]
+    ring
+  have hprod : b N a y x * b N a y z
+      = Complex.exp (2 * (Real.pi : ℂ) * Complex.I *
+          ((a : ℂ) * (((y.val : ℂ) * (x.val : ℂ) + (y.val : ℂ) * (z.val : ℂ))) / (N : ℂ))) := by
+    show Complex.exp _ * Complex.exp _ = _
+    rw [← Complex.exp_add]
+    congr 1
+    ring
+  rw [hprod]
+  show Complex.exp (2 * (Real.pi : ℂ) * Complex.I * ((a : ℂ) * (((y.val : ℂ) * (x.val : ℂ) + (y.val : ℂ) * (z.val : ℂ))) / (N : ℂ)))
+      = Complex.exp (2 * (Real.pi : ℂ) * Complex.I * ((a : ℂ) * (y.val : ℂ) * ((x + z).val : ℂ) / (N : ℂ)))
+  obtain ⟨k, hk⟩ := Int.modEq_iff_dvd.mp hcongr
+  have hkC : (a : ℂ) * (((y.val : ℂ) * (x.val : ℂ) + (y.val : ℂ) * (z.val : ℂ)))
+      = (a : ℂ) * (y.val : ℂ) * ((x + z).val : ℂ)
+        + (N : ℂ) * ((-(a * k) : ℤ) : ℂ) := by
+    have h2 := congrArg (fun z : ℤ => (z : ℂ)) hk
+    push_cast at h2
+    push_cast
+    linear_combination (-(a : ℂ)) * h2
+  exact exp_bichar_congr N ⟨-(a * k), hkC⟩
+
+/-- The K² operator reduction (RW Thm 6, first step towards `k_trace_fifth`):
+for a pentagon solution `E`,
+`(K²) x z = (λ / √N) * E x * m (-(x + z)) * E (-(x + z))`.
+Note: this step uses only the eigen-condition `F⁻ E = λ * m * E`
+(part of `IsPentagonSolution`), not the pentagon identity itself;
+the pentagon first enters at the K³ step. Verified numerically in
+NOTES.md §F3 / `k_operator.py` via the K² matrix. -/
+theorem kMatrix_sq (E : ZMod N → ℂ) (hE : IsPentagonSolution N a m lam E)
+    (x z : ZMod N) :
+    ((kMatrix N a E) ^ 2) x z =
+      (lam / sqrtNC N) * E x * m (-(x + z)) * E (-(x + z)) := by
+  have hsqrt : sqrtNC N ≠ 0 := by
+    have h1 : Real.sqrt (N : ℝ) ≠ 0 :=
+      ne_of_gt (Real.sqrt_pos.mpr (by exact_mod_cast NeZero.pos N))
+    show ((Real.sqrt (N : ℝ) : ℂ)) ≠ 0
+    exact_mod_cast h1
+  -- The inner sum, by the eigen-condition at `-(x + z)`.
+  have hsum : (∑ y, E y * b N a y (x + z))
+      = sqrtNC N * lam * m (-(x + z)) * E (-(x + z)) := by
+    have h1 : fourierMinus N a E (-(x + z))
+        = (1 / sqrtNC N) * ∑ y, E y * b N a y (x + z) := by
+      show (1 / sqrtNC N) * ∑ y, E y * b N a y (-(-(x + z))) = _
+      rw [neg_neg]
+    have h2 := hE.1 (-(x + z))
+    rw [h1] at h2
+    calc (∑ y, E y * b N a y (x + z))
+        = sqrtNC N * ((1 / sqrtNC N) * ∑ y, E y * b N a y (x + z)) := by
+          rw [← mul_assoc, mul_one_div_cancel hsqrt, one_mul]
+      _ = sqrtNC N * (lam * m (-(x + z)) * E (-(x + z))) := by rw [← h2]
+      _ = sqrtNC N * lam * m (-(x + z)) * E (-(x + z)) := by ring
+  -- Expand the matrix square and combine the bicharacters.
+  have hexpand : ((kMatrix N a E) ^ 2) x z
+      = (E x * (1 / sqrtNC N) * (1 / sqrtNC N))
+        * (∑ y, E y * b N a y (x + z)) := by
+    rw [pow_two, Matrix.mul_apply]
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl (fun y _ => ?_)
+    show (kMatrix N a E) x y * (kMatrix N a E) y z
+        = E x * (1 / sqrtNC N) * (1 / sqrtNC N) * (E y * b N a y (x + z))
+    show (E x * (1 / sqrtNC N) * b N a y x) * (E y * (1 / sqrtNC N) * b N a z y)
+        = E x * (1 / sqrtNC N) * (1 / sqrtNC N) * (E y * b N a y (x + z))
+    have hb : b N a y x * b N a y z = b N a y (x + z) := b_add_right N a y x z
+    calc (E x * (1 / sqrtNC N) * b N a y x) * (E y * (1 / sqrtNC N) * b N a z y)
+        = (E x * (1 / sqrtNC N) * (1 / sqrtNC N) * E y)
+            * (b N a y x * b N a y z) := by
+          rw [b_symm N a z y]; ring
+      _ = E x * (1 / sqrtNC N) * (1 / sqrtNC N) * (E y * b N a y (x + z)) := by
+          rw [hb]; ring
+  rw [hexpand, hsum]
+  have hkey : (1 / sqrtNC N) * (1 / sqrtNC N) * sqrtNC N = 1 / sqrtNC N := by
+    rw [mul_assoc, one_div_mul_cancel hsqrt, mul_one]
+  calc (E x * (1 / sqrtNC N) * (1 / sqrtNC N))
+        * (sqrtNC N * lam * m (-(x + z)) * E (-(x + z)))
+      = ((1 / sqrtNC N) * (1 / sqrtNC N) * sqrtNC N)
+        * (lam * E x * m (-(x + z)) * E (-(x + z))) := by ring
+    _ = (lam / sqrtNC N) * E x * m (-(x + z)) * E (-(x + z)) := by
+        rw [hkey]; ring
+
 /-- The squared Hilbert–Schmidt (Frobenius) norm of a matrix. -/
 def hsNormSq (M : Matrix (ZMod N) (ZMod N) ℂ) : ℝ :=
   ∑ x, ∑ y, ‖M x y‖ ^ 2
