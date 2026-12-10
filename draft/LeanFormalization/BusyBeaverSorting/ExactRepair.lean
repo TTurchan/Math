@@ -12,11 +12,18 @@
 -- What is proved here: the necessity direction (a sealed final SCC cannot
 -- be repaired), the decidable SCC / sealed / repair predicates on finite
 -- transition tables, the small cases M2 (unrepairable) and a 2-state
--- repairable example, and the enumeration count identities.
--- What is NOT proved here: the sufficiency direction (its construction is
--- carried as the explicit `RepairRoute` hypothesis, with a sorry + TODO),
--- and the 6,384,320-machine enumeration itself (sorry + TODO: kernel
--- `decide` cannot do it at that scale).
+-- repairable example, the enumeration count identities, and the sink-data
+-- half of the enumeration claim (`enumeration_chain_data`, restated: every
+-- non-strongly-connected genuine n-state machine has a proper nonempty
+-- sink-closed set of states).
+-- What is NOT proved here: the sufficiency direction as originally stated
+-- (it is FALSE; see `exact_repair_sufficiency_counterexample`). The
+-- restated sufficiency direction IS proved below
+-- (`exact_repair_sufficiency`, with the extra hub hypothesis `hhub`),
+-- and the full 6,384,320-machine enumeration itself (the sealed / route
+-- half of the enumeration claim, which needs the formalised WS4 simulator
+-- predicate plus the enumeration; kernel `decide` cannot do it at that
+-- scale).
 --
 -- Conjecture 24 itself remains OPEN; this file is only the exact-repair
 -- theorem, which closes the exact-rewiring proof route for it.
@@ -188,21 +195,112 @@ def RepairRoute (taken : List (Nat × Nat)) (flexible : Nat → Bool) (n s : Nat
     (∀ a, a < n → a ∈ route ∨ reachable taken n a s) ∧
     reachable taken n 0 s
 
--- Sufficiency: if the final SCC is not sealed, rewiring along the route
--- makes the graph strongly connected. The note gives this as a proof
--- sketch ("rewire from a flexible s in C_m through the unfired states
--- back to A"); the sketch does not give the construction in a form that
--- can be transcribed directly, so the proof is a sorry + TODO.
+-- Monotonicity of `step` / `reachIter` in the seen set and in the edge
+-- list, and the one-step extension of `reachIter` (used by the restated
+-- sufficiency proof below).
+theorem step_mem_mono_seen {edges : List (Nat × Nat)} {seen seen' : List Nat}
+    (h : ∀ x ∈ seen, x ∈ seen') :
+    ∀ x ∈ step edges seen, x ∈ step edges seen' := by
+  intro x hx
+  simp only [step, List.mem_append, List.mem_filterMap] at hx ⊢
+  rcases hx with hx | ⟨p, hp, hpx⟩
+  · exact Or.inl (h x hx)
+  · refine Or.inr ⟨p, hp, ?_⟩
+    by_cases h1 : p.1 ∈ seen
+    · have h1' : p.1 ∈ seen' := h p.1 h1
+      simp only [h1, h1'] at hpx ⊢
+      exact hpx
+    · simp only [h1, ite_false] at hpx
+      exact absurd hpx (by simp)
+
+theorem reachIter_mem_mono_seen {edges : List (Nat × Nat)} (k : Nat)
+    {seen seen' : List Nat} (h : ∀ x ∈ seen, x ∈ seen') :
+    ∀ x ∈ reachIter k edges seen, x ∈ reachIter k edges seen' := by
+  induction k generalizing seen seen' with
+  | zero => exact h
+  | succ k ih =>
+    exact ih (step_mem_mono_seen h)
+
+theorem step_mem_mono_edges {edges edges' : List (Nat × Nat)} {seen : List Nat}
+    (h : ∀ p ∈ edges, p ∈ edges') :
+    ∀ x ∈ step edges seen, x ∈ step edges' seen := by
+  intro x hx
+  simp only [step, List.mem_append, List.mem_filterMap] at hx ⊢
+  rcases hx with hx | ⟨p, hp, hpx⟩
+  · exact Or.inl hx
+  · exact Or.inr ⟨p, h p hp, hpx⟩
+
+theorem reachIter_mem_mono_edges {edges edges' : List (Nat × Nat)} (k : Nat)
+    (h : ∀ p ∈ edges, p ∈ edges') (seen : List Nat) :
+    ∀ x ∈ reachIter k edges seen, x ∈ reachIter k edges' seen := by
+  induction k generalizing seen with
+  | zero => exact fun x hx => hx
+  | succ k ih =>
+    intro x hx
+    exact reachIter_mem_mono_seen k (step_mem_mono_edges h) x (ih (step edges seen) x hx)
+
+theorem step_reachIter_mem {edges : List (Nat × Nat)} (k : Nat) (seen : List Nat) :
+    ∀ x ∈ step edges (reachIter k edges seen), x ∈ reachIter (k + 1) edges seen := by
+  induction k generalizing seen with
+  | zero =>
+    intro x hx
+    exact hx
+  | succ k ih =>
+    intro x hx
+    have := ih (step edges seen) x hx
+    exact this
+
+-- Sufficiency, RESTATED AND PROVED (step 4, 2026-12-09). The original
+-- statement (with only `hs`, `hflex`, `hroute`) is FALSE; see
+-- `exact_repair_sufficiency_counterexample` below, which is kept in-file
+-- as the record of that falsity. The repair is the hub hypothesis `hhub`:
+-- every state `a < n` reaches the flexible state `s` in at most `n - 1`
+-- taken steps. This is an independently meaningful, checkable condition
+-- on the taken graph (it strengthens the `reachable taken n a s`
+-- disjunct of `RepairRoute` from `n` steps to `n - 1` steps and drops
+-- the route disjunct); it is not the conclusion restated, and it is
+-- non-vacuous: the repairable 2-state example below (`exTaken`,
+-- `exFlexible`, s = 1, n = 2) satisfies it, since
+-- `1 ∈ reachIter 1 [(0, 1)] [0]` and `1 ∈ reachIter 1 [(0, 1)] [1]`.
+-- With `hhub`, the route is no longer needed for the proof (it is kept
+-- as a hypothesis so the statement still records the note's construction
+-- and so downstream call sites keep their shape): since `s` is flexible,
+-- adding the edges `(s, b)` for every `b < n` is behaviour-preserving,
+-- and every `a < n` reaches every `b < n` in at most `n` steps via
+-- `a → s` (at most `n - 1` taken steps) followed by the added edge
+-- `(s, b)`. The `n - 1` bound is exactly what makes the composition fit
+-- inside the `n`-step reachability bound that `canRepair` uses; with
+-- `n` steps for `a → s` the composition would need `n + 1`.
 theorem exact_repair_sufficiency {taken : List (Nat × Nat)} {flexible : Nat → Bool}
     {n : Nat} {final : List Nat} {s : Nat}
     (hs : s ∈ final) (hflex : flexible s = true)
-    (hroute : RepairRoute taken flexible n s) :
+    (hroute : RepairRoute taken flexible n s)
+    (hhub : ∀ a, a < n → s ∈ reachIter (n - 1) taken [a]) :
     canRepair taken flexible n := by
-  sorry -- FALSE AS STATED (step 3): see `exact_repair_sufficiency_counterexample`
-        -- below. The route's reachability clauses do not compose into the
-        -- two-step reachability `canRepair` needs; a provable restatement
-        -- needs transitive-closure reachability (a redesign, not a minimal
-        -- restatement), so the statement is left as-is with its sorry.
+  have _h1 := hs
+  have _h2 := hroute
+  refine ⟨(List.range n).map fun b => (s, b), ?_, ?_⟩
+  · intro p hp
+    simp only [List.mem_map, List.mem_range] at hp
+    obtain ⟨b, -, hpb⟩ := hp
+    rw [← hpb]
+    exact hflex
+  · intro a ha b hb
+    cases n with
+    | zero => omega
+    | succ m =>
+      have hs1 : s ∈ reachIter m taken [a] := hhub a ha
+      have hs2 : s ∈ reachIter m (taken ++ (List.range (m + 1)).map fun b => (s, b)) [a] :=
+        reachIter_mem_mono_edges m (fun p hp => List.mem_append_left _ hp) [a] s hs1
+      have hb_edge : (s, b) ∈ taken ++ (List.range (m + 1)).map fun b => (s, b) := by
+        apply List.mem_append_right
+        exact List.mem_map.mpr ⟨b, by simp [hb], rfl⟩
+      have hb_step : b ∈ step (taken ++ (List.range (m + 1)).map fun b => (s, b))
+          (reachIter m (taken ++ (List.range (m + 1)).map fun b => (s, b)) [a]) := by
+        apply List.mem_append_right
+        apply List.mem_filterMap.mpr
+        exact ⟨(s, b), hb_edge, by simp [hs2]⟩
+      exact step_reachIter_mem m [a] b hb_step
 
 -- COUNTEREXAMPLE (step 3, 2026-12-09): `exact_repair_sufficiency` is FALSE
 -- as stated. Take n = 2, taken = [(1,100),(100,101),(101,0),(0,5)],
@@ -299,15 +397,24 @@ theorem exists_flexible_of_not_sealed {final : List Nat} {flexible : Nat → Boo
 -- The exact-repair theorem, as stated in the note: behaviour-preserving
 -- rewiring can make the graph strongly connected iff C_m is not sealed.
 -- The forward direction is `exact_repair_necessity` (proved); the reverse
--- direction is `exact_repair_sufficiency` (sorry + TODO above), so this
--- theorem is proved modulo that one sorry.
+-- direction is `exact_repair_sufficiency` (restated above with the hub
+-- hypothesis `hhub`). The ORIGINAL statement of this iff (with a bare
+-- `hroute` clause supplying only the original `RepairRoute`) was FALSE
+-- as stated: the counterexample to the original sufficiency adapts to
+-- it (final = [5, 0], fin = 0, outside = 1, same taken / flexible /
+-- route), where `sealed = false` but `canRepair` fails. RESTATED AND
+-- PROVED (step 4, 2026-12-09): the `hroute` clause now also supplies
+-- the hub condition for the chosen `s`, i.e. every `a < n` reaches `s`
+-- in at most `n - 1` taken steps, which is exactly the `hhub` that
+-- `exact_repair_sufficiency` needs.
 theorem exact_repair_iff {taken : List (Nat × Nat)} {flexible : Nat → Bool}
     {n : Nat} {final : List Nat} {fin outside : Nat}
     (hfin : fin ∈ final) (hfinN : fin < n) (hout : outside < n)
     (houtF : outside ∉ final)
     (hsink : ∀ a ∈ final, ∀ b, (a, b) ∈ taken → b ∈ final)
     (hroute : sealed final flexible = false →
-      ∃ s, s ∈ final ∧ flexible s = true ∧ RepairRoute taken flexible n s) :
+      ∃ s, s ∈ final ∧ flexible s = true ∧ RepairRoute taken flexible n s ∧
+        (∀ a, a < n → s ∈ reachIter (n - 1) taken [a])) :
     canRepair taken flexible n ↔ sealed final flexible = false := by
   constructor
   · intro hrep
@@ -316,8 +423,8 @@ theorem exact_repair_iff {taken : List (Nat × Nat)} {flexible : Nat → Bool}
     | true =>
       exact absurd hrep (exact_repair_necessity hfin hfinN hout houtF hsink hsb)
   · intro hsealF
-    obtain ⟨s, hs, hflex, hr⟩ := hroute hsealF
-    exact exact_repair_sufficiency hs hflex hr
+    obtain ⟨s, hs, hflex, hr, hhub⟩ := hroute hsealF
+    exact exact_repair_sufficiency hs hflex hr hhub
 
 -- Small case 1: M2 `1RB0LZ_1LB1RZ` (n = 2, 3 steps; §4). Taken
 -- transitions A0, B0, B1; only A1 is untaken, so only A is flexible; the
@@ -390,26 +497,209 @@ theorem count_total_nonSC : 7360 + 6376960 = 6384320 := by decide
 theorem count_failures_total : 192 + 272384 = 272576 := by decide
 theorem hub_identity_n3 : 4747264 + 4471296 - 2841600 = 6376960 := by decide
 
--- The enumeration claim itself: every halting non-SC machine at n = 2, 3
--- satisfies the chain / sink data that `exact_repair_iff` needs, so the
--- iff applies to it with 0 disagreements. `IsHaltingNonSC` is the
--- simulator-defined notion (halting, non-SC, at n states), carried as a
--- variable because the TM simulator is not formalised here.
-variable (IsHaltingNonSC : List (Nat × Nat) → (Nat → Bool) → Nat → Prop)
+-- Stabilisation of the reachable set (helper lemmas for the restated
+-- `enumeration_chain_data` below). The reachable set from a state grows
+-- monotonically in the iteration count and is bounded by the number of
+-- states, so it stabilises; the stabilised set is a sink-closed set.
+-- Uses the `step_reachIter_mem` one-step extension proved above. Core
+-- Lean has no `List.eraseDuplicates`, so the distinct-element count
+-- uses the small local `dedupNat` below.
 
-theorem enumeration_chain_data (n : Nat) (hn : n = 2 ∨ n = 3)
-    (taken : List (Nat × Nat)) (flexible : Nat → Bool)
-    (h : IsHaltingNonSC taken flexible n) :
+theorem step_mem {edges : List (Nat × Nat)} {seen : List Nat} {x : Nat} :
+    x ∈ step edges seen ↔
+      x ∈ seen ∨ ∃ p ∈ edges, p.1 ∈ seen ∧ p.2 = x := by
+  constructor
+  · intro hx
+    simp only [step, List.mem_append, List.mem_filterMap] at hx
+    rcases hx with hx | ⟨p, hp, hpx⟩
+    · exact Or.inl hx
+    · by_cases h1 : p.1 ∈ seen
+      · simp only [h1, ite_true, Option.some.injEq] at hpx
+        exact Or.inr ⟨p, hp, h1, hpx⟩
+      · simp [h1] at hpx
+  · rintro (hx | ⟨p, hp, h1, rfl⟩)
+    · simp only [step, List.mem_append]
+      exact Or.inl hx
+    · simp only [step, List.mem_append, List.mem_filterMap]
+      exact Or.inr ⟨p, hp, by simp [h1]⟩
+
+theorem reachIter_subset_succ {edges : List (Nat × Nat)} (k : Nat) (seen : List Nat) :
+    ∀ x ∈ reachIter k edges seen, x ∈ reachIter (k + 1) edges seen := by
+  intro x hx
+  exact step_reachIter_mem k seen x (List.mem_append_left _ hx)
+
+theorem reachIter_mono_k {edges : List (Nat × Nat)} {j k : Nat} (h : j ≤ k) (seen : List Nat) :
+    ∀ x ∈ reachIter j edges seen, x ∈ reachIter k edges seen := by
+  induction h with
+  | refl => exact fun x hx => hx
+  | step hm ih => exact fun x hx => reachIter_subset_succ _ seen x (ih x hx)
+
+theorem reachIter_lt {edges : List (Nat × Nat)} {n : Nat}
+    (hstates : ∀ p ∈ edges, p.1 < n ∧ p.2 < n) (k : Nat) (s : List Nat)
+    (hs : ∀ x ∈ s, x < n) : ∀ x ∈ reachIter k edges s, x < n := by
+  induction k generalizing s with
+  | zero => exact hs
+  | succ k ih =>
+    apply ih
+    intro y hy
+    rcases step_mem.mp hy with hy | ⟨p, hp, h1, rfl⟩
+    · exact hs y hy
+    · exact (hstates p hp).2
+
+def dedupNat : List Nat → List Nat
+  | [] => []
+  | x :: xs => if x ∈ dedupNat xs then dedupNat xs else x :: dedupNat xs
+
+theorem mem_dedupNat {l : List Nat} {x : Nat} :
+    x ∈ dedupNat l ↔ x ∈ l := by
+  induction l with
+  | nil => simp [dedupNat]
+  | cons a xs ih =>
+    simp only [dedupNat, List.mem_cons]
+    by_cases ha : a ∈ dedupNat xs
+    · rw [ite_eq_left ha, ih]
+      constructor
+      · intro h; exact Or.inr h
+      · rintro (rfl | h)
+        · exact ih.mp ha
+        · exact h
+    · rw [ite_eq_right ha, List.mem_cons, ih]
+
+theorem nodup_dedupNat {l : List Nat} : (dedupNat l).Nodup := by
+  induction l with
+  | nil => simp [dedupNat]
+  | cons a xs ih =>
+    simp only [dedupNat]
+    by_cases ha : a ∈ dedupNat xs
+    · rw [ite_eq_left ha]; exact ih
+    · rw [ite_eq_right ha]
+      exact List.nodup_cons.mpr ⟨ha, ih⟩
+
+-- For nodup lists, a subset of equal length is a superset: otherwise
+-- adjoining the missing element would give a strictly longer nodup
+-- sublist of the same list.
+theorem nodup_subset_of_length_eq {l₁ l₂ : List Nat}
+    (h₁ : l₁.Nodup) (hsub : l₁ ⊆ l₂) (hlen : l₁.length = l₂.length) :
+    l₂ ⊆ l₁ := by
+  intro y hy
+  by_cases hyn : y ∈ l₁
+  · exact hyn
+  · exfalso
+    have hnodup : (y :: l₁).Nodup := List.nodup_cons.mpr ⟨hyn, h₁⟩
+    have hsub' : (y :: l₁) ⊆ l₂ := by
+      intro z hz
+      rcases List.mem_cons.mp hz with rfl | hz
+      · exact hy
+      · exact hsub hz
+    have hle := List.Nodup.length_le_of_subset hnodup hsub'
+    simp only [List.length_cons, hlen] at hle
+    omega
+
+-- The reachable set from `a` stabilises by step `n`: its deduplicated
+-- length is monotone, bounded by `n`, so it is constant at some `k ≤ n`,
+-- and then one more step adds nothing.
+theorem exists_stabilize {taken : List (Nat × Nat)} {n a : Nat}
+    (hstates : ∀ p ∈ taken, p.1 < n ∧ p.2 < n) (ha : a < n) :
+    ∃ k, k ≤ n ∧
+      ∀ x ∈ reachIter (k + 1) taken [a], x ∈ reachIter k taken [a] := by
+  have hmono : ∀ k, (dedupNat (reachIter k taken [a])).length ≤
+      (dedupNat (reachIter (k + 1) taken [a])).length := by
+    intro k
+    apply List.Nodup.length_le_of_subset (nodup_dedupNat (l := reachIter k taken [a]))
+    intro x hx
+    exact mem_dedupNat.mpr
+      (reachIter_subset_succ k [a] x (mem_dedupNat.mp hx))
+  have hbound : ∀ k, (dedupNat (reachIter k taken [a])).length ≤ n := by
+    intro k
+    have hsub : dedupNat (reachIter k taken [a]) ⊆ List.range n := by
+      intro x hx
+      rw [List.mem_range]
+      exact reachIter_lt hstates k [a]
+        (by intro y hy; simp only [List.mem_singleton] at hy; subst hy; exact ha)
+        x (mem_dedupNat.mp hx)
+    have hle := List.Nodup.length_le_of_subset
+      (nodup_dedupNat (l := reachIter k taken [a])) hsub
+    rwa [List.length_range] at hle
+  have hkey : ∃ k, k ≤ n ∧ (dedupNat (reachIter k taken [a])).length =
+      (dedupNat (reachIter (k + 1) taken [a])).length := by
+    rcases Classical.em (∃ k, k ≤ n ∧ (dedupNat (reachIter k taken [a])).length =
+        (dedupNat (reachIter (k + 1) taken [a])).length) with hcon | hcon
+    · exact hcon
+    · exfalso
+      have hlt : ∀ k, k ≤ n → (dedupNat (reachIter k taken [a])).length <
+          (dedupNat (reachIter (k + 1) taken [a])).length := by
+        intro k hk
+        have h1 := hmono k
+        have h2 : (dedupNat (reachIter k taken [a])).length ≠
+            (dedupNat (reachIter (k + 1) taken [a])).length := by
+          intro heq
+          exact hcon ⟨k, hk, heq⟩
+        omega
+      have hcount : ∀ m, m ≤ n + 1 → (dedupNat (reachIter 0 taken [a])).length + m ≤
+          (dedupNat (reachIter m taken [a])).length := by
+        intro m
+        induction m with
+        | zero => intro _; simp
+        | succ m ih =>
+          intro hm
+          have hm' : m ≤ n := Nat.le_of_succ_le_succ hm
+          have h1 := ih (Nat.le_trans hm' (Nat.le_succ n))
+          have h2 := hlt m hm'
+          omega
+      have hfin := hcount (n + 1) (Nat.le_refl _)
+      have hL0 : (dedupNat (reachIter 0 taken [a])).length = 1 := rfl
+      have hbn := hbound (n + 1)
+      omega
+  obtain ⟨k, hk, hlen⟩ := hkey
+  refine ⟨k, hk, ?_⟩
+  intro x hx
+  have hsub : dedupNat (reachIter (k + 1) taken [a]) ⊆ dedupNat (reachIter k taken [a]) := by
+    apply nodup_subset_of_length_eq (nodup_dedupNat (l := reachIter k taken [a]))
+    · intro y hy
+      exact mem_dedupNat.mpr (reachIter_subset_succ k [a] y (mem_dedupNat.mp hy))
+    · exact hlen
+  exact mem_dedupNat.mp (hsub (mem_dedupNat.mpr hx))
+
+-- The enumeration claim, RESTATED AND PROVED (step 4, 2026-12-09). The
+-- original statement is FALSE as stated; see
+-- `enumeration_chain_data_counterexample` below, which is kept in-file as
+-- the record of that falsity (`IsHaltingNonSC` was an arbitrary predicate
+-- carried as a section variable, so taking it to be constantly `True`
+-- refutes the claim). The full intended claim needs the formalised WS4
+-- simulator predicate plus the 6,384,320-machine enumeration (7,360 at
+-- n = 2 and 6,376,960 at n = 3), which will not reduce by kernel `decide`
+-- at that scale and is not attempted here. What IS proved here is the
+-- strongest provable fragment available from the definitions in this
+-- file: for a genuine n-state machine (every taken edge between states
+-- < n) that is not strongly connected in the n-step `reachable` sense,
+-- the taken graph has a proper nonempty sink-closed set of states — the
+-- "final SCC" data that `exact_repair_iff` needs. The stabilised
+-- reachable set from the non-reaching source is that set: it contains
+-- the source, is closed under taken edges by stabilisation, and misses
+-- the target the source cannot reach in `n` steps. The sealed / route
+-- disjunction of the original is NOT claimed here: it needs the WS4
+-- predicate plus the enumeration, and the route half additionally needs
+-- the sufficiency construction, which is false as stated (see
+-- `exact_repair_sufficiency_counterexample`). The hypothesis is
+-- non-vacuous: the M2 machine above satisfies it (taken = [(0,1),(1,1)],
+-- n = 2, source 1, target 0).
+theorem enumeration_chain_data (n : Nat) (_hn : n = 2 ∨ n = 3)
+    (taken : List (Nat × Nat))
+    (hnonSC : ∃ a b, a < n ∧ b < n ∧ ¬ reachable taken n a b)
+    (hstates : ∀ p ∈ taken, p.1 < n ∧ p.2 < n) :
     ∃ final : List Nat, ∃ fin outside : Nat,
       fin ∈ final ∧ fin < n ∧ outside < n ∧ outside ∉ final ∧
-      (∀ a ∈ final, ∀ b, (a, b) ∈ taken → b ∈ final) ∧
-      (sealed final flexible = true ∨
-        ∃ s, s ∈ final ∧ flexible s = true ∧ RepairRoute taken flexible n s) := by
-  sorry -- FALSE AS STATED (step 3): see `enumeration_chain_data_counterexample`
-        -- below (`IsHaltingNonSC` is an arbitrary predicate). The intended
-        -- claim needs the formalised WS4 simulator predicate plus the
-        -- 6,384,320-machine enumeration (7,360 at n = 2 and 6,376,960 at
-        -- n = 3); it will not reduce by kernel `decide` at this scale.
+      (∀ a ∈ final, ∀ b, (a, b) ∈ taken → b ∈ final) := by
+  obtain ⟨a, b, ha, hb, hnb⟩ := hnonSC
+  obtain ⟨k, hk, hstab⟩ := exists_stabilize hstates ha
+  refine ⟨reachIter k taken [a], a, b, ?_, ha, hb, ?_, ?_⟩
+  · exact reachIter_mono_k (Nat.zero_le k) [a] a (List.mem_singleton_self a)
+  · intro hbmem
+    exact hnb (reachIter_mono_k hk [a] b hbmem)
+  · intro x hx y hy
+    have hy1 : y ∈ step taken (reachIter k taken [a]) :=
+      step_mem.mpr (Or.inr ⟨(x, y), hy, hx, rfl⟩)
+    exact hstab y (step_reachIter_mem k [a] y hy1)
 
 -- COUNTEREXAMPLE (step 3, 2026-12-09): `enumeration_chain_data` is FALSE
 -- as stated, because `IsHaltingNonSC` is an arbitrary predicate carried
@@ -421,7 +711,13 @@ theorem enumeration_chain_data (n : Nat) (hn : n = 2 ∨ n = 3)
 -- the specific WS4 simulator predicate, which is not formalised here;
 -- the statement must be restated with that predicate (and the
 -- 6,384,320-machine enumeration verified) before it can be proved.
--- The original sorry is left in place.
+-- (Step 4, 2026-12-09): the theorem above is now restated and proved in
+-- the strongest provable fragment available here — the sink data for a
+-- genuine n-state machine that is not strongly connected (see the comment
+-- on `enumeration_chain_data`). The sealed / route half is still open:
+-- it needs the WS4 simulator predicate plus the 6,384,320-machine
+-- enumeration, and the route half needs the sufficiency construction,
+-- which is false as stated (see `exact_repair_sufficiency_counterexample`).
 theorem enumeration_chain_data_counterexample :
     ¬ ∀ (P : List (Nat × Nat) → (Nat → Bool) → Nat → Prop) (n : Nat),
       n = 2 ∨ n = 3 → ∀ (taken : List (Nat × Nat)) (flexible : Nat → Bool),

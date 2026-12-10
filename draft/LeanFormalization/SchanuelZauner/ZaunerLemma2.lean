@@ -1,5 +1,6 @@
 import Mathlib.Analysis.SpecialFunctions.Exp
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
+import Mathlib.Analysis.SpecialFunctions.Complex.Log
 import Mathlib.Analysis.Real.Sqrt
 import Mathlib.Basic.Complex.Basic
 import Mathlib.Analysis.Complex.Basic
@@ -403,12 +404,350 @@ theorem fourier_crossCorr (w E : ZMod N → ℂ) (hw : IsEigen N a m lam w)
   rw [hstep, one_div, inv_mul_cancel₀ hsqrt, hlam1', hm1']
   ring
 
+/-- `ζ = exp (2πi * a / N)`, the root of unity generating `b`. -/
+def bicharRoot : ℂ :=
+  Complex.exp (2 * (Real.pi : ℂ) * Complex.I * ((a : ℂ) / (N : ℂ)))
+
+/-- `b x z = ζ ^ (x.val * z.val)` where `ζ = exp (2πi * a / N)` (no
+`val`-of-`1` issue: the base is defined directly from `a` and `N`). -/
+theorem b_eq_pow (x z : ZMod N) :
+    b N a x z = (bicharRoot N a) ^ (x.val * z.val) := by
+  show Complex.exp (2 * (Real.pi : ℂ) * Complex.I * ((a : ℂ) * (x.val : ℂ) * (z.val : ℂ) / (N : ℂ)))
+      = (Complex.exp (2 * (Real.pi : ℂ) * Complex.I * ((a : ℂ) / (N : ℂ)))) ^ (x.val * z.val)
+  rw [← Complex.exp_nat_mul]
+  congr 1
+  push_cast
+  ring
+
+/-- A sum over `ZMod N` of a function of `x.val` is a range sum. -/
+theorem sum_val_pow (c : ℂ) :
+    ∑ x : ZMod N, c ^ x.val = ∑ j ∈ Finset.range N, c ^ j := by
+  have h1 : ∑ i : Fin N, c ^ i.val = ∑ j ∈ Finset.range N, c ^ j :=
+    Fin.sum_univ_eq_sum_range (fun j => c ^ j) N
+  have h2 : ∑ i : Fin N, c ^ i.val = ∑ x : ZMod N, c ^ x.val := by
+    apply Fintype.sum_bijective (fun i : Fin N => (i.val : ZMod N))
+    · constructor
+      · intro i j hij
+        have h3 : i.val = j.val := by
+          have h4 := congrArg ZMod.val hij
+          rwa [ZMod.val_natCast_of_lt i.isLt, ZMod.val_natCast_of_lt j.isLt] at h4
+        exact Fin.ext h3
+      · intro x
+        exact ⟨⟨x.val, ZMod.val_lt x⟩, ZMod.natCast_zmod_val x⟩
+    · intro i
+      congr 1
+      exact (ZMod.val_natCast_of_lt i.isLt).symm
+  rw [← h1, h2]
+
+/-- Orthogonality of the bicharacter, under `IsUnit (a : ZMod N)` (i.e. `a`
+coprime to `N`): `∑ x, b x z = N` if `z = 0`, else `0`. -/
+theorem sum_b (hunit : IsUnit (a : ZMod N)) (z : ZMod N) :
+    ∑ x : ZMod N, b N a x z = if z = 0 then (N : ℂ) else 0 := by
+  have hN0 : (N : ℂ) ≠ 0 :=
+    Nat.cast_ne_zero.mpr (Nat.pos_iff_ne_zero.mp (NeZero.pos N))
+  have hterm : ∀ x : ZMod N, b N a x z = (bicharRoot N a ^ z.val) ^ x.val := by
+    intro x
+    rw [b_eq_pow N a x z, ← pow_mul, mul_comm z.val x.val]
+  simp only [hterm]
+  rw [sum_val_pow]
+  by_cases hz : z = 0
+  · subst hz
+    simp
+  · have hc : bicharRoot N a ^ z.val ≠ 1 := by
+      intro h1
+      apply hz
+      have h1' : Complex.exp ((z.val : ℂ) * (2 * (Real.pi : ℂ) * Complex.I * ((a : ℂ) / (N : ℂ)))) = 1 := by
+        rw [Complex.exp_nat_mul]
+        exact h1
+      obtain ⟨k, hk⟩ := Complex.exp_eq_one_iff.mp h1'
+      have hk2 : (z.val : ℂ) * (a : ℂ) / (N : ℂ) = (k : ℂ) := by
+        apply mul_left_cancel₀ Complex.two_pi_I_ne_zero
+        linear_combination hk
+      have hk3 : (a : ℂ) * (z.val : ℂ) = (k : ℂ) * (N : ℂ) := by
+        rw [div_eq_iff hN0] at hk2
+        rw [mul_comm (a : ℂ) (z.val : ℂ)]
+        exact hk2
+      have hk4 : (a : ℤ) * (z.val : ℤ) = k * (N : ℤ) := by exact_mod_cast hk3
+      have hZ : (a : ZMod N) * z = 0 := by
+        have hcast : (((a : ℤ) * (z.val : ℤ) : ℤ) : ZMod N) = 0 := by
+          rw [hk4]
+          simp
+        rwa [Int.cast_mul, Int.cast_natCast, ZMod.natCast_zmod_val] at hcast
+      exact (IsUnit.mul_right_eq_zero hunit).mp hZ
+    have hgeom := geom_sum_mul (bicharRoot N a ^ z.val) N
+    have hcN : (bicharRoot N a ^ z.val) ^ N = 1 := by
+      rw [← pow_mul]
+      show (Complex.exp (2 * (Real.pi : ℂ) * Complex.I * ((a : ℂ) / (N : ℂ)))) ^ (z.val * N) = 1
+      rw [← Complex.exp_nat_mul]
+      have hexp : ((z.val * N : ℕ) : ℂ) * (2 * (Real.pi : ℂ) * Complex.I * ((a : ℂ) / (N : ℂ)))
+          = ((a * (z.val : ℤ) : ℤ) : ℂ) * (2 * (Real.pi : ℂ) * Complex.I) := by
+        push_cast
+        field_simp
+      rw [hexp, Complex.exp_int_mul_two_pi_mul_I]
+    have hsum0 : (∑ j ∈ Finset.range N, (bicharRoot N a ^ z.val) ^ j) * ((bicharRoot N a ^ z.val) - 1) = 0 := by
+      rw [hgeom, hcN]
+      simp
+    have hsum := (mul_eq_zero.mp hsum0).resolve_right (sub_ne_zero.mpr hc)
+    simp [hz, hsum]
+
+/-- `b x y * b y (-u) = b y (x - u)` (the exponents add mod `N`). -/
+theorem b_mul_b (x y u : ZMod N) :
+    b N a x y * b N a y (-u) = b N a y (x - u) := by
+  have hcongr : ((x.val : ℤ) * (y.val : ℤ) + (y.val : ℤ) * (-u).val)
+      ≡ ((y.val : ℤ) * (x - u).val) [ZMOD (N : ℤ)] := by
+    rw [← ZMod.intCast_eq_intCast_iff]
+    push_cast
+    rw [ZMod.natCast_zmod_val, ZMod.natCast_zmod_val, ZMod.natCast_zmod_val,
+      ZMod.natCast_zmod_val]
+    ring
+  have hprod : b N a x y * b N a y (-u)
+      = Complex.exp (2 * (Real.pi : ℂ) * Complex.I *
+          ((a : ℂ) * (((x.val : ℂ) * (y.val : ℂ) + (y.val : ℂ) * ((-u).val : ℂ))) / (N : ℂ))) := by
+    show Complex.exp _ * Complex.exp _ = _
+    rw [← Complex.exp_add]
+    congr 1
+    ring
+  rw [hprod]
+  show Complex.exp (2 * (Real.pi : ℂ) * Complex.I * ((a : ℂ) * (((x.val : ℂ) * (y.val : ℂ) + (y.val : ℂ) * ((-u).val : ℂ))) / (N : ℂ)))
+      = Complex.exp (2 * (Real.pi : ℂ) * Complex.I * ((a : ℂ) * (y.val : ℂ) * ((x - u).val : ℂ) / (N : ℂ)))
+  obtain ⟨k, hk⟩ := Int.modEq_iff_dvd.mp hcongr
+  have hkC : (a : ℂ) * (((x.val : ℂ) * (y.val : ℂ) + (y.val : ℂ) * ((-u).val : ℂ)))
+      = (a : ℂ) * (y.val : ℂ) * ((x - u).val : ℂ)
+        + (N : ℂ) * (((-(a * k)) : ℤ) : ℂ) := by
+    have h2 := congrArg (fun z : ℤ => (z : ℂ)) hk
+    push_cast at h2
+    push_cast
+    linear_combination (-(a : ℂ)) * h2
+  exact exp_bichar_congr N ⟨-(a * k), hkC⟩
+
+/-- `b y (-x) * b x (-u) = b x (-(y + u))` (the exponents add mod `N`). -/
+theorem b_prod_neg (y x u : ZMod N) :
+    b N a y (-x) * b N a x (-u) = b N a x (-(y + u)) := by
+  have hcongr : ((y.val : ℤ) * (-x).val + (x.val : ℤ) * (-u).val)
+      ≡ ((x.val : ℤ) * (-(y + u)).val) [ZMOD (N : ℤ)] := by
+    rw [← ZMod.intCast_eq_intCast_iff]
+    push_cast
+    rw [ZMod.natCast_zmod_val, ZMod.natCast_zmod_val, ZMod.natCast_zmod_val,
+      ZMod.natCast_zmod_val, ZMod.natCast_zmod_val]
+    ring
+  have hprod : b N a y (-x) * b N a x (-u)
+      = Complex.exp (2 * (Real.pi : ℂ) * Complex.I *
+          ((a : ℂ) * (((y.val : ℂ) * ((-x).val : ℂ) + (x.val : ℂ) * ((-u).val : ℂ))) / (N : ℂ))) := by
+    show Complex.exp _ * Complex.exp _ = _
+    rw [← Complex.exp_add]
+    congr 1
+    ring
+  rw [hprod]
+  show Complex.exp (2 * (Real.pi : ℂ) * Complex.I * ((a : ℂ) * (((y.val : ℂ) * ((-x).val : ℂ) + (x.val : ℂ) * ((-u).val : ℂ))) / (N : ℂ)))
+      = Complex.exp (2 * (Real.pi : ℂ) * Complex.I * ((a : ℂ) * (x.val : ℂ) * ((-(y + u)).val : ℂ) / (N : ℂ)))
+  obtain ⟨k, hk⟩ := Int.modEq_iff_dvd.mp hcongr
+  have hkC : (a : ℂ) * (((y.val : ℂ) * ((-x).val : ℂ) + (x.val : ℂ) * ((-u).val : ℂ)))
+      = (a : ℂ) * (x.val : ℂ) * ((-(y + u)).val : ℂ)
+        + (N : ℂ) * (((-(a * k)) : ℤ) : ℂ) := by
+    have h2 := congrArg (fun z : ℤ => (z : ℂ)) hk
+    push_cast at h2
+    push_cast
+    linear_combination (-(a : ℂ)) * h2
+  exact exp_bichar_congr N ⟨-(a * k), hkC⟩
+
+/-- `b (-t) (-u) = b t u`. -/
+theorem b_neg_neg (t u : ZMod N) : b N a (-t) (-u) = b N a t u := by
+  have hcongr : ((-t).val : ℤ) * ((-u).val : ℤ)
+      ≡ ((t.val : ℤ) * (u.val : ℤ)) [ZMOD (N : ℤ)] := by
+    rw [← ZMod.intCast_eq_intCast_iff]
+    push_cast
+    rw [ZMod.natCast_zmod_val, ZMod.natCast_zmod_val, ZMod.natCast_zmod_val,
+      ZMod.natCast_zmod_val]
+    ring
+  show Complex.exp (2 * (Real.pi : ℂ) * Complex.I * ((a : ℂ) * ((-t).val : ℂ) * ((-u).val : ℂ) / (N : ℂ)))
+      = Complex.exp (2 * (Real.pi : ℂ) * Complex.I * ((a : ℂ) * (t.val : ℂ) * (u.val : ℂ) / (N : ℂ)))
+  obtain ⟨k, hk⟩ := Int.modEq_iff_dvd.mp hcongr
+  have hkC : (a : ℂ) * ((-t).val : ℂ) * ((-u).val : ℂ)
+      = (a : ℂ) * (t.val : ℂ) * (u.val : ℂ)
+        + (N : ℂ) * (((-(a * k)) : ℤ) : ℂ) := by
+    have h2 := congrArg (fun z : ℤ => (z : ℂ)) hk
+    push_cast at h2
+    push_cast
+    linear_combination (-(a : ℂ)) * h2
+  exact exp_bichar_congr N ⟨-(a * k), hkC⟩
+
+/-- Fourier inversion for `F⁻`, under `IsUnit (a : ZMod N)`:
+`F⁻(F⁻ f) u = f (-u)`. -/
+theorem fourierMinus_apply_twice (hunit : IsUnit (a : ZMod N)) (f : ZMod N → ℂ) (u : ZMod N) :
+    fourierMinus N a (fourierMinus N a f) u = f (-u) := by
+  have hsqrt : sqrtNC N ≠ 0 := by
+    have h1 : Real.sqrt (N : ℝ) ≠ 0 :=
+      ne_of_gt (Real.sqrt_pos.mpr (by exact_mod_cast NeZero.pos N))
+    show ((Real.sqrt (N : ℝ) : ℂ)) ≠ 0
+    exact_mod_cast h1
+  have hN : (N : ℂ) = sqrtNC N * sqrtNC N := by
+    have hpos : (0 : ℝ) ≤ (N : ℝ) := by positivity
+    show (N : ℂ) = (Real.sqrt (N : ℝ) : ℂ) * (Real.sqrt (N : ℝ) : ℂ)
+    rw [← Complex.ofReal_mul, Real.mul_self_sqrt hpos]
+    norm_cast
+  have h1 : (1 / sqrtNC N) * sqrtNC N = 1 := one_div_mul_cancel hsqrt
+  show (1 / sqrtNC N) * ∑ x, ((1 / sqrtNC N) * ∑ y, f y * b N a y (-x)) * b N a x (-u) = f (-u)
+  have hswap : (∑ x, ((1 / sqrtNC N) * ∑ y, f y * b N a y (-x)) * b N a x (-u))
+      = (1 / sqrtNC N) * ∑ y, f y * (∑ x, b N a y (-x) * b N a x (-u)) := by
+    calc (∑ x, ((1 / sqrtNC N) * ∑ y, f y * b N a y (-x)) * b N a x (-u))
+        = ∑ x, (1 / sqrtNC N) * ((∑ y, f y * b N a y (-x)) * b N a x (-u)) := by
+          apply Finset.sum_congr rfl
+          intro x _
+          ring
+      _ = (1 / sqrtNC N) * ∑ x, ((∑ y, f y * b N a y (-x)) * b N a x (-u)) := by
+          rw [Finset.mul_sum]
+      _ = (1 / sqrtNC N) * ∑ x, ∑ y, f y * b N a y (-x) * b N a x (-u) := by
+          congr 1
+          apply Finset.sum_congr rfl
+          intro x _
+          rw [Finset.sum_mul]
+      _ = (1 / sqrtNC N) * ∑ y, ∑ x, f y * b N a y (-x) * b N a x (-u) := by
+          rw [Finset.sum_comm]
+      _ = (1 / sqrtNC N) * ∑ y, f y * (∑ x, b N a y (-x) * b N a x (-u)) := by
+          congr 1
+          apply Finset.sum_congr rfl
+          intro y _
+          rw [Finset.mul_sum]
+          apply Finset.sum_congr rfl
+          intro x _
+          ring
+  rw [hswap]
+  have hinner : ∀ y, (∑ x, b N a y (-x) * b N a x (-u)) = if y = -u then (N : ℂ) else 0 := by
+    intro y
+    have h1' : (∑ x, b N a y (-x) * b N a x (-u)) = ∑ x, b N a x (-(y + u)) := by
+      apply Finset.sum_congr rfl
+      intro x _
+      exact b_prod_neg N a y x u
+    rw [h1', sum_b N a hunit (-(y + u))]
+    by_cases hy : y = -u
+    · subst hy
+      simp
+    · have hne : -(y + u) ≠ 0 := by
+        intro h0
+        apply hy
+        have h2 : y + u = 0 := neg_eq_zero.mp h0
+        exact eq_neg_iff_add_eq_zero.mpr h2
+      rw [ite_eq_right hne, ite_eq_right hy]
+  simp only [hinner]
+  have hsum : (∑ y, f y * (if y = -u then (N : ℂ) else 0)) = f (-u) * (N : ℂ) := by
+    have h1' : (∑ y, f y * (if y = -u then (N : ℂ) else 0))
+        = ∑ y, (if y = -u then f y * (N : ℂ) else 0) := by
+      apply Finset.sum_congr rfl
+      intro y _
+      rw [mul_ite, mul_zero]
+    rw [h1', Finset.sum_ite_eq']
+    simp
+  rw [hsum]
+  have key : (1 / sqrtNC N) * (1 / sqrtNC N) * (N : ℂ) = 1 := by
+    rw [hN]
+    have h2 : (1 / sqrtNC N) * (1 / sqrtNC N) * (sqrtNC N * sqrtNC N)
+        = ((1 / sqrtNC N) * sqrtNC N) * ((1 / sqrtNC N) * sqrtNC N) := by ring
+    rw [h2, h1, mul_one]
+  calc (1 / sqrtNC N) * ((1 / sqrtNC N) * (f (-u) * (N : ℂ)))
+      = ((1 / sqrtNC N) * (1 / sqrtNC N) * (N : ℂ)) * f (-u) := by ring
+    _ = f (-u) := by rw [key, one_mul]
+
+/-- `F⁻` of the left side of Lemma 2 (as a function of `y`):
+`F⁻(LHS) u = √N * conj (w u) * E u`. Uses orthogonality of `b`. -/
+theorem fourierMinus_lhs (hunit : IsUnit (a : ZMod N)) (w E : ZMod N → ℂ) (u : ZMod N) :
+    fourierMinus N a (fun y => ∑ x, (starRingEnd ℂ) (w x) * b N a x y * E x) u
+      = sqrtNC N * (starRingEnd ℂ) (w u) * E u := by
+  have hsqrt : sqrtNC N ≠ 0 := by
+    have h1 : Real.sqrt (N : ℝ) ≠ 0 :=
+      ne_of_gt (Real.sqrt_pos.mpr (by exact_mod_cast NeZero.pos N))
+    show ((Real.sqrt (N : ℝ) : ℂ)) ≠ 0
+    exact_mod_cast h1
+  have hN : (N : ℂ) = sqrtNC N * sqrtNC N := by
+    have hpos : (0 : ℝ) ≤ (N : ℝ) := by positivity
+    show (N : ℂ) = (Real.sqrt (N : ℝ) : ℂ) * (Real.sqrt (N : ℝ) : ℂ)
+    rw [← Complex.ofReal_mul, Real.mul_self_sqrt hpos]
+    norm_cast
+  show (1 / sqrtNC N) * ∑ y, (∑ x, (starRingEnd ℂ) (w x) * b N a x y * E x) * b N a y (-u)
+      = sqrtNC N * (starRingEnd ℂ) (w u) * E u
+  have hswap : (∑ y, (∑ x, (starRingEnd ℂ) (w x) * b N a x y * E x) * b N a y (-u))
+      = ∑ x, (starRingEnd ℂ) (w x) * E x * (∑ y, b N a x y * b N a y (-u)) := by
+    calc (∑ y, (∑ x, (starRingEnd ℂ) (w x) * b N a x y * E x) * b N a y (-u))
+        = ∑ y, ∑ x, (starRingEnd ℂ) (w x) * b N a x y * E x * b N a y (-u) := by
+          apply Finset.sum_congr rfl
+          intro y _
+          rw [Finset.sum_mul]
+      _ = ∑ x, ∑ y, (starRingEnd ℂ) (w x) * b N a x y * E x * b N a y (-u) := Finset.sum_comm
+      _ = ∑ x, (starRingEnd ℂ) (w x) * E x * (∑ y, b N a x y * b N a y (-u)) := by
+          apply Finset.sum_congr rfl
+          intro x _
+          rw [Finset.mul_sum]
+          apply Finset.sum_congr rfl
+          intro y _
+          ring
+  rw [hswap]
+  have hinner : ∀ x, (∑ y, b N a x y * b N a y (-u)) = if x = u then (N : ℂ) else 0 := by
+    intro x
+    have h1 : (∑ y, b N a x y * b N a y (-u)) = ∑ y, b N a y (x - u) := by
+      apply Finset.sum_congr rfl
+      intro y _
+      exact b_mul_b N a x y u
+    rw [h1, sum_b N a hunit (x - u)]
+    by_cases hx : x = u
+    · subst hx
+      simp
+    · have hne : x - u ≠ 0 := sub_ne_zero.mpr hx
+      rw [ite_eq_right hne, ite_eq_right hx]
+  simp only [hinner]
+  have hsum : (∑ x, (starRingEnd ℂ) (w x) * E x * (if x = u then (N : ℂ) else 0))
+      = (starRingEnd ℂ) (w u) * E u * (N : ℂ) := by
+    have h1 : (∑ x, (starRingEnd ℂ) (w x) * E x * (if x = u then (N : ℂ) else 0))
+        = ∑ x, (if x = u then (starRingEnd ℂ) (w x) * E x * (N : ℂ) else 0) := by
+      apply Finset.sum_congr rfl
+      intro x _
+      rw [mul_ite, mul_zero]
+    rw [h1, Finset.sum_ite_eq']
+    simp
+  rw [hsum]
+  have h2 : (1 / sqrtNC N) * (N : ℂ) = sqrtNC N := by
+    rw [hN, ← mul_assoc, one_div_mul_cancel hsqrt, one_mul]
+  calc (1 / sqrtNC N) * ((starRingEnd ℂ) (w u) * E u * (N : ℂ))
+      = ((1 / sqrtNC N) * (N : ℂ)) * ((starRingEnd ℂ) (w u) * E u) := by ring
+    _ = sqrtNC N * ((starRingEnd ℂ) (w u) * E u) := by rw [h2]
+    _ = sqrtNC N * (starRingEnd ℂ) (w u) * E u := by ring
+
+/-- `F⁻` of the right side of Lemma 2 (as a function of `y`):
+`F⁻(RHS) u = √N * conj (w u) * E u`. Uses the eigen-conditions and
+`‖λ‖ = ‖m‖ = 1` (via Lemma 1, `fourier_crossCorr`). -/
+theorem fourierMinus_rhs (hw : IsEigen N a m lam w) (hE : IsEigen N a m lam E)
+    (hlam : ‖lam‖ = 1) (hm : ∀ u, ‖m u‖ = 1) (u : ZMod N) :
+    fourierMinus N a (fun y => ∑ x, (starRingEnd ℂ) (w x) * E (x + y)) u
+      = sqrtNC N * (starRingEnd ℂ) (w u) * E u := by
+  have hfun : (fun y => ∑ x, (starRingEnd ℂ) (w x) * E (x + y))
+      = fun y => crossCorr N w E (-y) := by
+    funext y
+    simp only [crossCorr, sub_neg_eq_add]
+  rw [hfun]
+  show (1 / sqrtNC N) * ∑ y, crossCorr N w E (-y) * b N a y (-u)
+      = sqrtNC N * (starRingEnd ℂ) (w u) * E u
+  have hsum : (∑ y, crossCorr N w E (-y) * b N a y (-u))
+      = ∑ t, crossCorr N w E t * b N a t u := by
+    have h1 : (∑ y, crossCorr N w E (-y) * b N a y (-u))
+        = ∑ t, crossCorr N w E t * b N a (-t) (-u) := by
+      exact Fintype.sum_equiv (Equiv.neg (ZMod N)) _ _ (fun y => by
+        show crossCorr N w E (-y) * b N a y (-u) = crossCorr N w E (-y) * b N a (-(-y)) (-u)
+        rw [neg_neg])
+    rw [h1]
+    apply Finset.sum_congr rfl
+    intro t _
+    rw [b_neg_neg]
+  rw [hsum]
+  have hF : (1 / sqrtNC N) * ∑ t, crossCorr N w E t * b N a t u
+      = fourierMinus N a (crossCorr N w E) (-u) := by
+    show (1 / sqrtNC N) * ∑ t, crossCorr N w E t * b N a t u
+        = (1 / sqrtNC N) * ∑ t, crossCorr N w E t * b N a t (-(-u))
+    rw [neg_neg]
+  rw [hF, fourier_crossCorr N a m lam w E hw hE hlam hm (-u), neg_neg]
+
 /-- Lemma 2 (NOTES.md §H2, PROVED in the notes): for `w ∈ V_λ`, all `y`,
 `∑ x, conj (w x) * b x y * E x = ∑ x, conj (w x) * E (x + y)`.
-Proof by Fourier (notes): both sides have `F⁻` equal to
-`√N * conj (w u) * E u`. Uses only the eigen-conditions
-`F⁻ w = λ * m * w` and `F⁻ E = λ * m * E`; no pentagon, no unitarity,
-no `∑ w = 0`. Verified numerically to ~1e-14.
+Proof by Fourier: both sides have `F⁻` equal to
+`√N * conj (w u) * E u`; then use injectivity of `F⁻` (Fourier
+inversion, `fourierMinus_apply_twice`). Verified numerically to ~1e-14.
 
 CORRECTION (step 3): as stated this lemma is FALSE — the "uses only the
 eigen-conditions" claim is wrong. The Fourier computation gives
@@ -418,36 +757,53 @@ eigen-conditions" claim is wrong. The Fourier computation gives
 `m = (1, 2, 1/2)`, `λ ≈ 0.9988 - 0.0492i`, `w = E` the corresponding
 eigenvector of `f ↦ F⁻f / m`): at `y = 1` the left side is
 `≈ 0.6259 - 0.1296i` and the right side `≈ 0.6259 + 0.1296i`
-(difference `≈ 0.259`). The minimal repair is to add the hypotheses
-`‖lam‖ = 1` and `∀ u, ‖m u‖ = 1`; the repaired statement is true, but
-its proof still needs Fourier inversion (orthogonality of `b`), which
-is not built in this file. The statement below is therefore left
-unchanged and unproved. -/
+(difference `≈ 0.259`).
+
+CORRECTION (restatement, step 4): the minimal repair noted in step 3 —
+adding only `‖lam‖ = 1` and `∀ u, ‖m u‖ = 1` — is ALSO FALSE. The
+Fourier computation is `F⁻(LHS) u = √N * d * conj (w u) * E u` where
+`d = gcd (a, N)`, because the orthogonality sum
+`∑ y, b x y * b y (-u)` is `N` on the whole coset `x ≡ u (mod N/d)`,
+not just at `x = u`. Counterexample (`N = 4`, `a = 2`,
+`m = (1, 1, 1, -1)`, `λ = 1`, `w = E = (1, 1, 1, -1) / 2`, which
+satisfy the eigen-conditions with `‖λ‖ = ‖m‖ = 1`): at `y = 2` the
+left side is `1` and the right side is `0`. The true minimal repair
+adds the third hypothesis `IsUnit (a : ZMod N)` (i.e. `a` coprime to
+`N`), under which the orthogonality sum is `N` exactly at `x = u`
+(`sum_b`) and Fourier inversion holds; the restated statement is
+proved here. -/
 theorem lemma2 (w E : ZMod N → ℂ) (hw : IsEigen N a m lam w) (hE : IsEigen N a m lam E)
+    (hlam : ‖lam‖ = 1) (hm : ∀ u, ‖m u‖ = 1) (hunit : IsUnit (a : ZMod N))
     (y : ZMod N) :
     ∑ x, (starRingEnd ℂ) (w x) * b N a x y * E x =
       ∑ x, (starRingEnd ℂ) (w x) * E (x + y) := by
-  -- Proof sketch (notes §H2): apply `F⁻` to both sides as functions of `y`.
-  -- The left side's transform is `√N * conj (w u) * E u` by the eigen-condition
-  -- for `w` (the sum over `y` collapses by orthogonality of `b`), and the
-  -- right side's transform is the same by the eigen-condition for `E`;
-  -- then use injectivity of `F⁻` on `ZMod N → ℂ`.
-  -- TODO (step 2): carry out the two `F⁻` computations from the
-  -- eigen-conditions alone, and prove/apply injectivity of `fourierMinus`
-  -- (finite Fourier inversion on `ZMod N`).
-  sorry
+  have hFeq : fourierMinus N a (fun y => ∑ x, (starRingEnd ℂ) (w x) * b N a x y * E x)
+      = fourierMinus N a (fun y => ∑ x, (starRingEnd ℂ) (w x) * E (x + y)) := by
+    funext u
+    rw [fourierMinus_lhs N a hunit w E u, fourierMinus_rhs N a m lam hw hE hlam hm u]
+  have h2 := congrArg (fourierMinus N a) hFeq
+  have h3 : ∀ u, (fun y => ∑ x, (starRingEnd ℂ) (w x) * b N a x y * E x) (-u)
+      = (fun y => ∑ x, (starRingEnd ℂ) (w x) * E (x + y)) (-u) := by
+    intro u
+    have h4 := congrFun h2 u
+    rw [fourierMinus_apply_twice N a hunit _ u, fourierMinus_apply_twice N a hunit _ u] at h4
+    exact h4
+  have h5 := h3 (-y)
+  simp only [neg_neg] at h5
+  exact h5
 
 /-- The master formula (NOTES.md §H1): for `w ∈ V_λ`,
 `L_E A_w = -C * conj (∑ w) * 1` (a constant function).
 Follows from the pentagon plus Lemma 2; verified numerically to ~1e-13
 (N = 7, 11, all solutions).
 
-NOTE (step 3): like `lemma2`, this statement as written is missing the
-hypotheses `‖lam‖ = 1` and `∀ u, ‖m u‖ = 1` — the derivation runs
-through `lemma2`, whose Fourier computation picks up the same
-`|λ|² |m|²` factor. The repaired version (with those hypotheses) is
-true; it is left unproved here because `lemma2` itself still needs
-Fourier inversion. -/
+NOTE (step 3, corrected step 4): like `lemma2`, this statement as written is missing
+hypotheses — the derivation runs through `lemma2`, whose Fourier computation picks up
+the same `|λ|² |m|²` factor. The repair needs THREE hypotheses, not two:
+`‖lam‖ = 1`, `∀ u, ‖m u‖ = 1`, and `IsUnit (a : ZMod N)` (see `lemma2` above:
+the two-norm repair alone is FALSE — N = 4, a = 2 counterexample, where the
+orthogonality sum carries a factor `d = gcd (a, N)`). The repaired version (with
+all three hypotheses) is true; it is left unproved here. -/
 theorem masterFormula (w E : ZMod N → ℂ) (hw : IsEigen N a m lam w)
     (hE : IsPentagonSolution N a m lam E) (y : ZMod N) :
     linOp N m E (crossCorr N w E) y =

@@ -1,0 +1,239 @@
+# Step 4 — restatement + sorry-elimination pass (coordinator log)
+
+Authorized 2026-12-09 by Trevor. Scope: `~/workspace/lean-formalization/LeanFormalization/`
+only. Local commits by the coordinator only. **GitHub `draft/` is the shared workspace**
+(Trevor 2026-12-09): push draft snapshots to `draft/` on TTurchan/Math as work lands,
+in addition to local commits — see `draft/README.md` conventions. Staging mirror:
+`~/workspace/draft-stage/draft/` (top-level `draft/` folder). Regenerate
+`draft/MANIFEST.sha256` from inside `draft/` with
+`find . -type f ! -name 'MANIFEST.sha256' -printf '%P\n' | sort | xargs sha256sum > MANIFEST.sha256`,
+verify with `sha256sum -c MANIFEST.sha256`, push with
+`python3 ~/workspace/custom-connectors/custom.github/bin/push_compiled.py <staging-dir> TTurchan Math main "<message>"`.
+Push only after files are fresh-recompiled (exit 0), never mid-edit. Do NOT touch
+`compiled-push/`, `~/workspace/quantum-lifting/`, or the clean compiled dirs
+(`step2-clean/`, `mathlib-clean/`, `quantum-lifting/`, `lean-lrep/`, `lean-r1iv/`).
+Do NOT touch `LeanFormalization/Lifting/` (agent #3's work, separate brief).
+
+Hard rules (same as step 3): no new `sorry`/`admit`/`axiom` anywhere; every touched
+file recompiled fresh by the coordinator or its workers; theorem statements must
+not change unless false as stated, in which case repair honestly with the
+counterexample documented in-file; do not attempt Lemma M as stated (recorded
+false in RSDegree3.lean); do not touch the four Meyniel placeholder axioms
+(copNumberER, copNumberU, triangleCountER, girthER); leave `True` placeholders
+as sorries rather than closing them with `trivial`.
+
+## Starting state (verified 2026-12-09, inventory `step2-inventory.py`)
+
+- 178 code sorries total: 152 bulk (70 files) + 26 GraceDanielsson (10 files).
+- Inventory counts are block-comment-aware; never use naive grep counts.
+- Sibling-`.olean` dir: `~/workspace/lean-formalization/.step3-oleans/` (persistent).
+  Files importing siblings: `Meyniel/SecantBounds`, `Meyniel/RobberBound`,
+  `Meyniel/Domination` (← TheoremQ, RobberBound), `SchanuelZauner/DasguptaKakde`
+  (← RoyEquivalences). Build the sibling olean first, e.g.:
+  `~/.elan/bin/lake env lean -o .step3-oleans/LeanFormalization/SchanuelZauner/RoyEquivalences.olean LeanFormalization/SchanuelZauner/RoyEquivalences.lean`
+  then `LEAN_PATH=.step3-oleans:$(~/.elan/bin/lake env bash -c 'echo $LEAN_PATH') ~/.elan/bin/lake env lean <file>`.
+  (Note: `lake env` overwrites LEAN_PATH; use direct `lean` for dependents.)
+
+## Phase 1 — Restate the 7 documented-false items (step 3)
+
+The "7" are items; CollisionClassification counts as one item with six theorems,
+so 13 theorem statements in total across 6 files. Status 2026-12-09 (see below
+for the two still running): 10 sorries closed, 4 files touched, local commit
+`39855c6` ("Phase 1 restatements (verified): lemma2, CollisionClassification x6,
+BlowUp, ExactRepair x3"). Every file fresh-recompiled exit 0 by the coordinator
+and the counts verified against the inventory.
+
+### ZaunerLemma2 `lemma2` — DONE, verified
+
+- The step-3 noted repair (add `‖lam‖ = 1`, `∀ u, ‖m u‖ = 1`) is itself FALSE.
+  Worker-verified numerically, coordinator re-verified in Python: N = 4, a = 2,
+  m = (1,1,1,−1), λ = 1, w = E = (1,1,1,−1)/2 satisfy both eigen-conditions with
+  unit norms, but at y = 2 LHS = 1, RHS = 0. Mechanism: the orthogonality sum
+  carries a factor d = gcd(a, N) (F⁻(LHS) = [1,1,1,1] vs F⁻(RHS) = [0.5,0.5,0.5,0.5]).
+- True minimal repair: add a third hypothesis `IsUnit (a : ZMod N)` (a coprime to N).
+- Proof built from scratch in-file (~340 new lines, 9 helpers): `bicharRoot`,
+  `b_eq_pow`, `sum_val_pow`, `sum_b` (orthogonality under `IsUnit a`),
+  `b_mul_b`/`b_prod_neg`/`b_neg_neg`, `fourierMinus_apply_twice`,
+  `fourierMinus_lhs`/`fourierMinus_rhs` (both sides' F⁻ equal
+  `√N · conj (w u) · E u`; RHS via the already-proved `fourier_crossCorr`).
+  One new import: `Mathlib.Analysis.SpecialFunctions.Complex.Log`.
+- File: sorries 5 → 4 (masterFormula, linSys_dd, kernel_description_conditional,
+  Aconst_eq_crossCorr_kappaRho — all out of scope, untouched). thm 14 → 23.
+- Coordinator also fixed the now-stale `masterFormula` doc note (comment only):
+  its repair needs the same THREE hypotheses, not two. Recompiled exit 0 after.
+- Follow-up: `masterFormula`'s repair note now reads correctly; closing it is a
+  Phase 2 candidate now that the Fourier-inversion machinery exists in-file.
+
+### CollisionClassification, all six — DONE, verified
+
+- Restated under a new `class GoodPolarity (S : PolaritySetup F)` carrying the
+  WS-B geometric package as fields: σ (injective on internal w's, σw² ≠ 1),
+  s (goods' parameters), wstar (unique same-point collision, F3), 2 ≠ 0,
+  (card F − 1)/2 ≥ 2, `collide_iff` (F2 formula), `wstar_disjoint` (F3),
+  `abs_iff_AA` (B0), `AA_s` (B0 specialization), `AA_of_s` (coefficient converse),
+  `quad_iff` (links `QuadIdenticallyZero` to the three F2 coefficients).
+  Documented in-file as proved in the WS-B note §2 by coordinate expansion,
+  NOT yet formalized from coordinates — the coordinate model of PG(2,q) +
+  polarity that would discharge the package remains the open missing framework.
+  The restatements are therefore genuinely conditional, not vacuous (the three
+  trivial setups falsify the package).
+- `lemma6_degenerate_AA_collision` + `thmB1_converse`: domain `Line (π r)` →
+  `internalW r`, gained `hAA` (+ `hinternal` for B1). Others gained `hG`.
+- Helpers: `F2val`, `quad_filter_card_le_two` (nonzero quadratic ≤ 2 roots via
+  `Polynomial.card_roots'`), `collideCount_eq_add`, `AA_collideCount`.
+  Trichotomy / equivalences / ≤ 3 bound DERIVED by root-counting, not packaged.
+- `PolaritySetup`, the three bad setups, and all six counterexample theorems
+  untouched and still compiling. File: sorries 6 → 0, thm 12 → 15, axiom 0.
+
+### BlowUp `expansion_blowUpClique` — DONE, verified
+
+- The step-3 noted repair (add `2 ≤ card G`) is itself FALSE. Brute-force
+  check (coordinator re-verified from the `expansion` definition):
+  β(K₃) = 2 (only singletons admissible, ball = whole graph) while
+  K₃[K₂] = K₆ has β = 1 (admissible |S| ≤ 3, ratio 6/3 − 1). In general the
+  largest full-fibre set has size t·(n/2) but admissible blow-up sets may
+  have size up to (tn)/2, and (tn)/2 > t·(n/2) exactly when n is odd, t ≥ 2.
+- True minimal repair: add `2 ≤ card G` AND `Even (card G)`. Then
+  t·(n/2) = (tn)/2 and the fibre argument goes through.
+- Proof via new helpers (`ball_blowUp`, `card_ball_blowUp`, `ratioSet`,
+  `expansion_blowUpClique_subset`, `expansion_blowUpClique_sInf_le` — the last
+  is where `Even` is used). File also gained `@[reducible]` on
+  `lexProd`/`completeGraph` plus `adj_blowUpClique`, `ball_blowUpClique`,
+  `subset_ball`, `ball_mono` (helper lemmas from the worker's session).
+  Counterexample theorem kept unchanged; doc comment records both falsifications.
+- File: sorries 4 → 3 (the out-of-scope `expansion_blowUpIndep`,
+  `copNumber_blowUpClique`, `copNumber_blowUpIndep` untouched). thm 7 → 25.
+
+### ExactRepair — DONE, verified; file fully clean (0 sorries)
+
+- `exact_repair_sufficiency`: restated with hub hypothesis
+  `(hhub : ∀ a, a < n → s ∈ reachIter (n - 1) taken [a])` — every state reaches
+  the flexible state s in ≤ n−1 taken steps. Checkable on the taken graph, not
+  the conclusion restated (the file's repairable 2-state example satisfies it).
+  Proof: add edges (s, b) for all b < n; a → b in ≤ n steps via a → s (≤ n−1)
+  plus the added edge. 5 new monotonicity/extension lemmas. `hs`/`hroute`
+  retained (unused by the new proof).
+- `enumeration_chain_data`: restated to the strongest provable fragment
+  available from the file's definitions — for a genuine n-state machine (every
+  taken edge between states < n) not strongly connected in the file's n-step
+  `reachable` sense, the taken graph has a proper nonempty sink-closed set
+  (the "final SCC" data). The `IsHaltingNonSC` section variable is dropped
+  (it was arbitrary; constantly-`True` refutes the original). The
+  sealed/route disjunction of the original is NOT claimed: it needs the
+  formalised WS4 simulator predicate + the 6,384,320-machine enumeration.
+  Proof is the stabilisation argument (reachable set monotone, bounded by n,
+  stabilises by step n; local `dedupNat` helper — core Lean 4.36 has no
+  `eraseDuplicates`). Non-vacuous (the M2 machine satisfies it).
+- `exact_repair_iff`: NEWLY found false as stated in this pass — its reverse
+  direction depended on the false sufficiency; the original sufficiency
+  counterexample adapts to it (final = [5, 0], fin = 0, outside = 1,
+  sealed = false but `canRepair` fails). Restated minimally: its `hroute`
+  clause now also supplies the hub condition for the chosen s; proved from the
+  restated sufficiency. File: sorries 2 → 0, thm 23 → 36.
+- Both counterexample theorems kept unchanged in-file.
+
+### SortAsymptotics `slowsort_bounds`, `slowsort_log_sq` — DONE, verified
+
+- Both restated with the documented minimal repair: base cases
+  `(T 0 = 0 ∧ T 1 = 0)` and `(∀ n, 2 ≤ n → 1 ≤ c n)`. Conclusions unchanged.
+- `slowsort_bounds` proved via `slowsort_upper`
+  (`T n ≤ 2^8191 * n^(log₂n/2)`, deficit induction on `F(n) = n^(log₂n/2)`)
+  and `slowsort_lower_eps` / `slowsort_lower` (strong induction with a
+  threshold from `isLittleO_log_rpow_atTop`; halving surplus dominates the
+  deficit; a single `C_a` for all ε via `C(1)` / `C(ε/2)` +
+  `g_ratio_tendsto`). 18 helper lemmas, two new imports
+  (`Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics`,
+  `Mathlib.Analysis.Complex.ExponentialBounds`).
+- `slowsort_log_sq` proved from the bounds at ε = 1 by taking logarithms.
+- Both counterexample theorems kept intact. File: sorries 2 → 0, thm 13 → 31.
+  Local commit `08b9737`.
+
+### MarkerMachine `exhaustive_zero_successes` — BLOCKED, file unchanged
+
+Worker (8181d9c9) reports blocked with a precise, measured obstruction; the
+file is byte-identical to its pre-pass state (md5 verified by coordinator).
+- The actual WS2 success predicates were formalised: `bb_ws2_search.c` (g5)
+  and `bb_ws2_search_g2.c` (g2) transcribed into Lean in scratch
+  (`~/workspace/scratch-ws2/u3.lean`) — tape as 2×`UInt64`, `check_entry`
+  replicated exactly, phase/c1 logic, fates HALT/CAP/BOUND/ONES/THIRD/SUCCESS,
+  success = halt in phase 3 via an F/G transition with a verified marker.
+  The analogues differ only in CAP (3000 vs 8000), initial tape (1⁵ vs 1²),
+  initial ones (5 vs 2). One immaterial deviation: ex/ek/et logging values
+  not tracked (they never feed into the fate in C).
+- Validated against the C reference exactly: fate counts match at 10k and
+  100k on both analogues; both full C searches re-run and reproduce the
+  note's fate sums exactly (g5: 5520672/187218/11761030/0/16085512/0;
+  g2: 5520720/187092/16697670/0/11148950/0).
+- Minimal provable restatement worked out and verified at 10k: replace the
+  section variables with concrete `uSucceedsG5`/`uSucceedsG2` from the
+  simulator, restate as `∀ code, code < 33554432 → ... = false`, proved via
+  a tail-recursive checker `allOk 33554432 = true` by `native_decide` plus
+  induction lemma `allOk_imp`. Scratch compiles exit 0 with the 10k instance
+  (coordinator re-verified the scratch structure; full-range compile not
+  re-run — see obstruction).
+- Obstruction (measured): true workload ~47G sim steps (g5 avg 640
+  steps/machine, g2 avg 762); a standalone binary does the full search in
+  ~1.75 CPU-hours. But `native_decide` costs ~5 ms CPU per machine-sim
+  (measured three independent ways; ~90–100 s per 10k codes). Extrapolation:
+  67.1M sims × 5 ms ≈ **93 CPU-hours**. The bottleneck is the kernel's
+  native evaluation, not the sim (identical work runs ~50× faster as a
+  standalone binary; the `UInt64` rewrite gave 4–5× in the binary but zero
+  gain under `native_decide`; the hand-written `allOk` checker gave zero gain
+  over `Nat.decidableBallLT`).
+- Escape routes investigated and closed: skipping uniform leg 1 saves ~3%
+  only (leg 1 is ~2–3% of average steps); no cheap analytic filter on the
+  scan/entry phase exists (that would be a research sub-project).
+- What would close it: a ~50× faster kernel-native evaluation path (not
+  available here), an analytic decomposition of the scan/entry search, or a
+  multi-day background `native_decide` run (not recommended on this VM).
+
+## Phase 1 totals (COMPLETE)
+
+- Sorries closed: 12 of 13 targeted statements (ZaunerLemma2 1,
+  CollisionClassification 6, BlowUp 1, ExactRepair 2, SortAsymptotics 2).
+  MarkerMachine 1 BLOCKED (see above) — the only Phase 1 item not closed.
+  Live inventory total: **166** (was 178).
+- Per-cluster now: SchanuelZauner 14, Meyniel 23, BusyBeaverSorting 2
+  (BracketLockstep 1, MarkerMachine 1), DLP 83,
+  NewFieldsQuantumDP 18, GraceDanielsson 26. (Sums to 166; the inventory also
+  counts agent #3's `Lifting/` cluster, 0 sorries — NOT in scope.)
+- Local commits: `39855c6` (Phase 1, 4 files), `08b9737` (SortAsymptotics).
+  Draft push: after this log update (all Phase 1 files fresh-recompiled
+  exit 0 by the coordinator; MarkerMachine unchanged).
+
+## Phase 2 — step-4 sorry-elimination pass (NOT STARTED)
+
+Target: the remaining pool after Phase 1 (**166** sorries). Triage order: smallest-sorry /
+easiest-close files first (STEP2-TRIAGE.md, the five step-2 reports, BACKLOG.md,
+step3-progress.md blockers).
+
+Known Phase 2 openings (from step-3 blockers + Phase 1 changes):
+- ZaunerLemma2: the new Fourier-inversion machinery may unlock `masterFormula`
+  (now correctly noted as needing all three hypotheses), `linSys_dd`,
+  `kernel_description_conditional`, `Aconst_eq_crossCorr_kappaRho`.
+- GraceDanielsson: `theorem3c` is the keystone (Theorem 1's necessity hangs on
+  it); Lemma2 degenerate case has the noted scaling repair in
+  VERIFICATION-GraceDanielsson.md Finding 2 (apply the non-degenerate argument
+  to the simplex scaled by 1/(1+ε), then ε → 0 by boundedness). Finding 1
+  (Prop 7 typo) is already correct in Centred.lean — do NOT "fix" it back.
+- Small-sorry files: BracketLockstep 1 (~1000-line project, blocked),
+  ConePatternF25 1 (false as stated; restated version needs Bool checker +
+  2,097,152-graph sweep, infeasible), TriSpacesAffine 1 (`tri_equiv_aff`,
+  hardest remaining item in its batch), O3Failure 1 (`o3_dichotomy`),
+  ConstantDiagonal 1, Lemma2 (GraceDanielsson) 1.
+- DLP 83 is the bulk and mostly framework-blocked (FPPR Gröbner, R2Width
+  treewidth, RSDegree3 W2 + AP-merging, Weil bounds, transfer operators,
+  Weingarten/Cantelli, AC⁰/character-sum frameworks). Expect low yield; do not
+  force.
+- Meyniel 23: RobberBound (ψ-pairing + character sums), CopER13/11/7 (no ER(q)
+  graph + game framework), Rank69/Rank71 (placeholder axioms — untouched),
+  BlowUp remainder (fibre-counting + sInf; copNumber needs game definition).
+- RoyEquivalences 5: 4 equivalent to Schanuel's conjecture (open) — do not attempt.
+
+## Running totals
+
+- Phase 1 sorries closed: 12 / 13 targeted (MarkerMachine 1 still open).
+  Phase 1 files gone clean: 3 newly clean (CollisionClassification,
+  ExactRepair, SortAsymptotics) — 38 of 80 files clean overall (35 at step-3
+  end + 3).
+- Local commits (step 4): `39855c6` (Phase 1, 4 files), `08b9737` (SortAsymptotics).
