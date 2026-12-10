@@ -273,16 +273,69 @@ theorem s4_classification_statement (S4 : ℝ) (N : ℤ)
     S4 = 252 ∨ S4 = 324 ∨ S4 = 396 ∨ S4 = 540 := by
   rcases hN with rfl | rfl | rfl | rfl <;> rw [hS4] <;> norm_num
 
-/- Corollary 2 (S4 note): TV >= 0.275 for every pair of distinct
-   nonzero orbits (q = 3). The moment inputs are hypotheses; the
-   polynomial inequality |x| >= x^2/4 - x^4/400 on |x| <= 9 is the
-   remaining step. -/
+/- The S4 polynomial bound: |x| >= x^2/4 - x^4/400 for |x| <= 9.
+   Proved 2026-12-09 (step 4): with t = |x|, t - t^2/4 + t^4/400
+   = (t/400)(t^3 - 100t + 400), and t^3 - 100t + 400 =
+   (1/4)(t-5)^2(t+10) + (3/4)(t-6)^2(t+12) + (27/2 - t/4) >= 0
+   on [0, 9]. -/
 
-theorem s4_tv_bound (tv : ℝ) (S2 S4 : ℝ)
-    (hS2 : S2 = 12) (hS4 : S4 ≤ 540)
-    (hpoly : ∀ x : ℝ, |x| ≤ 9 → |x| ≥ x ^ 2 / 4 - x ^ 4 / 400) :
+theorem s4_poly_bound (x : ℝ) (hx : |x| ≤ 9) :
+    |x| ≥ x ^ 2 / 4 - x ^ 4 / 400 := by
+  set t := |x| with ht
+  have ht0 : 0 ≤ t := abs_nonneg x
+  have ht9 : t ≤ 9 := hx
+  have hx2 : x ^ 2 = t ^ 2 := (sq_abs x).symm
+  have hx4 : x ^ 4 = t ^ 4 := by
+    calc x ^ 4 = (x ^ 2) ^ 2 := by ring
+      _ = (t ^ 2) ^ 2 := by rw [hx2]
+      _ = t ^ 4 := by ring
+  rw [hx2, hx4]
+  have key : 0 ≤ t ^ 3 - 100 * t + 400 := by
+    nlinarith [sq_nonneg (t - 5), sq_nonneg (t - 6), ht0, ht9,
+      mul_nonneg (sq_nonneg (t - 5)) (show (0:ℝ) ≤ t + 10 by linarith),
+      mul_nonneg (sq_nonneg (t - 6)) (show (0:ℝ) ≤ t + 12 by linarith)]
+  have hfac : t - t ^ 2 / 4 + t ^ 4 / 400 = t / 400 * (t ^ 3 - 100 * t + 400) := by ring
+  have hprod : 0 ≤ t / 400 * (t ^ 3 - 100 * t + 400) :=
+    mul_nonneg (by linarith) key
+  linarith [hfac, hprod]
+
+/- Corollary 2 (S4 note): TV >= 0.275 for every pair of distinct
+   nonzero orbits (q = 3).
+
+   RESTATED 2026-12-09 (step 4): as stated the theorem was
+   unclosable — `tv` was an unconstrained real with no link to any
+   sum, so the statement was in fact false (tv = 0 is a
+   counterexample). The restatement (Phase 1 pattern) takes the
+   finite sums over an abstract index type as the moment inputs and
+   adds the TV definition `tv = Σ|A - B| / (2 * 3 * pr)` as an
+   explicit hypothesis; the polynomial inequality is now proved as
+   `s4_poly_bound` instead of assumed. The conclusion is unchanged. -/
+
+theorem s4_tv_bound {I : Type*} [Fintype I] [DecidableEq I]
+    (tv : ℝ) (A B : I → ℝ) (pr : ℝ)
+    (hpr : 0 < pr)
+    (hbound : ∀ i, |A i - B i| ≤ 9)
+    (hS2 : ∑ i, (A i - B i) ^ 2 = 12 * pr)
+    (hS4 : ∑ i, (A i - B i) ^ 4 ≤ 540 * pr)
+    (htv : tv = (∑ i, |A i - B i|) / (2 * 3 * pr)) :
     (0.275 : ℝ) ≤ tv := by
-  sorry -- TODO (step 2): needs the summation of `hpoly` over all (O, m) with the moment inputs `hS2`, `hS4` to get sum |A - B| >= 1.65 * p^r (see `s4_tv_arithmetic`), then TV = sum |A - B| / (2 * 3 * p^r); the link between `tv` and the sum is not yet stated as a hypothesis and must be added in step 2.
+  have hsum : ∀ i, |A i - B i| ≥ (A i - B i) ^ 2 / 4 - (A i - B i) ^ 4 / 400 :=
+    fun i => s4_poly_bound _ (hbound i)
+  have h1 : (∑ i, |A i - B i|)
+      ≥ (∑ i, ((A i - B i) ^ 2 / 4 - (A i - B i) ^ 4 / 400)) :=
+    Finset.sum_le_sum fun i _ => hsum i
+  have hsum2 : (∑ i, ((A i - B i) ^ 2 / 4 - (A i - B i) ^ 4 / 400))
+      = (12 * pr) / 4 - (∑ i, (A i - B i) ^ 4) / 400 := by
+    have e1 : (∑ i, (A i - B i) ^ 2 / 4) = (∑ i, (A i - B i) ^ 2) / 4 := by
+      simp only [div_eq_mul_inv, ← Finset.sum_mul]
+    have e2 : (∑ i, (A i - B i) ^ 4 / 400) = (∑ i, (A i - B i) ^ 4) / 400 := by
+      simp only [div_eq_mul_inv, ← Finset.sum_mul]
+    rw [Finset.sum_sub_distrib, e1, e2, hS2]
+  have h2 : (∑ i, (A i - B i) ^ 4) / 400 ≤ 540 * pr / 400 := by
+    gcongr
+  have h3 : (1.65 : ℝ) * pr ≤ ∑ i, |A i - B i| := by linarith [h1, hsum2, h2]
+  rw [htv, le_div_iff₀ (show (0:ℝ) < 2 * 3 * pr by positivity)]
+  linarith [h3]
 
 /- S6: the cos^6 collapse (Lemma 1.1 of the S6 note):
    sum_{m=0}^{2} (A_m - B_m)^6 = 60 * |u|^6 + 6 * Re(u^6) per base
@@ -387,18 +440,170 @@ noncomputable def s6_cert_b : ℝ :=
 noncomputable def s6_cert_c : ℝ :=
   16 / 378225 - 528 * Real.sqrt 119 / 595116025
 
+/- Proved 2026-12-09 (step 4): with t = |x| and s = sqrt(119),
+   t - q(t) = c * t * (9 - t) * (t - s/2)^2 * Q(t) as an identity in
+   Q(s)[t] (verified by `linear_combination` against s^2 = 119),
+   where Q(t) = t^2 + (9 + s)t + 14161/152 + 297s/152; every factor
+   is nonnegative on [0, 9], and c > 0 since s < 11. -/
+
 theorem s6_certificate (x : ℝ) (hx : |x| ≤ 9) :
     |x| ≥ s6_cert_a * x ^ 2 + s6_cert_b * x ^ 4 + s6_cert_c * x ^ 6 := by
-  sorry -- TODO (step 2): needs the factorisation t - q(t) = c * t * (9 - t) * (t - s*)^2 * Q(t) in Q(sqrt(119))[t], with every factor nonnegative on [0, 9]; this is exact algebra in Q(sqrt 119) plus the tangency conditions q(9) = 9, q(s*) = s*, q'(s*) = 1.
+  have key : ∀ (u t : ℝ), u ^ 2 = 119 →
+      t - ((14161 / 378225 + 122148 * u / 5000975) * t ^ 2
+        + (-952 / 378225 - 136684 * u / 595116025) * t ^ 4
+        + (16 / 378225 - 528 * u / 595116025) * t ^ 6)
+      = (16 / 378225 - 528 * u / 595116025) * t * (9 - t) * (t - u / 2) ^ 2
+        * (t ^ 2 + (9 + u) * t + 14161 / 152 + 297 * u / 152) := by
+    intro u t hu
+    linear_combination
+      (u ^ 2 * (-132 * t ^ 3 / 595116025 + 297 * t ^ 2 / 190037050
+          + 88209 * t / 22614408950)
+        + u * (396 * t ^ 4 / 595116025 + 3698 * t ^ 3 / 855166725
+          - 1049506 * t ^ 2 / 11307204475)
+        - 7262 * t ^ 4 / 285055575 + 238 * t ^ 3 / 798475
+        + 119 * t ^ 2 / 378225 - t / 119) * hu
+  have hs2 : (Real.sqrt 119) ^ 2 = 119 := Real.sq_sqrt (by norm_num)
+  have hspos : 0 < Real.sqrt 119 := Real.sqrt_pos.2 (by norm_num)
+  have hslt : Real.sqrt 119 < 11 := by
+    rw [Real.sqrt_lt' (show (0 : ℝ) < 11 by norm_num)]
+    norm_num
+  have hc : 0 < s6_cert_c := by
+    show 0 < 16 / 378225 - 528 * Real.sqrt 119 / 595116025
+    have h2 : 528 * Real.sqrt 119 < 528 * 11 :=
+      mul_lt_mul_of_pos_left hslt (by norm_num)
+    have h1 : 528 * Real.sqrt 119 / 595116025 < 16 / 378225 := by
+      rw [div_lt_iff₀ (by norm_num : (0:ℝ) < 595116025)]
+      linarith [h2]
+    linarith
+  have hfactor : |x| - (s6_cert_a * |x| ^ 2 + s6_cert_b * |x| ^ 4 + s6_cert_c * |x| ^ 6)
+      = s6_cert_c * |x| * (9 - |x|) * (|x| - Real.sqrt 119 / 2) ^ 2
+        * (|x| ^ 2 + (9 + Real.sqrt 119) * |x| + 14161 / 152
+          + 297 * Real.sqrt 119 / 152) :=
+    key (Real.sqrt 119) |x| hs2
+  have hQ : 0 ≤ |x| ^ 2 + (9 + Real.sqrt 119) * |x| + 14161 / 152
+      + 297 * Real.sqrt 119 / 152 := by
+    have h1 : (0:ℝ) ≤ |x| ^ 2 := sq_nonneg _
+    have h2 : (0:ℝ) ≤ (9 + Real.sqrt 119) * |x| :=
+      mul_nonneg (by linarith [hspos]) (abs_nonneg x)
+    have h3 : (0:ℝ) ≤ 14161 / 152 + 297 * Real.sqrt 119 / 152 := by
+      have h4 : (0:ℝ) ≤ 297 * Real.sqrt 119 / 152 :=
+        div_nonneg (mul_nonneg (by norm_num) (Real.sqrt_nonneg 119)) (by norm_num)
+      linarith
+    linarith
+  have hprod : 0 ≤ s6_cert_c * |x| * (9 - |x|) * (|x| - Real.sqrt 119 / 2) ^ 2
+      * (|x| ^ 2 + (9 + Real.sqrt 119) * |x| + 14161 / 152
+        + 297 * Real.sqrt 119 / 152) :=
+    mul_nonneg
+      (mul_nonneg
+        (mul_nonneg (mul_nonneg hc.le (abs_nonneg x)) (by linarith))
+        (sq_nonneg _))
+      hQ
+  have hx2 : x ^ 2 = |x| ^ 2 := (sq_abs x).symm
+  have hx4 : x ^ 4 = |x| ^ 4 := by
+    calc x ^ 4 = (x ^ 2) ^ 2 := by ring
+      _ = (|x| ^ 2) ^ 2 := by rw [hx2]
+      _ = |x| ^ 4 := by ring
+  have hx6 : x ^ 6 = |x| ^ 6 := by
+    calc x ^ 6 = (x ^ 2) ^ 3 := by ring
+      _ = (|x| ^ 2) ^ 3 := by rw [hx2]
+      _ = |x| ^ 6 := by ring
+  rw [hx2, hx4, hx6]
+  linarith [hfactor, hprod]
 
 /- Corollary 2 (S6 note): TV >= 122/1845 + 576 * sqrt(119) / 24395
    ≈ 0.32369458 for every pair of distinct nonzero orbits (q = 3).
    The moment combination is (12a + 540b + 30888c) = 244/615 +
    3456 * sqrt(119) / 24395 ≈ 1.94216748, divided by 6. -/
 
+/- Corollary 2 (S6 note): TV >= 122/1845 + 576 * sqrt(119) / 24395
+   ≈ 0.32369458 for every pair of distinct nonzero orbits (q = 3).
+   The moment combination is (12a + 540b + 30888c) = 244/615 +
+   3456 * sqrt(119) / 24395 ≈ 1.94216748, divided by 6. -/
+
+/- BLOCKED 2026-12-09 (step 4) — left unchanged, see
+   `s6_tv_bound_moment_only_false` below. The source proof's step
+   "Σ|X| >= (12a + 540b + 30888c) * p^r" does not follow from the
+   moment bounds alone: the certificate coefficient c is POSITIVE
+   (≈ 3.26e-5), so the upper bound ΣX^6 <= 30888 * p^r bounds the
+   term c * ΣX^6 from ABOVE, not below (contrast the S4 case, where
+   the x^4 coefficient -1/400 is negative and the upper bound is
+   used in the correct direction). The certificate proves the bound
+   only for measures with the moments EXACTLY (12, 540, 30888) —
+   the dual-optimality two-atom measure in the note has exactly
+   those moments — not for all measures with moments <= the bounds.
+   The natural restatement (finite sums + TV link, as done for
+   `s4_tv_bound`) is therefore FALSE, with an explicit
+   counterexample below: four terms equal to sqrt(45) have moments
+   (12, 540, 24300) * 15 and mean 4*sqrt(5)/5 ≈ 1.7889 < 1.94217.
+   (The profile (12, 540, 24300) is not attained by actual pairs —
+   the note's §5 lists no such S6 value — so Corollary 2 may still
+   be true for actual pairs; what is missing is an argument using
+   the JOINT attainability of (S4, S6), or a different certificate
+   with c <= 0. The exact-equality restatement (moments = 12, 540,
+   30888) is true and provable from `s6_certificate`, and its
+   hypotheses are satisfiable — S4 = 540 and S6 = 30888 co-occur at
+   p = 31, s = (1, 0), s' = (6, 0) — but it is not applied here: it
+   would prove the bound only for pairs attaining all three moment
+   maxima at once, abandoning the uniform content of Corollary 2.) -/
+
 theorem s6_tv_bound (tv : ℝ) :
     (122 : ℝ) / 1845 + 576 * Real.sqrt 119 / 24395 ≤ tv := by
-  sorry -- TODO (step 2): needs `s6_certificate` summed over all (O, m) with the moment inputs sum (A-B)^2 = 12 * p^r, sum (A-B)^4 <= 540 * p^r, sum (A-B)^6 <= 30888 * p^r, the exact combination 12a + 540b + 30888c = 244/615 + 3456 * sqrt(119)/24395 in Q(sqrt 119), and TV = sum |A - B| / (2 * 3 * p^r); the link between `tv` and the sum is not yet stated as a hypothesis and must be added in step 2.
+  sorry -- BLOCKED (step 4): the moment-only restatement is false, see `s6_tv_bound_moment_only_false`; the source proof has a sign error (c > 0 used with an upper bound on ΣX^6).
+
+/-- The moment-only restatement of `s6_tv_bound` is FALSE: with four
+   terms equal to √45 (and `pr = 15`), the moments are exactly
+   (12, 540) * 15 and ΣX^6 = 24300 * 15 ≤ 30888 * 15, |X| ≤ 9, and
+   TV = 2√5/15 ≈ 0.29814 < 122/1845 + 576√119/24395 ≈ 0.32369. -/
+theorem s6_tv_bound_moment_only_false :
+    ∃ (A B : Fin 4 → ℝ) (pr tv : ℝ),
+      0 < pr ∧ (∀ i, |A i - B i| ≤ 9)
+      ∧ ∑ i, (A i - B i) ^ 2 = 12 * pr
+      ∧ ∑ i, (A i - B i) ^ 4 ≤ 540 * pr
+      ∧ ∑ i, (A i - B i) ^ 6 ≤ 30888 * pr
+      ∧ tv = (∑ i, |A i - B i|) / (2 * 3 * pr)
+      ∧ tv < 122 / 1845 + 576 * Real.sqrt 119 / 24395 := by
+  have h45 : Real.sqrt 45 = 3 * Real.sqrt 5 := by
+    rw [show (45 : ℝ) = 9 * 5 by norm_num, Real.sqrt_mul (by norm_num),
+      show Real.sqrt 9 = 3 by
+        rw [show (9 : ℝ) = 3 ^ 2 by norm_num]; exact Real.sqrt_sq (by norm_num)]
+  have h45le : Real.sqrt 45 ≤ 9 := by
+    have h : Real.sqrt 45 ≤ Real.sqrt 81 := Real.sqrt_le_sqrt (by norm_num)
+    rwa [show (81 : ℝ) = 9 ^ 2 by norm_num, Real.sqrt_sq (by norm_num)] at h
+  have h2 : (Real.sqrt 45) ^ 2 = 45 := Real.sq_sqrt (by norm_num)
+  have h4 : (Real.sqrt 45) ^ 4 = 2025 := by
+    rw [show (4 : ℕ) = 2 * 2 by norm_num, pow_mul, h2]; norm_num
+  have h6 : (Real.sqrt 45) ^ 6 = 91125 := by
+    rw [show (6 : ℕ) = 2 * 3 by norm_num, pow_mul, h2]; norm_num
+  refine ⟨fun _ => Real.sqrt 45, fun _ => 0, 15, 2 * Real.sqrt 5 / 15,
+    by norm_num, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intro i
+    simp only [sub_zero, abs_of_nonneg (Real.sqrt_nonneg 45)]
+    exact h45le
+  · simp [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, h2]
+    norm_num
+  · simp [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, h4]
+    norm_num
+  · simp [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, h6]
+    norm_num
+  · have hsum : (∑ i : Fin 4, |Real.sqrt 45 - 0|) = 12 * Real.sqrt 5 := by
+      simp [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, h45,
+        abs_of_nonneg (Real.sqrt_nonneg 5)]
+      ring
+    rw [hsum]
+    field_simp
+    ring
+  · have h5 : Real.sqrt 5 < 9 / 4 := by
+      rw [Real.sqrt_lt' (show (0 : ℝ) < 9 / 4 by norm_num)]
+      norm_num
+    have h119 : (10 : ℝ) < Real.sqrt 119 := by
+      rw [Real.lt_sqrt (by norm_num)]
+      norm_num
+    have hRHS : (3 : ℝ) / 10 < 122 / 1845 + 576 * Real.sqrt 119 / 24395 := by
+      have hle : 576 * (10 : ℝ) / 24395 ≤ 576 * Real.sqrt 119 / 24395 := by
+        gcongr
+      linarith [hle]
+    have hLHS : 2 * Real.sqrt 5 / 15 < 3 / 10 := by linarith [h5]
+    linarith [hLHS, hRHS]
 
 /- The TV value arithmetic: (244/615 + 3456 * sqrt(119)/24395) / 6 =
    122/1845 + 576 * sqrt(119)/24395, as rational coefficients of

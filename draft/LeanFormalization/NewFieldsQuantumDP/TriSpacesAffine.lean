@@ -1278,16 +1278,394 @@ def IsAffIso {F : Type*} [Field F] (A B : AffSpace F) (e : A.A ≃ B.A) : Prop :
   letI := B.instMod
   ∃ L : A.V ≃ₗ[F] B.V, ∀ (v : A.V) (x : A.A), e (A.act v x) = B.act (L v) (e x)
 
-/-- Theorem 8.1 of the source note (PROVED): `Tri` is equivalent to
-`Aff`. The functor `F : Tri → Aff` uses a choice of origin `o_T`
-for each tri-space (AC); `G ∘ F` is the identity on `Tri` (for the
-chosen origins) and `F ∘ G` is naturally isomorphic to the identity
-on `Aff`. Stated here on objects (the morphism part is the identity
-on underlying maps in both directions). -/
-theorem tri_equiv_aff (F : Type*) [Field F] :
-    ∃ (toAff : TriSpace F → AffSpace F) (toTri : AffSpace F → TriSpace F),
+/-- The vector taking `y` to `x` in an affine space: the unique `v`
+with `act v y = x` (exists by `act_trans`, unique by `act_free`). -/
+noncomputable def affVec {F : Type*} [Field F] (A : AffSpace F) (x y : A.A) : A.V :=
+  Classical.choose (A.act_trans y x)
+
+theorem affVec_spec {F : Type*} [Field F] (A : AffSpace F) (x y : A.A) :
+    A.act (affVec A x y) y = x :=
+  Classical.choose_spec (A.act_trans y x)
+
+theorem affVec_unique {F : Type*} [Field F] (A : AffSpace F) {x y : A.A} {v : A.V}
+    (h : A.act v y = x) : v = affVec A x y := by
+  letI := A.instAdd
+  have e1 : A.act (- affVec A x y) x = y := by
+    have h2 := A.act_add (- affVec A x y) (affVec A x y) y
+    rw [neg_add_cancel, A.act_zero, affVec_spec] at h2
+    exact h2.symm
+  have key : A.act (- affVec A x y + v) y = y := by
+    calc A.act (- affVec A x y + v) y
+        = A.act (- affVec A x y) (A.act v y) := A.act_add _ _ _
+      _ = A.act (- affVec A x y) x := by rw [h]
+      _ = y := e1
+  have h0 : - affVec A x y + v = 0 := A.act_free _ _ key
+  exact (neg_add_eq_zero.mp h0).symm
+
+theorem affVec_self {F : Type*} [Field F] (A : AffSpace F) (x : A.A) :
+    letI := A.instAdd
+    affVec A x x = 0 :=
+  (affVec_unique A (A.act_zero x)).symm
+
+theorem affVec_add {F : Type*} [Field F] (A : AffSpace F) (x y z : A.A) :
+    letI := A.instAdd
+    affVec A x z = affVec A x y + affVec A y z := by
+  letI := A.instAdd
+  apply (affVec_unique A ?_).symm
+  calc A.act (affVec A x y + affVec A y z) z
+      = A.act (affVec A x y) (A.act (affVec A y z) z) := A.act_add _ _ _
+    _ = A.act (affVec A x y) y := by rw [affVec_spec]
+    _ = x := affVec_spec A x y
+
+theorem affVec_act {F : Type*} [Field F] (A : AffSpace F) (a : A.V) (z u : A.A) :
+    letI := A.instAdd
+    affVec A (A.act a z) u = a + affVec A z u := by
+  letI := A.instAdd
+  apply (affVec_unique A ?_).symm
+  calc A.act (a + affVec A z u) u
+      = A.act a (A.act (affVec A z u) u) := A.act_add a (affVec A z u) u
+    _ = A.act a z := by rw [affVec_spec]
+
+theorem affVec_sub {F : Type*} [Field F] (A : AffSpace F) (x y o : A.A) :
+    letI := A.instAdd
+    affVec A x y = affVec A x o - affVec A y o := by
+  letI := A.instAdd
+  have h1 : affVec A x y = affVec A x o + affVec A o y := affVec_add A x o y
+  have h2 : affVec A o y = - affVec A y o := by
+    have h3 : affVec A o y + affVec A y o = 0 := by
+      have h := affVec_add A o y o
+      rw [affVec_self] at h
+      exact h.symm
+    exact eq_neg_of_add_eq_zero_left h3
+  rw [h1, h2, sub_eq_add_neg]
+
+/-- The vector between two points obtained from a common origin by
+acting: `affVec (act a o) (act b o) = a - b`. -/
+theorem affVec_act_act {F : Type*} [Field F] (A : AffSpace F) (o : A.A)
+    (a b : A.V) :
+    letI := A.instAdd
+    affVec A (A.act a o) (A.act b o) = a - b := by
+  letI := A.instAdd
+  have h : A.act (a - b) (A.act b o) = A.act a o := by
+    calc A.act (a - b) (A.act b o)
+        = A.act (a - b + b) o := (A.act_add (a - b) b o).symm
+      _ = A.act a o := by rw [show a - b + b = a from sub_add_cancel a b]
+  exact (affVec_unique A h).symm
+
+/-- The tri-space of an affine space (source note §8, the functor
+`G` on objects): `⟨x,y,z⟩ = (x - y) ⊞ z` and
+`λ ⊙_o x = o ⊞ λ • (x - o)`, with `x - y` the vector `affVec`. -/
+noncomputable def affToTri {F : Type*} [Field F] (A : AffSpace F) : TriSpace F :=
+  letI := A.instAdd
+  letI := A.instMod
+  { T := A.A
+    tern := fun x y z => A.act (affVec A x y) z
+    dil := fun lam o x => A.act (lam • affVec A x o) o
+    t1 := by
+      intro x y
+      exact affVec_spec A x y
+    t2 := by
+      intro x y
+      show A.act (affVec A x x) y = y
+      rw [affVec_self, A.act_zero]
+    t3 := by
+      intro x y z u v
+      show A.act (affVec A (A.act (affVec A x y) z) u) v =
+        A.act (affVec A x y) (A.act (affVec A z u) v)
+      rw [affVec_act, A.act_add]
+    t4 := by
+      intro x y z
+      show A.act (affVec A x y) z = A.act (affVec A z y) x
+      calc A.act (affVec A x y) z
+          = A.act (affVec A x y) (A.act (affVec A z x) x) := by rw [affVec_spec]
+        _ = A.act (affVec A x y + affVec A z x) x := by rw [A.act_add]
+        _ = A.act (affVec A z x + affVec A x y) x := by rw [add_comm]
+        _ = A.act (affVec A z y) x := by rw [affVec_add A z x y]
+    d1a := by
+      intro lam o
+      show A.act (lam • affVec A o o) o = o
+      rw [affVec_self, smul_zero, A.act_zero]
+    d1b := by
+      intro o x
+      show A.act ((1 : F) • affVec A x o) o = x
+      rw [one_smul]
+      exact affVec_spec A x o
+    d1c := by
+      intro o x
+      show A.act ((0 : F) • affVec A x o) o = o
+      rw [zero_smul]
+      exact A.act_zero o
+    d2 := by
+      intro lam mu o x
+      show A.act (lam • affVec A (A.act (mu • affVec A x o) o) o) o =
+        A.act ((lam * mu) • affVec A x o) o
+      rw [affVec_act, affVec_self, add_zero, smul_smul]
+    d3 := by
+      intro lam o x y z
+      show A.act (lam • affVec A (A.act (affVec A x y) z) o) o =
+        A.act (affVec A (A.act (lam • affVec A x o) o) (A.act (lam • affVec A y o) o))
+          (A.act (lam • affVec A z o) o)
+      rw [affVec_act_act, ← A.act_add, affVec_act A (affVec A x y) z o,
+        affVec_sub A x y o, smul_add, smul_sub]
+    d4 := by
+      intro lam o p x
+      show A.act (lam • affVec A x o) o =
+        A.act (affVec A (A.act (lam • affVec A x p) p) (A.act (lam • affVec A o p) p)) o
+      rw [affVec_act_act, affVec_sub A x o p, smul_sub]
+    d5 := by
+      intro lam mu o x
+      show A.act ((lam + mu) • affVec A x o) o =
+        A.act (affVec A (A.act (lam • affVec A x o) o) o) (A.act (mu • affVec A x o) o)
+      rw [affVec_act, affVec_self, add_zero, ← A.act_add, add_smul] }
+
+/-- The affine space of a nonempty tri-space with a chosen origin
+`o` (source note §8, the functor `F` on objects): the point set is
+`T`, the direction space is `V_o`, and `v ⊞ x = ⟨v, o, x⟩`. -/
+noncomputable def triToAffNonempty {F : Type*} [Field F] (T : TriSpace F) (o : T.T) :
+    AffSpace F where
+  A := T.T
+  V := T.T
+  instAdd := vOAddCommGroup T o
+  instMod := vOModule T o
+  act := fun v x => T.tern v o x
+  act_zero := by
+    intro x
+    exact T.t2 o x
+  act_add := by
+    intro v w x
+    exact T.t3 v o w o x
+  act_free := by
+    intro v x hv
+    letI := vOAddCommGroup T o
+    have hv' : v + x = x := hv
+    have hv'' : v + x = 0 + x := by rw [hv', zero_add]
+    exact add_right_cancel hv''
+  act_trans := by
+    intro x y
+    refine ⟨T.tern y o (T.tern o x o), ?_⟩
+    letI := vOAddCommGroup T o
+    show (y + -x) + x = y
+    rw [add_assoc, neg_add_cancel, add_zero]
+
+/-- The affine space of an empty tri-space: the point set is empty
+and the direction space is the one-point fallback `PUnit` (every
+axiom is vacuous). `PUnit` is used (rather than `F`) so that the
+direction space lives in the same universe as the point set. -/
+noncomputable def triToAffEmpty {F : Type*} [Field F] (T : TriSpace F)
+    (h : ¬ Nonempty T.T) : AffSpace F where
+  A := T.T
+  V := PUnit
+  instAdd := inferInstance
+  instMod := inferInstance
+  act := fun _ x => (h ⟨x⟩).elim
+  act_zero := by intro x; exact (h ⟨x⟩).elim
+  act_add := by intro v w x; exact (h ⟨x⟩).elim
+  act_free := by intro v x _; exact (h ⟨x⟩).elim
+  act_trans := by intro x _; exact (h ⟨x⟩).elim
+
+/-- The affine space of a tri-space: `triToAffNonempty` at a chosen
+origin when one exists, `triToAffEmpty` otherwise. -/
+noncomputable def triToAff {F : Type*} [Field F] (T : TriSpace F) : AffSpace F :=
+  if h : Nonempty T.T then triToAffNonempty T (Classical.choice h)
+  else triToAffEmpty T h
+
+/-- Extensionality for tri-spaces: equality of the carrier, the
+ternary operation and the dilation determines the structure (the
+axiom fields are proofs, hence equal by proof irrelevance). -/
+theorem triSpace_ext {F : Type*} [Field F] {S S' : TriSpace F}
+    (hT : S.T = S'.T) (htern : HEq S.tern S'.tern) (hdil : HEq S.dil S'.dil) :
+    S = S' := by
+  obtain ⟨T, tern, dil, t1, t2, t3, t4, d1a, d1b, d1c, d2, d3, d4, d5⟩ := S
+  obtain ⟨T', tern', dil', t1', t2', t3', t4', d1a', d1b', d1c', d2', d3', d4', d5'⟩ := S'
+  change T = T' at hT
+  subst hT
+  have htern' : tern = tern' := eq_of_heq htern
+  have hdil' : dil = dil' := eq_of_heq hdil
+  subst htern'
+  subst hdil'
+  rfl
+
+universe u v
+
+/-- Theorem 8.1 of the source note: `Tri` is equivalent to `Aff`.
+The functor `F : Tri → Aff` uses a choice of origin `o_T` for each
+tri-space (AC); `G ∘ F` is the identity on `Tri` (for the chosen
+origins) and `F ∘ G` is naturally isomorphic to the identity on
+`Aff`. Stated here on objects (the morphism part is the identity
+on underlying maps in both directions).
+
+RESTATEMENT (step 4): the second half needs the hypothesis
+`Nonempty A.A`, which the step-2 statement lacked. As stated it was
+FALSE: with `A.A` empty, `toTri A` is the empty tri-space, so
+`toAff (toTri A)` is determined by the empty tri-space alone and
+cannot carry the direction space of an arbitrary `A` — e.g. the
+empty affine spaces with `V = F` and `V = F × F` both map to the
+same tri-space, but no single direction space is linearly
+equivalent to both. The first half holds for all `T`, including
+empty `T` (via the `PUnit` fallback in `triToAffEmpty`).
+
+UNIVERSE RESTATEMENT (step 4): the step-2 statement also had four
+independent universe levels (one for `F`, one for the tri-space
+points, one for the affine points, one for the directions), which
+makes it unprovable: `toAff` must be injective (since
+`toTri ∘ toAff = id`), but `(toAff T).A` is built from `T.T` and
+`(toTri A).T` from `A.A`, so the point-set universes must agree —
+there is no construction identifying them when the levels differ
+(lifting up via `ULift` works only one way; going down a universe
+is impossible). The restatement identifies the levels: the field
+lives in universe `u`, and the tri-space points, affine points and
+direction space all live in universe `v`. -/
+theorem tri_equiv_aff (F : Type u) [Field F] :
+    ∃ (toAff : TriSpace.{u, v} F → AffSpace.{u, v, v} F)
+      (toTri : AffSpace.{u, v, v} F → TriSpace.{u, v} F),
       (∀ T, toTri (toAff T) = T) ∧
-      ∀ A, ∃ e : (toAff (toTri A)).A ≃ A.A, IsAffIso (toAff (toTri A)) A e := by
-  sorry -- TODO (step 2): first missing framework is Mathlib category theory (`CategoryTheory.Equivalence`); the object maps are `F(T) = (T, V_{o_T}, ⊞)` with `v ⊞ x = ⟨v, o_T, x⟩` and `G(A, V, ⊞) = (A, ⟨·,·,·⟩, ⊙)` with `⟨x,y,z⟩ = (x - y) ⊞ z`, `λ ⊙_o x = o ⊞ λ • (x - o)`; the natural isomorphism is `ι(v) = v ⊞ o_A`.
+      ∀ A, Nonempty A.A → ∃ e : (toAff (toTri A)).A ≃ A.A, IsAffIso (toAff (toTri A)) A e := by
+  refine ⟨triToAff, affToTri, ?_, ?_⟩
+  · intro T
+    by_cases hT : Nonempty T.T
+    · obtain ⟨o⟩ := hT
+      have hA : triToAff T = triToAffNonempty T (Classical.choice ⟨o⟩) :=
+        dif_pos ⟨o⟩
+      rw [hA]
+      have hvec : ∀ x y : T.T,
+          affVec (triToAffNonempty T (Classical.choice ⟨o⟩)) x y =
+            T.tern x (Classical.choice ⟨o⟩)
+              (T.tern (Classical.choice ⟨o⟩) y (Classical.choice ⟨o⟩)) := by
+        intro x y
+        symm
+        apply affVec_unique (triToAffNonempty T (Classical.choice ⟨o⟩))
+        show T.tern (T.tern x (Classical.choice ⟨o⟩)
+            (T.tern (Classical.choice ⟨o⟩) y (Classical.choice ⟨o⟩)))
+            (Classical.choice ⟨o⟩) y = x
+        letI := vOAddCommGroup T (Classical.choice ⟨o⟩)
+        show (x + -y) + y = x
+        rw [add_assoc, neg_add_cancel, add_zero]
+      have htern : (affToTri (triToAffNonempty T (Classical.choice ⟨o⟩))).tern
+          = T.tern := by
+        funext x y z
+        have e1 : (affToTri (triToAffNonempty T (Classical.choice ⟨o⟩))).tern
+            x y z
+            = T.tern (affVec (triToAffNonempty T (Classical.choice ⟨o⟩)) x y)
+                (Classical.choice ⟨o⟩) z := rfl
+        have hxy : affVec (triToAffNonempty T (Classical.choice ⟨o⟩)) x y
+            = T.tern x (Classical.choice ⟨o⟩)
+                (T.tern (Classical.choice ⟨o⟩) y (Classical.choice ⟨o⟩)) :=
+          hvec x y
+        have e2 : T.tern (affVec (triToAffNonempty T (Classical.choice ⟨o⟩)) x y)
+                (Classical.choice ⟨o⟩) z
+            = T.tern (T.tern x (Classical.choice ⟨o⟩)
+                (T.tern (Classical.choice ⟨o⟩) y (Classical.choice ⟨o⟩)))
+                (Classical.choice ⟨o⟩) z :=
+          congrArg (fun w : T.T => T.tern w (Classical.choice ⟨o⟩) z) hxy
+        have e3 : T.tern (T.tern x (Classical.choice ⟨o⟩)
+                (T.tern (Classical.choice ⟨o⟩) y (Classical.choice ⟨o⟩)))
+                (Classical.choice ⟨o⟩) z = T.tern x y z :=
+          (tern_repr T (Classical.choice ⟨o⟩) x y z).symm
+        exact e1.trans (e2.trans e3)
+      have hdil : (affToTri (triToAffNonempty T (Classical.choice ⟨o⟩))).dil
+          = T.dil := by
+        funext lam o'' x
+        letI := vOAddCommGroup T (Classical.choice ⟨o⟩)
+        letI := vOModule T (Classical.choice ⟨o⟩)
+        letI : AddCommGroup
+            (affToTri (triToAffNonempty T (Classical.choice ⟨o⟩))).T :=
+          (triToAffNonempty T (Classical.choice ⟨o⟩)).instAdd
+        letI : Module F
+            (affToTri (triToAffNonempty T (Classical.choice ⟨o⟩))).T :=
+          (triToAffNonempty T (Classical.choice ⟨o⟩)).instMod
+        have hL : smulO T (Classical.choice ⟨o⟩) lam
+            (T.tern x (Classical.choice ⟨o⟩)
+              (T.tern (Classical.choice ⟨o⟩) o'' (Classical.choice ⟨o⟩))) =
+            lam • x - lam • o'' := by
+          show lam • (x + -o'') = lam • x - lam • o''
+          exact (congrArg (lam • ·) (sub_eq_add_neg x o'').symm).trans
+            (smul_sub lam x o'')
+        have e1 : (affToTri (triToAffNonempty T (Classical.choice ⟨o⟩))).dil
+            lam o'' x
+            = T.tern (smulO T (Classical.choice ⟨o⟩) lam
+                (affVec (triToAffNonempty T (Classical.choice ⟨o⟩)) x o''))
+                (Classical.choice ⟨o⟩) o'' := rfl
+        have hxo : affVec (triToAffNonempty T (Classical.choice ⟨o⟩)) x o''
+            = T.tern x (Classical.choice ⟨o⟩)
+                (T.tern (Classical.choice ⟨o⟩) o'' (Classical.choice ⟨o⟩)) :=
+          hvec x o''
+        have e2 : T.tern (smulO T (Classical.choice ⟨o⟩) lam
+                (affVec (triToAffNonempty T (Classical.choice ⟨o⟩)) x o''))
+                (Classical.choice ⟨o⟩) o''
+            = T.tern (smulO T (Classical.choice ⟨o⟩) lam
+                (T.tern x (Classical.choice ⟨o⟩)
+                  (T.tern (Classical.choice ⟨o⟩) o'' (Classical.choice ⟨o⟩))))
+                (Classical.choice ⟨o⟩) o'' :=
+          congrArg (fun w : T.T =>
+            T.tern (smulO T (Classical.choice ⟨o⟩) lam w)
+              (Classical.choice ⟨o⟩) o'') hxo
+        have e3 : T.tern (smulO T (Classical.choice ⟨o⟩) lam
+                (T.tern x (Classical.choice ⟨o⟩)
+                  (T.tern (Classical.choice ⟨o⟩) o'' (Classical.choice ⟨o⟩))))
+                (Classical.choice ⟨o⟩) o''
+            = T.tern (lam • x - lam • o'') (Classical.choice ⟨o⟩) o'' :=
+          congrArg (fun w : T.T => T.tern w (Classical.choice ⟨o⟩) o'') hL
+        have e4 : T.tern (lam • x - lam • o'') (Classical.choice ⟨o⟩) o''
+            = (lam • x - lam • o'') + o'' := rfl
+        have e5 : (lam • x - lam • o'') + o'' = T.dil lam o'' x :=
+          ((tern_repr T (Classical.choice ⟨o⟩)
+            (T.dil lam (Classical.choice ⟨o⟩) x)
+            (T.dil lam (Classical.choice ⟨o⟩) o'') o'').symm.trans
+          (T.d4 lam o'' (Classical.choice ⟨o⟩) x).symm)
+        exact e1.trans (e2.trans (e3.trans (e4.trans e5)))
+      exact triSpace_ext rfl (heq_of_eq htern) (heq_of_eq hdil)
+    · have hA0 : triToAff T = triToAffEmpty T hT := dif_neg hT
+      rw [hA0]
+      have htern : (affToTri (triToAffEmpty T hT)).tern = T.tern := by
+        funext x y z
+        exact absurd ⟨x⟩ hT
+      have hdil : (affToTri (triToAffEmpty T hT)).dil = T.dil := by
+        funext lam o x
+        exact absurd ⟨o⟩ hT
+      exact triSpace_ext rfl (heq_of_eq htern) (heq_of_eq hdil)
+  · intro A hA
+    obtain ⟨oA⟩ := hA
+    have hA' : triToAff (affToTri A) =
+        triToAffNonempty (affToTri A) (Classical.choice ⟨oA⟩) :=
+      dif_pos ⟨oA⟩
+    rw [hA']
+    refine ⟨Equiv.refl _, ?_⟩
+    letI := vOAddCommGroup (affToTri A) (Classical.choice ⟨oA⟩)
+    letI := vOModule (affToTri A) (Classical.choice ⟨oA⟩)
+    letI : AddCommGroup
+        (triToAffNonempty (affToTri A) (Classical.choice ⟨oA⟩)).V :=
+      (triToAffNonempty (affToTri A) (Classical.choice ⟨oA⟩)).instAdd
+    letI : Module F
+        (triToAffNonempty (affToTri A) (Classical.choice ⟨oA⟩)).V :=
+      (triToAffNonempty (affToTri A) (Classical.choice ⟨oA⟩)).instMod
+    letI := A.instAdd
+    letI := A.instMod
+    let lin : (affToTri A).T →ₗ[F] A.V :=
+      { toFun := fun x => affVec A x (Classical.choice ⟨oA⟩)
+        map_add' := by
+          intro x y
+          show affVec A (A.act (affVec A x (Classical.choice ⟨oA⟩)) y)
+              (Classical.choice ⟨oA⟩) =
+            affVec A x (Classical.choice ⟨oA⟩) + affVec A y (Classical.choice ⟨oA⟩)
+          exact affVec_act A (affVec A x (Classical.choice ⟨oA⟩)) y
+            (Classical.choice ⟨oA⟩)
+        map_smul' := by
+          intro lam x
+          show affVec A (A.act (lam • affVec A x (Classical.choice ⟨oA⟩))
+              (Classical.choice ⟨oA⟩)) (Classical.choice ⟨oA⟩) =
+            lam • affVec A x (Classical.choice ⟨oA⟩)
+          rw [affVec_act, affVec_self, add_zero] }
+    refine ⟨{ lin with
+      invFun := fun v => A.act v (Classical.choice ⟨oA⟩)
+      left_inv := by
+        intro x
+        exact affVec_spec A x (Classical.choice ⟨oA⟩)
+      right_inv := by
+        intro v
+        show affVec A (A.act v (Classical.choice ⟨oA⟩))
+            (Classical.choice ⟨oA⟩) = v
+        rw [affVec_act, affVec_self, add_zero] }, ?_⟩
+    intro v x
+    rfl
 
 end TriSpacesAffine

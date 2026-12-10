@@ -10,6 +10,9 @@ import Mathlib.Algebra.Module.Submodule.Lattice
 import Mathlib.Algebra.Module.Submodule.Ker
 import Mathlib.Algebra.Module.LinearMap.Defs
 import Mathlib.LinearAlgebra.Dimension.Finrank
+import Mathlib.LinearAlgebra.Dimension.Free
+import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
+import Mathlib.LinearAlgebra.Basis.VectorSpace
 import Mathlib.Data.ZMod.Basic
 import Mathlib.Algebra.NeZero
 import Mathlib.Data.Nat.Notation
@@ -792,6 +795,249 @@ theorem lemma2 (w E : ZMod N → ℂ) (hw : IsEigen N a m lam w) (hE : IsEigen N
   simp only [neg_neg] at h5
   exact h5
 
+/-- Helper: `E 0` is real for a pentagon solution. Its `E(0)` quadratic
+`E 0 ^ 2 = √N * E 0 + 1` has real coefficients and discriminant `N + 4`,
+so `E 0` is one of the two real roots `(√N ± √(N + 4)) / 2`. -/
+theorem pentagon_E0_conj (E : ZMod N → ℂ) (hE : IsPentagonSolution N a m lam E) :
+    (starRingEnd ℂ) (E 0) = E 0 := by
+  have hq := hE.2.2.2
+  have hs2 : (sqrtNC N) ^ 2 = (N : ℂ) := by
+    show ((Real.sqrt (N : ℝ) : ℂ)) ^ 2 = (N : ℂ)
+    rw [← Complex.ofReal_pow, Real.sq_sqrt (by positivity)]
+    norm_cast
+  have hD2 : (((Real.sqrt ((N : ℝ) + 4) : ℝ) : ℂ)) ^ 2 = (N : ℂ) + 4 := by
+    rw [← Complex.ofReal_pow, Real.sq_sqrt (by positivity)]
+    norm_cast
+  set dp : ℂ := (((Real.sqrt (N : ℝ) + Real.sqrt ((N : ℝ) + 4)) / 2 : ℝ) : ℂ) with hdp
+  set dm : ℂ := (((dMinus N : ℝ)) : ℂ) with hdm
+  have hsum : dp + dm = sqrtNC N := by
+    rw [hdp, hdm]
+    show ((((Real.sqrt (N : ℝ) + Real.sqrt ((N : ℝ) + 4)) / 2 : ℝ) : ℂ)
+        + ((dMinus N : ℝ) : ℂ)) = ((Real.sqrt (N : ℝ) : ℂ))
+    rw [← Complex.ofReal_add]
+    congr 1
+    simp only [dMinus]
+    ring
+  have hprod : dp * dm = -1 := by
+    rw [hdp, hdm]
+    rw [← Complex.ofReal_mul]
+    have h1 : (((Real.sqrt (N : ℝ) + Real.sqrt ((N : ℝ) + 4)) / 2 : ℝ)
+        * (dMinus N : ℝ)) = -1 := by
+      simp only [dMinus]
+      have e : ((Real.sqrt (N : ℝ) + Real.sqrt ((N : ℝ) + 4)) / 2)
+          * ((Real.sqrt (N : ℝ) - Real.sqrt ((N : ℝ) + 4)) / 2)
+          = ((Real.sqrt (N : ℝ)) ^ 2 - (Real.sqrt ((N : ℝ) + 4)) ^ 2) / 4 := by ring
+      rw [e, Real.sq_sqrt (by positivity), Real.sq_sqrt (by positivity)]
+      ring
+    rw [h1]
+    norm_cast
+  have hexp : (E 0 - dp) * (E 0 - dm) = E 0 ^ 2 - sqrtNC N * (E 0) - 1 := by
+    have e : (E 0 - dp) * (E 0 - dm)
+        = E 0 ^ 2 - (dp + dm) * (E 0) + dp * dm := by ring
+    rw [e, hsum, hprod]
+    ring
+  have hzero : (E 0 - dp) * (E 0 - dm) = 0 := by
+    rw [hexp]
+    linear_combination hq
+  rcases mul_eq_zero.mp hzero with h | h
+  · have hE0 : E 0 = dp := sub_eq_zero.mp h
+    rw [hE0, hdp, starRingEnd_apply]
+    exact Complex.conj_ofReal _
+  · have hE0 : E 0 = dm := sub_eq_zero.mp h
+    rw [hE0, hdm, starRingEnd_apply]
+    exact Complex.conj_ofReal _
+
+/-- Helper: a pentagon solution never vanishes (pairing for `u ≠ 0`,
+the `E(0)` quadratic at `u = 0`). -/
+theorem pentagon_E_ne_zero (E : ZMod N → ℂ) (hE : IsPentagonSolution N a m lam E)
+    (u : ZMod N) : E u ≠ 0 := by
+  by_cases hu : u = 0
+  · subst hu
+    intro h0
+    have hq := hE.2.2.2
+    rw [h0] at hq
+    simp at hq
+  · have hp := hE.2.2.1 u hu
+    intro h0
+    rw [h0] at hp
+    simp at hp
+
+/-- Helper: `‖z‖ = 1` gives `z * conj z = 1`. -/
+theorem mul_conj_eq_one_of_norm (z : ℂ) (hz : ‖z‖ = 1) :
+    z * (starRingEnd ℂ) z = 1 := by
+  have h := Complex.mul_conj z
+  rw [Complex.normSq_eq_norm_sq, hz] at h
+  simpa using h
+
+/-- Helper: `‖z‖ = 1` gives `conj z = z⁻¹`. -/
+theorem conj_eq_inv_of_norm (z : ℂ) (hz : ‖z‖ = 1) :
+    (starRingEnd ℂ) z = z⁻¹ := by
+  have h := mul_conj_eq_one_of_norm z hz
+  rw [mul_comm] at h
+  exact eq_inv_of_mul_eq_one_left h
+
+/-- The cross-correlation is additive in its first argument. -/
+theorem crossCorr_add (w₁ w₂ E : ZMod N → ℂ) :
+    crossCorr N (w₁ + w₂) E = crossCorr N w₁ E + crossCorr N w₂ E := by
+  funext t
+  simp only [crossCorr, Pi.add_apply, map_add, Finset.sum_add_distrib, add_mul]
+
+/-- The cross-correlation is conjugate-homogeneous in its first argument. -/
+theorem crossCorr_smul_conj (c : ℂ) (w E : ZMod N → ℂ) :
+    crossCorr N (c • w) E = (starRingEnd ℂ) c • crossCorr N w E := by
+  funext t
+  show (∑ x, (starRingEnd ℂ) ((c • w) x) * E (x - t))
+      = (starRingEnd ℂ) c • (∑ x, (starRingEnd ℂ) (w x) * E (x - t))
+  simp only [Pi.smul_apply, smul_eq_mul, map_mul, Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro x _
+  ring
+
+/-- The cross-correlation of `0` is `0`. -/
+theorem crossCorr_zero (E : ZMod N → ℂ) : crossCorr N (0 : ZMod N → ℂ) E = 0 := by
+  funext t
+  simp [crossCorr]
+
+/-- The cross-correlation of a finite sum (conjugate coefficients). -/
+theorem crossCorr_sum {ι : Type*} [DecidableEq ι] (s : Finset ι) (c : ι → ℂ)
+    (w : ι → ZMod N → ℂ) (E : ZMod N → ℂ) :
+    crossCorr N (∑ i ∈ s, c i • w i) E
+      = ∑ i ∈ s, (starRingEnd ℂ) (c i) • crossCorr N (w i) E := by
+  induction s using Finset.induction with
+  | empty => simp [crossCorr_zero]
+  | insert a s ha ih =>
+      rw [Finset.sum_insert ha, Finset.sum_insert ha, crossCorr_add,
+        crossCorr_smul_conj, ih]
+
+/-- The sum functional on `V_λ`, as a ℂ-linear map to `ℂ`. -/
+def sumLinMap : (VlamSubmodule N a m lam) →ₗ[ℂ] ℂ where
+  toFun w := ∑ x, w.1 x
+  map_add' := by
+    intro w₁ w₂
+    simp only [Submodule.coe_add, Pi.add_apply, Finset.sum_add_distrib]
+  map_smul' := by
+    intro c w
+    simp only [Submodule.coe_smul, Pi.smul_apply, smul_eq_mul, Finset.mul_sum,
+      RingHom.id_apply]
+
+/-- `V_λ⁰ = {w ∈ V_λ : ∑ w = 0}`, as a submodule of `V_λ`. -/
+@[reducible]
+def V0Submodule : Submodule ℂ (VlamSubmodule N a m lam) :=
+  LinearMap.ker (sumLinMap N a m lam)
+
+/-- The span of the cross-correlations `A_w` for `w ∈ V_λ⁰`. -/
+def crossCorrSpan (E : ZMod N → ℂ) : Submodule ℂ (ZMod N → ℂ) :=
+  Submodule.span ℂ
+    (Set.range (fun w : V0Submodule N a m lam => crossCorr N w.1.1 E))
+
+/-- Lemma R1, eigen-part (NOTES.md §H4): `κ̃ ρ E ∈ V_λ`, under
+`‖λ‖ = 1`, `‖m‖ = 1` and `IsUnit a`. The proof expresses
+`(m y)⁻¹ * conj (E y)` as `λ * conj (F⁻ E y)` (using the eigen-condition
+for `E`, `m(-y) = m y` from the pairing, and `‖m‖ = 1`), then uses
+Fourier inversion for `F⁻ E`. -/
+theorem kappaRho_eigen (E : ZMod N → ℂ) (hE : IsPentagonSolution N a m lam E)
+    (hlam : ‖lam‖ = 1) (hm : ∀ u, ‖m u‖ = 1) (hunit : IsUnit (a : ZMod N)) :
+    IsEigen N a m lam (kappaRho N m E) := by
+  have hsqrt : sqrtNC N ≠ 0 := by
+    have h1 : Real.sqrt (N : ℝ) ≠ 0 :=
+      ne_of_gt (Real.sqrt_pos.mpr (by exact_mod_cast NeZero.pos N))
+    show ((Real.sqrt (N : ℝ) : ℂ)) ≠ 0
+    exact_mod_cast h1
+  have hEne := pentagon_E_ne_zero N a m lam E hE
+  have hmne : ∀ u, m u ≠ 0 := by
+    intro u h0
+    have h1 := hm u
+    rw [h0] at h1
+    simp at h1
+  have hlam1 : lam * (starRingEnd ℂ) lam = 1 :=
+    mul_conj_eq_one_of_norm lam hlam
+  -- `m` is even, from the pairing at `y` and at `-y`.
+  have hm_even : ∀ y, m (-y) = m y := by
+    intro y
+    by_cases hy : y = 0
+    · subst hy
+      simp
+    · have hp1 := hE.2.2.1 y hy
+      have hp2 := hE.2.2.1 (-y) (neg_ne_zero.mpr hy)
+      rw [neg_neg] at hp2
+      have hP : E y * E (-y) ≠ 0 := mul_ne_zero (hEne y) (hEne (-y))
+      have e1 : m y * (E y * E (-y)) = 1 := by linear_combination hp1
+      have e2 : m (-y) * (E y * E (-y)) = 1 := by linear_combination hp2
+      exact mul_left_cancel₀ hP (by linear_combination e2 - e1)
+  -- Key identity: `(m y)⁻¹ * conj (E y) = λ * conj (F⁻ E y)`.
+  have hkey : ∀ y, (m (-y))⁻¹ * (starRingEnd ℂ) (E y)
+      = lam * (starRingEnd ℂ) (fourierMinus N a E y) := by
+    intro y
+    rw [hm_even y, hE.1 y]
+    simp only [map_mul]
+    rw [conj_eq_inv_of_norm (m y) (hm y)]
+    have e : lam * ((starRingEnd ℂ) lam * (m y)⁻¹ * (starRingEnd ℂ) (E y))
+        = (lam * (starRingEnd ℂ) lam) * ((m y)⁻¹ * (starRingEnd ℂ) (E y)) := by ring
+    rw [e, hlam1, one_mul]
+  intro u
+  have hsum : (∑ x, kappaRho N m E x * b N a x (-u))
+      = lam * (∑ y, (starRingEnd ℂ) (fourierMinus N a E y) * b N a y u) := by
+    have h1 : (∑ x, kappaRho N m E x * b N a x (-u))
+        = ∑ y, kappaRho N m E (-y) * b N a (-y) (-u) :=
+      (Equiv.sum_comp (Equiv.neg (ZMod N))
+        (fun y => kappaRho N m E y * b N a y (-u))).symm
+    have h2 : ∀ y, kappaRho N m E (-y) * b N a (-y) (-u)
+        = lam * (starRingEnd ℂ) (fourierMinus N a E y) * b N a y u := by
+      intro y
+      have hkr : kappaRho N m E (-y)
+          = (m (-y))⁻¹ * (starRingEnd ℂ) (E y) := by
+        show (m (-y))⁻¹ * (starRingEnd ℂ) (E (- -y))
+            = (m (-y))⁻¹ * (starRingEnd ℂ) (E y)
+        rw [neg_neg]
+      rw [hkr, b_neg_neg N a y u, hkey y]
+    rw [h1, Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro y _
+    rw [h2 y]
+    ring
+  have hsum2 : (∑ y, (starRingEnd ℂ) (fourierMinus N a E y) * b N a y u)
+      = sqrtNC N * (starRingEnd ℂ) (E (-u)) := by
+    have h1 : (∑ y, (starRingEnd ℂ) (fourierMinus N a E y) * b N a y u)
+        = (starRingEnd ℂ) (∑ y, fourierMinus N a E y * b N a y (-u)) := by
+      rw [map_sum]
+      apply Finset.sum_congr rfl
+      intro y _
+      rw [map_mul, conj_b, neg_neg]
+    rw [h1]
+    have h2 : (∑ y, fourierMinus N a E y * b N a y (-u))
+        = sqrtNC N * (fourierMinus N a (fourierMinus N a E) u) := by
+      show (∑ y, fourierMinus N a E y * b N a y (-u))
+          = sqrtNC N * ((1 / sqrtNC N) * ∑ y, fourierMinus N a E y * b N a y (-u))
+      rw [← mul_assoc, mul_one_div_cancel hsqrt, one_mul]
+    rw [h2, fourierMinus_apply_twice N a hunit E u]
+    have hsqrtC : (starRingEnd ℂ) (sqrtNC N) = sqrtNC N := by
+      show (starRingEnd ℂ) ((Real.sqrt (N : ℝ) : ℂ)) = (Real.sqrt (N : ℝ) : ℂ)
+      simp
+    rw [map_mul, hsqrtC]
+  show fourierMinus N a (kappaRho N m E) u = lam * m u * kappaRho N m E u
+  show (1 / sqrtNC N) * (∑ x, kappaRho N m E x * b N a x (-u))
+      = lam * m u * ((m u)⁻¹ * (starRingEnd ℂ) (E (-u)))
+  rw [hsum, hsum2]
+  have h1 : (1 / sqrtNC N) * (lam * (sqrtNC N * (starRingEnd ℂ) (E (-u))))
+      = lam * (starRingEnd ℂ) (E (-u)) := by
+    rw [show (1 / sqrtNC N) * (lam * (sqrtNC N * (starRingEnd ℂ) (E (-u))))
+        = ((1 / sqrtNC N) * sqrtNC N) * (lam * (starRingEnd ℂ) (E (-u))) from by ring,
+      one_div_mul_cancel hsqrt, one_mul]
+  rw [h1]
+  have h2 : m u * (m u)⁻¹ = 1 := mul_inv_cancel₀ (hmne u)
+  calc lam * (starRingEnd ℂ) (E (-u))
+      = lam * (1 * (starRingEnd ℂ) (E (-u))) := by rw [one_mul]
+    _ = lam * ((m u * (m u)⁻¹) * (starRingEnd ℂ) (E (-u))) := by rw [h2]
+    _ = lam * m u * ((m u)⁻¹ * (starRingEnd ℂ) (E (-u))) := by ring
+
+/-- Lemma R1, value at `0`: `(κ̃ ρ E) 0 = E 0` (needs `m 0 = 1` and
+`E 0` real, `pentagon_E0_conj`). -/
+theorem kappaRho_zero (E : ZMod N → ℂ) (hE : IsPentagonSolution N a m lam E)
+    (hm0 : m 0 = 1) : kappaRho N m E 0 = E 0 := by
+  show (m 0)⁻¹ * (starRingEnd ℂ) (E (-0)) = E 0
+  rw [neg_zero, hm0, pentagon_E0_conj N a m lam E hE]
+  simp
+
 /-- The master formula (NOTES.md §H1): for `w ∈ V_λ`,
 `L_E A_w = -C * conj (∑ w) * 1` (a constant function).
 Follows from the pentagon plus Lemma 2; verified numerically to ~1e-13
@@ -803,31 +1049,162 @@ the same `|λ|² |m|²` factor. The repair needs THREE hypotheses, not two:
 `‖lam‖ = 1`, `∀ u, ‖m u‖ = 1`, and `IsUnit (a : ZMod N)` (see `lemma2` above:
 the two-norm repair alone is FALSE — N = 4, a = 2 counterexample, where the
 orthogonality sum carries a factor `d = gcd (a, N)`). The repaired version (with
-all three hypotheses) is true; it is left unproved here. -/
+all three hypotheses) is proved here, from the pentagon plus `lemma2`. -/
 theorem masterFormula (w E : ZMod N → ℂ) (hw : IsEigen N a m lam w)
-    (hE : IsPentagonSolution N a m lam E) (y : ZMod N) :
+    (hE : IsPentagonSolution N a m lam E) (hlam : ‖lam‖ = 1)
+    (hm : ∀ u, ‖m u‖ = 1) (hunit : IsUnit (a : ZMod N)) (y : ZMod N) :
     linOp N m E (crossCorr N w E) y =
       -pentagonConst N lam E * (starRingEnd ℂ) (∑ x, w x) := by
-  -- TODO (step 2): from the pentagon plus Lemma 2 (`lemma2` above);
-  -- see NOTES.md §H1. Verified numerically to ~1e-13.
-  sorry
+  have hsqrt : sqrtNC N ≠ 0 := by
+    have h1 : Real.sqrt (N : ℝ) ≠ 0 :=
+      ne_of_gt (Real.sqrt_pos.mpr (by exact_mod_cast NeZero.pos N))
+    show ((Real.sqrt (N : ℝ) : ℂ)) ≠ 0
+    exact_mod_cast h1
+  have hpent := hE.2.1
+  -- The inner pentagon sum, solved for the `t`-sum.
+  have hinner : ∀ x, (∑ t, E (y - t) * E t * m t * E (x - t))
+      = sqrtNC N * (b N a x y * E x * E y - pentagonConst N lam E) := by
+    intro x
+    have h := hpent x y
+    have h2 : (1 / sqrtNC N) * (∑ t, E (y - t) * E t * m t * E (x - t))
+        = b N a x y * E x * E y - pentagonConst N lam E := by
+      linear_combination -h
+    calc (∑ t, E (y - t) * E t * m t * E (x - t))
+        = sqrtNC N * ((1 / sqrtNC N) * ∑ t, E (y - t) * E t * m t * E (x - t)) := by
+          rw [← mul_assoc, mul_one_div_cancel hsqrt, one_mul]
+      _ = sqrtNC N * (b N a x y * E x * E y - pentagonConst N lam E) := by rw [h2]
+  -- First term of `L_E`: swap the sums and use the pentagon.
+  have hterm1 : (1 / sqrtNC N)
+        * (∑ t, E (y - t) * E t * m t * crossCorr N w E t)
+      = (∑ x, (starRingEnd ℂ) (w x) * b N a x y * E x * E y)
+        - pentagonConst N lam E * (starRingEnd ℂ) (∑ x, w x) := by
+    have hswap : (∑ t, E (y - t) * E t * m t * crossCorr N w E t)
+        = ∑ x, (starRingEnd ℂ) (w x)
+            * (∑ t, E (y - t) * E t * m t * E (x - t)) := by
+      calc (∑ t, E (y - t) * E t * m t * crossCorr N w E t)
+          = ∑ t, ∑ x, (starRingEnd ℂ) (w x)
+              * (E (y - t) * E t * m t * E (x - t)) := by
+            apply Finset.sum_congr rfl
+            intro t _
+            show E (y - t) * E t * m t
+                * (∑ x, (starRingEnd ℂ) (w x) * E (x - t))
+              = ∑ x, (starRingEnd ℂ) (w x)
+                * (E (y - t) * E t * m t * E (x - t))
+            rw [Finset.mul_sum]
+            apply Finset.sum_congr rfl
+            intro x _
+            ring
+        _ = ∑ x, ∑ t, (starRingEnd ℂ) (w x)
+              * (E (y - t) * E t * m t * E (x - t)) := Finset.sum_comm
+        _ = ∑ x, (starRingEnd ℂ) (w x)
+              * (∑ t, E (y - t) * E t * m t * E (x - t)) := by
+            apply Finset.sum_congr rfl
+            intro x _
+            rw [Finset.mul_sum]
+    rw [hswap]
+    simp only [hinner]
+    rw [Finset.mul_sum]
+    have hper : ∀ x, (1 / sqrtNC N)
+          * ((starRingEnd ℂ) (w x)
+            * (sqrtNC N * (b N a x y * E x * E y - pentagonConst N lam E)))
+          = (starRingEnd ℂ) (w x) * (b N a x y * E x * E y - pentagonConst N lam E) := by
+      intro x
+      rw [show (1 / sqrtNC N)
+            * ((starRingEnd ℂ) (w x)
+              * (sqrtNC N * (b N a x y * E x * E y - pentagonConst N lam E)))
+            = ((1 / sqrtNC N) * sqrtNC N)
+              * ((starRingEnd ℂ) (w x) * (b N a x y * E x * E y - pentagonConst N lam E))
+          from by ring, one_div_mul_cancel hsqrt, one_mul]
+    rw [Finset.sum_congr rfl (fun x _ => hper x)]
+    have hsplit : (∑ x, (starRingEnd ℂ) (w x)
+          * (b N a x y * E x * E y - pentagonConst N lam E))
+        = (∑ x, (starRingEnd ℂ) (w x) * b N a x y * E x * E y)
+          - pentagonConst N lam E * (starRingEnd ℂ) (∑ x, w x) := by
+      have e1 : (∑ x, (starRingEnd ℂ) (w x)
+            * (b N a x y * E x * E y - pentagonConst N lam E))
+          = (∑ x, (starRingEnd ℂ) (w x) * b N a x y * E x * E y)
+            - ∑ x, (starRingEnd ℂ) (w x) * pentagonConst N lam E := by
+        rw [← Finset.sum_sub_distrib]
+        apply Finset.sum_congr rfl
+        intro x _
+        ring
+      rw [e1]
+      have e2 : (∑ x, (starRingEnd ℂ) (w x) * pentagonConst N lam E)
+          = (starRingEnd ℂ) (∑ x, w x) * pentagonConst N lam E := by
+        rw [← Finset.sum_mul, ← map_sum]
+      rw [e2]
+      ring
+    exact hsplit
+  -- Second term of `L_E`: Lemma 2.
+  have hterm2 : E y * crossCorr N w E (-y)
+      = ∑ x, (starRingEnd ℂ) (w x) * b N a x y * E x * E y := by
+    simp only [crossCorr, sub_neg_eq_add]
+    have hL := lemma2 N a m lam w E hw hE.1 hlam hm hunit y
+    calc E y * (∑ x, (starRingEnd ℂ) (w x) * E (x + y))
+        = E y * (∑ x, (starRingEnd ℂ) (w x) * b N a x y * E x) := by rw [hL]
+      _ = ∑ x, (starRingEnd ℂ) (w x) * b N a x y * E x * E y := by
+          rw [Finset.mul_sum]
+          apply Finset.sum_congr rfl
+          intro x _
+          ring
+  show linOp N m E (crossCorr N w E) y
+      = -pentagonConst N lam E * (starRingEnd ℂ) (∑ x, w x)
+  unfold linOp
+  rw [hterm1, hterm2]
+  ring
 
 /-- The linear system (dd′) (NOTES.md §F5): `L_E A = √N * E 0 ^ 2 * 1`.
-Verified: true-`A` residual ~1e-13. -/
+Verified: true-`A` residual ~1e-13.
+
+CORRECTION (step 4): the statement as written is missing hypotheses.
+The proof runs through the master formula with `w = E`, giving
+`L_E A = -C * conj (∑ E)`, and `∑ E = √N * λ * E 0` needs `m 0 = 1`
+(`sum_eigen`); the master formula itself needs `‖λ‖ = 1`,
+`∀ u, ‖m u‖ = 1` and `IsUnit (a : ZMod N)`. Without them the claimed
+identity does not follow (the `|λ|²` and `gcd (a, N)` factors in the
+`lemma2` computation survive). The repaired statement adds all four
+hypotheses; `E 0` real is NOT an extra hypothesis — it follows from the
+`E(0)` quadratic (`pentagon_E0_conj`). -/
 theorem linSys_dd (E : ZMod N → ℂ) (hE : IsPentagonSolution N a m lam E)
-    (y : ZMod N) :
+    (hm0 : m 0 = 1) (hlam : ‖lam‖ = 1) (hm : ∀ u, ‖m u‖ = 1)
+    (hunit : IsUnit (a : ZMod N)) (y : ZMod N) :
     linOp N m E (autocorr N E) y = sqrtNC N * E 0 ^ 2 := by
-  -- TODO (step 2): sum the pentagon over `x` with weight `conj (E x)`,
-  -- using `(F⁺ f) y = A (-y) / √N` for `f = |E| ^ 2` (NOTES.md §F5).
-  sorry
+  have hsqrt : sqrtNC N ≠ 0 := by
+    have h1 : Real.sqrt (N : ℝ) ≠ 0 :=
+      ne_of_gt (Real.sqrt_pos.mpr (by exact_mod_cast NeZero.pos N))
+    show ((Real.sqrt (N : ℝ) : ℂ)) ≠ 0
+    exact_mod_cast h1
+  have hMF := masterFormula N a m lam E E hE.1 hE hlam hm hunit y
+  have hsum := sum_eigen N a m lam E hE.1 hm0
+  have hE0c := pentagon_E0_conj N a m lam E hE
+  have hlam1 : lam * (starRingEnd ℂ) lam = 1 := mul_conj_eq_one_of_norm lam hlam
+  have hlam1' : (starRingEnd ℂ) lam * lam = 1 := by rw [mul_comm]; exact hlam1
+  have hC : pentagonConst N lam E = -lam * E 0 := rfl
+  show linOp N m E (crossCorr N E E) y = sqrtNC N * E 0 ^ 2
+  rw [hMF, hsum]
+  have hsqrtC : (starRingEnd ℂ) (sqrtNC N) = sqrtNC N := by
+    show (starRingEnd ℂ) ((Real.sqrt (N : ℝ) : ℂ)) = (Real.sqrt (N : ℝ) : ℂ)
+    simp
+  have hconj : (starRingEnd ℂ) (sqrtNC N * lam * E 0)
+      = sqrtNC N * (starRingEnd ℂ) lam * E 0 := by
+    rw [map_mul, map_mul, hE0c, hsqrtC]
+  rw [hconj, hC]
+  linear_combination (sqrtNC N * E 0 ^ 2) * hlam1'
 
 /-- One direction of the kernel description, proved from the master formula:
-if `w ∈ V_λ` and `∑ w = 0` then `A_w ∈ ker(L_E)`. -/
+if `w ∈ V_λ` and `∑ w = 0` then `A_w ∈ ker(L_E)`.
+
+CORRECTION (step 4): the statement as written is missing the hypotheses
+of the master formula (`‖λ‖ = 1`, `∀ u, ‖m u‖ = 1`,
+`IsUnit (a : ZMod N)`), which this proof runs through; without them the
+underlying Lemma 2 identity fails (see `lemma2` / `masterFormula`).
+The repaired statement adds those three hypotheses. -/
 theorem kernel_inclusion (w E : ZMod N → ℂ) (hw : IsEigen N a m lam w)
-    (hE : IsPentagonSolution N a m lam E) (hsum : ∑ x, w x = 0) :
+    (hE : IsPentagonSolution N a m lam E) (hsum : ∑ x, w x = 0)
+    (hlam : ‖lam‖ = 1) (hm : ∀ u, ‖m u‖ = 1) (hunit : IsUnit (a : ZMod N)) :
     ∀ y, linOp N m E (crossCorr N w E) y = 0 := by
   intro y
-  rw [masterFormula N a m lam w E hw hE y, hsum]
+  rw [masterFormula N a m lam w E hw hE hlam hm hunit y, hsum]
   simp
 
 /-- The map `w ↦ A_w` is injective on `V_λ` when `E` is a pentagon
@@ -886,27 +1263,201 @@ theorem crossCorr_injective (E : ZMod N → ℂ) (hE : IsPentagonSolution N a m 
 The unproved dimension statement (A), `dim ker(L_E) = n - 1`
 (`n = dim V_λ`), appears here ONLY as the hypothesis `hA`; (A) itself is
 never stated as a theorem in this file. The converse direction (every
-`A ∈ ker(L_E)` is some `A_w` with `∑ w = 0`) is numerically verified
-(~1e-14, `symmetry_proof2.py`) and is equivalent to (A); it is NOT proved
-here. The dichotomy "ker(L_E) is real iff E is unitary" (§G3/H3) is
-numerical plus proof sketch, not a theorem, and is not stated as one. -/
+`A ∈ ker(L_E)` is some `A_w` with `∑ w = 0`) is proved here (step 4) by
+dimension counting, under the added hypotheses `m 0 = 1`, `‖λ‖ = 1`,
+`∀ u, ‖m u‖ = 1` and `IsUnit (a : ZMod N)`. The dichotomy "ker(L_E) is real iff E is unitary" (§G3/H3) is
+numerical plus proof sketch, not a theorem, and is not stated as one.
+
+CORRECTION (step 4): the statement as written is missing hypotheses.
+The forward direction is dimension counting in `V_λ⁰` (needs
+`m 0 = 1` for `∑ E = √N * λ * E 0`, hence `∑ E ≠ 0`, hence the sum
+functional on `V_λ` is surjective), and both directions run through
+`kernel_inclusion`, which needs `‖λ‖ = 1`, `∀ u, ‖m u‖ = 1` and
+`IsUnit (a : ZMod N)` (see `kernel_inclusion`). The repaired statement
+adds all four hypotheses. -/
 theorem kernel_description_conditional (E : ZMod N → ℂ)
     (hE : IsPentagonSolution N a m lam E)
     (hA : Module.finrank ℂ (LinearMap.ker (LEMap N m E)) =
-      Module.finrank ℂ (VlamSubmodule N a m lam) - 1) :
+      Module.finrank ℂ (VlamSubmodule N a m lam) - 1)
+    (hm0 : m 0 = 1) (hlam : ‖lam‖ = 1) (hm : ∀ u, ‖m u‖ = 1)
+    (hunit : IsUnit (a : ZMod N)) :
     (∀ A, (∀ y, linOp N m E A y = 0) ↔
       ∃ w, IsEigen N a m lam w ∧ (∑ x, w x) = 0 ∧ A = crossCorr N w E) := by
   intro A
   constructor
   · intro hAker
-    -- TODO (step 2): dimension counting. The map `w ↦ A_w` is injective
-    -- (`crossCorr_injective`) with image in `ker(L_E)` of dimension
-    -- `n - 1` (`kernel_inclusion`); with the hypothesis `hA` the image is
-    -- all of `ker(L_E)`. This is the step equivalent to the unproved
-    -- dimension statement (A).
-    sorry
+    have hsqrt : sqrtNC N ≠ 0 := by
+      have h1 : Real.sqrt (N : ℝ) ≠ 0 :=
+        ne_of_gt (Real.sqrt_pos.mpr (by exact_mod_cast NeZero.pos N))
+      show ((Real.sqrt (N : ℝ) : ℂ)) ≠ 0
+      exact_mod_cast h1
+    have hEne := pentagon_E_ne_zero N a m lam E hE
+    have hlamne : lam ≠ 0 := by
+      intro h0
+      have hFE : fourierMinus N a E = 0 := by
+        funext u
+        rw [hE.1 u, h0]
+        simp
+      have h2 := congrFun (congrArg (fourierMinus N a) hFE) 0
+      rw [fourierMinus_apply_twice N a hunit E 0] at h2
+      simp [fourierMinus] at h2
+      exact hEne 0 h2
+    have hsumE : (∑ x, E x) ≠ 0 := by
+      rw [sum_eigen N a m lam E hE.1 hm0]
+      exact mul_ne_zero (mul_ne_zero hsqrt hlamne) (hEne 0)
+    -- `dim V_λ⁰ = dim V_λ - 1`: rank-nullity for the sum functional,
+    -- which is surjective because `∑ E ≠ 0`.
+    have hV0fin : Module.finrank ℂ (V0Submodule N a m lam)
+        = Module.finrank ℂ (VlamSubmodule N a m lam) - 1 := by
+      have hrn := LinearMap.finrank_range_add_finrank_ker (sumLinMap N a m lam)
+      have hrange : LinearMap.range (sumLinMap N a m lam) = ⊤ := by
+        rw [LinearMap.range_eq_top]
+        intro c
+        refine ⟨(c / ∑ x, E x) • ⟨E, hE.1⟩, ?_⟩
+        show sumLinMap N a m lam ((c / ∑ x, E x) • ⟨E, hE.1⟩) = c
+        rw [map_smul, smul_eq_mul]
+        show (c / ∑ x, E x) * (∑ x, E x) = c
+        exact div_mul_cancel₀ c hsumE
+      have hfinrange : Module.finrank ℂ (LinearMap.range (sumLinMap N a m lam)) = 1 := by
+        rw [hrange]
+        simp
+      have hker : Module.finrank ℂ (LinearMap.ker (sumLinMap N a m lam))
+          = Module.finrank ℂ (V0Submodule N a m lam) := rfl
+      omega
+    -- A basis of `V_λ⁰`; its cross-correlations are linearly independent
+    -- (the map `w ↦ A_w` is conjugate-linear and injective).
+    haveI : Module.Free ℂ (V0Submodule N a m lam) :=
+      Module.Free.of_basis (Module.Basis.ofVectorSpace ℂ (V0Submodule N a m lam))
+    set b := Module.finBasis ℂ (V0Submodule N a m lam) with hb
+    have hlin : LinearIndependent ℂ
+        (fun i => crossCorr N (b i).1.1 E) := by
+      rw [Fintype.linearIndependent_iff]
+      intro g hg i
+      have hsum0 : crossCorr N (∑ j, (starRingEnd ℂ) (g j) • (b j).1.1) E = 0 := by
+        rw [crossCorr_sum N Finset.univ (fun j => (starRingEnd ℂ) (g j))
+          (fun j => (b j).1.1) E]
+        have e : ∀ j, (starRingEnd ℂ) ((starRingEnd ℂ) (g j)) = g j := by
+          intro j
+          simp only [starRingEnd_apply, star_star]
+        simp only [e]
+        exact hg
+      have hwsum_eig : IsEigen N a m lam
+          (∑ j, (starRingEnd ℂ) (g j) • (b j).1.1) :=
+        (VlamSubmodule N a m lam).sum_mem
+          (fun j _ => (VlamSubmodule N a m lam).smul_mem _ (b j).1.2)
+      have hwinj : (∑ j, (starRingEnd ℂ) (g j) • (b j).1.1) = 0 := by
+        have hcc : crossCorr N (∑ j, (starRingEnd ℂ) (g j) • (b j).1.1) E
+            = crossCorr N (0 : ZMod N → ℂ) E := by
+          rw [crossCorr_zero]
+          exact hsum0
+        have hsub : (⟨∑ j, (starRingEnd ℂ) (g j) • (b j).1.1, hwsum_eig⟩
+            : {w // IsEigen N a m lam w})
+            = ⟨0, (VlamSubmodule N a m lam).zero_mem⟩ :=
+          crossCorr_injective N a m lam E hE hlam hm hcc
+        exact congrArg Subtype.val hsub
+      -- The double coercion `V₀ → V_λ → (ZMod N → ℂ)` is injective, so the
+      -- basis vectors stay independent after coercing; proved directly from
+      -- `b.linearIndependent` via `Subtype.ext`, avoiding `LinearIndependent.map'`
+      -- (whose subtype-composition unification loops in `whnf` here).
+      -- Proved via injectivity of `Finsupp.linearCombination` for `b`, rather
+      -- than via `Fintype.linearIndependent_iff.mp b.linearIndependent`: that
+      -- `.mp` fails to unify the iff's `AddCommGroup.toAddCommMonoid` instance
+      -- with the submodule's own `addCommMonoid` instance.
+      have hlinU : LinearIndependent ℂ (fun j => (b j).1.1) := by
+        rw [Fintype.linearIndependent_iff]
+        intro g hg i
+        have key : (∑ j, g j • (b j)) = 0 := by
+          apply Subtype.ext
+          apply Subtype.ext
+          simp only [Submodule.coe_sum, Submodule.coe_smul, Submodule.coe_zero]
+          exact hg
+        have hcomb : Finsupp.linearCombination ℂ (⇑b)
+            (∑ j, Finsupp.single j (g j)) = 0 := by
+          rw [map_sum]
+          simp only [Finsupp.linearCombination_single]
+          exact key
+        have hsing : (∑ j, Finsupp.single j (g j)) = 0 :=
+          b.linearIndependent (by rw [hcomb, map_zero])
+        have hgi : g i = 0 := by
+          have h := congrArg (fun f : Fin (Module.finrank ℂ ↥(V0Submodule N a m lam)) →₀ ℂ => f i) hsing
+          simp only [Finsupp.coe_finsetSum, Finset.sum_apply, Finsupp.single_apply,
+            Finset.sum_ite_eq', Finset.mem_univ, ite_true, Finsupp.zero_apply] at h
+          exact h
+        exact hgi
+      have hgi : (starRingEnd ℂ) (g i) = 0 :=
+        (Fintype.linearIndependent_iff.mp hlinU)
+          (fun j => (starRingEnd ℂ) (g j)) hwinj i
+      have hg0 : g i = 0 := by
+        have h := congrArg (starRingEnd ℂ) hgi
+        simpa only [starRingEnd_apply, star_star, map_zero] using h
+      exact hg0
+    -- The span of the `A_w` is the span of the basis cross-correlations.
+    have hSeq : crossCorrSpan N a m lam E
+        = Submodule.span ℂ (Set.range (fun i => crossCorr N (b i).1.1 E)) := by
+      apply le_antisymm
+      · rw [crossCorrSpan, Submodule.span_le]
+        rintro _ ⟨w, rfl⟩
+        show crossCorr N w.1.1 E ∈ Submodule.span ℂ
+          (Set.range (fun i => crossCorr N (b i).1.1 E))
+        have hwrep : w = ∑ i, b.repr w i • b i := (b.sum_repr w).symm
+        have hfun : w.1.1 = ∑ i, b.repr w i • (b i).1.1 := by
+          have h := congrArg (fun x : V0Submodule N a m lam => x.1.1) hwrep
+          rw [h]
+          simp only [Submodule.coe_sum, Submodule.coe_smul]
+        rw [hfun, crossCorr_sum N Finset.univ (fun i => b.repr w i)
+          (fun i => (b i).1.1) E]
+        apply Submodule.sum_mem
+        intro i _
+        apply Submodule.smul_mem
+        exact Submodule.subset_span ⟨i, rfl⟩
+      · rw [Submodule.span_le]
+        rintro _ ⟨i, rfl⟩
+        exact Submodule.subset_span ⟨(b i), rfl⟩
+    have hfinS : Module.finrank ℂ (crossCorrSpan N a m lam E)
+        = Module.finrank ℂ (V0Submodule N a m lam) := by
+      rw [hSeq, finrank_span_eq_card hlin]
+      simp
+    -- The span sits in `ker(L_E)` and has the same finrank as the kernel.
+    have hSle : crossCorrSpan N a m lam E ≤ LinearMap.ker (LEMap N m E) := by
+      rw [crossCorrSpan, Submodule.span_le]
+      rintro _ ⟨w, rfl⟩
+      show crossCorr N w.1.1 E ∈ LinearMap.ker (LEMap N m E)
+      rw [LinearMap.mem_ker]
+      funext y
+      show linOp N m E (crossCorr N w.1.1 E) y = 0
+      exact kernel_inclusion N a m lam w.1.1 E w.1.2 hE (by
+        have hw0 : sumLinMap N a m lam w.1 = 0 := w.2
+        exact hw0) hlam hm hunit y
+    have hSeqKer : crossCorrSpan N a m lam E = LinearMap.ker (LEMap N m E) := by
+      apply Submodule.eq_of_le_of_finrank_eq hSle
+      rw [hfinS, hV0fin, hA]
+    have hAmem : A ∈ crossCorrSpan N a m lam E := by
+      rw [hSeqKer, LinearMap.mem_ker]
+      funext y
+      show linOp N m E A y = 0
+      exact hAker y
+    -- Every element of the span is some `A_w` with `w ∈ V_λ⁰`.
+    refine Submodule.span_induction
+      (p := fun x _ => ∃ w, IsEigen N a m lam w ∧ (∑ x, w x) = 0 ∧ x = crossCorr N w E)
+      ?_ ?_ ?_ ?_ hAmem
+    · rintro x ⟨w, rfl⟩
+      exact ⟨w.1.1, w.1.2, by
+        have hw0 : sumLinMap N a m lam w.1 = 0 := w.2
+        exact hw0, rfl⟩
+    · exact ⟨0, (VlamSubmodule N a m lam).zero_mem, by simp, by rw [crossCorr_zero]⟩
+    · rintro x y _ _ ⟨w₁, hw₁, hs₁, rfl⟩ ⟨w₂, hw₂, hs₂, rfl⟩
+      refine ⟨w₁ + w₂, (VlamSubmodule N a m lam).add_mem hw₁ hw₂, ?_, ?_⟩
+      · simp only [Pi.add_apply]
+        rw [Finset.sum_add_distrib, hs₁, hs₂, add_zero]
+      · rw [crossCorr_add]
+    · rintro c x _ ⟨w, hw, hs, rfl⟩
+      refine ⟨(starRingEnd ℂ) c • w, (VlamSubmodule N a m lam).smul_mem _ hw, ?_, ?_⟩
+      · simp only [Pi.smul_apply, smul_eq_mul]
+        rw [← Finset.mul_sum, hs, mul_zero]
+      · rw [crossCorr_smul_conj]
+        simp
   · rintro ⟨w, hw, hsum, rfl⟩
-    exact kernel_inclusion N a m lam w E hw hE hsum
+    exact kernel_inclusion N a m lam w E hw hE hsum hlam hm hunit
 
 /-- `A_const = A_{κ̃ ρ E}` (NOTES.md §H4, PROVED in the notes — corrects
 §F5): `κ̃ ρ E ∈ V_λ` with `(κ̃ ρ E) 0 = E 0`, and by Lemma 1,
@@ -915,17 +1466,116 @@ and `√N * E 0 ^ 2` for `u = 0` by the pairing and the `E(0)` equation —
 exactly `(F⁻ A_const) u`. Consequence: `A_const` is in the affine solution
 space of (dd′) for ALL `E`, not only unitary `E`; §F5's claim
 "constant-`A` solves (dd′) iff `E` is unitary" used the wrong `Q`
-(it tested `Q_act = ∑ |E| ^ 2` instead of `Q_unit = E 0 ^ 2 + N - 1`). -/
+(it tested `Q_act = ∑ |E| ^ 2` instead of `Q_unit = E 0 ^ 2 + N - 1`).
+
+CORRECTION (step 4): the statement as written is missing hypotheses.
+Lemma R1 (`κ̃ ρ E ∈ V_λ`, `kappaRho_eigen`) needs `IsUnit (a : ZMod N)`
+for Fourier inversion, and `(κ̃ ρ E) 0 = E 0` (`kappaRho_zero`) needs
+`m 0 = 1` (plus `E 0` real from the quadratic). The repaired statement
+adds both hypotheses. -/
 theorem Aconst_eq_crossCorr_kappaRho (E : ZMod N → ℂ)
     (hE : IsPentagonSolution N a m lam E) (hlam : ‖lam‖ = 1)
-    (hm : ∀ u, ‖m u‖ = 1) :
+    (hm : ∀ u, ‖m u‖ = 1) (hm0 : m 0 = 1) (hunit : IsUnit (a : ZMod N)) :
     Aconst N E = crossCorr N (kappaRho N m E) E := by
-  -- TODO (step 2): via Lemma 1 (`fourier_crossCorr`) and the `E(0)`
-  -- equation; first show `κ̃ ρ E ∈ V_λ` with `(κ̃ ρ E) 0 = E 0`
-  -- (Lemma R1 in the notes), then compare `F⁻` of both sides and use
-  -- injectivity of `F⁻`. Verified numerically to ~1e-13 for all solutions,
-  -- real and unitary.
-  sorry
+  have hsqrt : sqrtNC N ≠ 0 := by
+    have h1 : Real.sqrt (N : ℝ) ≠ 0 :=
+      ne_of_gt (Real.sqrt_pos.mpr (by exact_mod_cast NeZero.pos N))
+    show ((Real.sqrt (N : ℝ) : ℂ)) ≠ 0
+    exact_mod_cast h1
+  have hq := hE.2.2.2
+  have hw := kappaRho_eigen N a m lam E hE hlam hm hunit
+  -- `F⁻` of the constant candidate: `√N` off `0`, `√N * E 0 ^ 2` at `0`.
+  have hFconst : ∀ u, fourierMinus N a (Aconst N E) u
+      = if u = 0 then sqrtNC N * E 0 ^ 2 else sqrtNC N := by
+    intro u
+    have hdecomp : ∀ x, Aconst N E x
+        = sqrtNC N * E 0
+          + (if x = 0 then E 0 ^ 2 + (N : ℂ) - 1 - sqrtNC N * E 0 else 0) := by
+      intro x
+      by_cases hx : x = 0
+      · subst hx
+        simp only [Aconst, ite_true]
+        ring
+      · simp only [Aconst, hx, ite_false, add_zero]
+    have hsum : (∑ x, Aconst N E x * b N a x (-u))
+        = sqrtNC N * E 0 * (∑ x, b N a x (-u))
+          + (E 0 ^ 2 + (N : ℂ) - 1 - sqrtNC N * E 0) := by
+      calc (∑ x, Aconst N E x * b N a x (-u))
+          = ∑ x, (sqrtNC N * E 0 * b N a x (-u)
+              + (if x = 0 then E 0 ^ 2 + (N : ℂ) - 1 - sqrtNC N * E 0 else 0)
+                * b N a x (-u)) := by
+            apply Finset.sum_congr rfl
+            intro x _
+            rw [hdecomp x]
+            ring
+        _ = (∑ x, sqrtNC N * E 0 * b N a x (-u))
+              + ∑ x, (if x = 0 then E 0 ^ 2 + (N : ℂ) - 1 - sqrtNC N * E 0 else 0)
+                * b N a x (-u) := Finset.sum_add_distrib
+        _ = sqrtNC N * E 0 * (∑ x, b N a x (-u))
+              + (E 0 ^ 2 + (N : ℂ) - 1 - sqrtNC N * E 0) := by
+            congr 1
+            · rw [Finset.mul_sum]
+            · have e1 : (∑ x, (if x = 0 then E 0 ^ 2 + (N : ℂ) - 1 - sqrtNC N * E 0
+                  else 0) * b N a x (-u))
+                = ∑ x, (if x = 0 then (E 0 ^ 2 + (N : ℂ) - 1 - sqrtNC N * E 0)
+                  * b N a x (-u) else 0) := by
+                apply Finset.sum_congr rfl
+                intro x _
+                rw [ite_mul, zero_mul]
+              rw [e1, Finset.sum_ite_eq', b_zero_left]
+              simp
+    have hN : (1 / sqrtNC N) * (N : ℂ) = sqrtNC N := by
+      have hNN : (N : ℂ) = sqrtNC N * sqrtNC N := by
+        have hpos : (0 : ℝ) ≤ (N : ℝ) := by positivity
+        show (N : ℂ) = (Real.sqrt (N : ℝ) : ℂ) * (Real.sqrt (N : ℝ) : ℂ)
+        rw [← Complex.ofReal_mul, Real.mul_self_sqrt hpos]
+        norm_cast
+      rw [hNN, ← mul_assoc, one_div_mul_cancel hsqrt, one_mul]
+    show (1 / sqrtNC N) * (∑ x, Aconst N E x * b N a x (-u))
+        = if u = 0 then sqrtNC N * E 0 ^ 2 else sqrtNC N
+    rw [hsum, sum_b N a hunit (-u)]
+    by_cases hu : u = 0
+    · subst hu
+      rw [if_pos (show -(0 : ZMod N) = 0 from neg_zero), if_pos rfl]
+      have hbr : sqrtNC N * E 0 * (N : ℂ)
+          + (E 0 ^ 2 + (N : ℂ) - 1 - sqrtNC N * E 0) = (N : ℂ) * E 0 ^ 2 := by
+        linear_combination (1 - (N : ℂ)) * hq
+      rw [hbr]
+      calc (1 / sqrtNC N) * ((N : ℂ) * E 0 ^ 2)
+          = ((1 / sqrtNC N) * (N : ℂ)) * E 0 ^ 2 := by ring
+        _ = sqrtNC N * E 0 ^ 2 := by rw [hN]
+    · rw [if_neg hu, if_neg (by intro h; exact hu (neg_eq_zero.mp h))]
+      have hD : E 0 ^ 2 + (N : ℂ) - 1 - sqrtNC N * E 0 = (N : ℂ) := by
+        linear_combination hq
+      rw [hD, mul_zero, zero_add]
+      exact hN
+  -- Compare the two Fourier transforms.
+  have hFeq : fourierMinus N a (Aconst N E)
+      = fourierMinus N a (crossCorr N (kappaRho N m E) E) := by
+    funext u
+    rw [fourier_crossCorr N a m lam (kappaRho N m E) E hw hE.1 hlam hm u]
+    have hconj : (starRingEnd ℂ) (kappaRho N m E (-u)) = m (-u) * E u := by
+      show (starRingEnd ℂ) ((m (-u))⁻¹ * (starRingEnd ℂ) (E (- -u))) = m (-u) * E u
+      rw [neg_neg, map_mul, map_inv₀, conj_eq_inv_of_norm (m (-u)) (hm (-u)),
+        inv_inv]
+      simp only [starRingEnd_apply, star_star]
+    rw [hconj, hFconst u]
+    by_cases hu : u = 0
+    · subst hu
+      rw [if_pos rfl, neg_zero, hm0]
+      ring
+    · rw [if_neg hu]
+      have hp := hE.2.2.1 (-u) (neg_ne_zero.mpr hu)
+      rw [neg_neg] at hp
+      have h1 : (m (-u) * E u) * E (-u) = 1 := by linear_combination hp
+      linear_combination (- sqrtNC N) * h1
+  -- Injectivity of `F⁻` finishes.
+  have h2 := congrArg (fourierMinus N a) hFeq
+  funext u
+  have h3 := congrFun h2 (-u)
+  rw [fourierMinus_apply_twice N a hunit _ (-u),
+    fourierMinus_apply_twice N a hunit _ (-u)] at h3
+  simpa using h3
 
 end ZaunerLemma2
 

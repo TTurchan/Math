@@ -201,11 +201,85 @@ file is byte-identical to its pre-pass state (md5 verified by coordinator).
   Draft push: after this log update (all Phase 1 files fresh-recompiled
   exit 0 by the coordinator; MarkerMachine unchanged).
 
-## Phase 2 — step-4 sorry-elimination pass (NOT STARTED)
+## Phase 2 — step-4 sorry-elimination pass (STARTED — Wave 1 launched 2026-12-09)
 
-Target: the remaining pool after Phase 1 (**166** sorries). Triage order: smallest-sorry /
-easiest-close files first (STEP2-TRIAGE.md, the five step-2 reports, BACKLOG.md,
-step3-progress.md blockers).
+Target: the remaining pool after Phase 1 (**166** sorries). Triage order:
+smallest-sorry / easiest-close files first (STEP2-TRIAGE.md, the five step-2
+reports, BACKLOG.md, step3-progress.md blockers).
+
+Wave 1 (4 workers, launched after the Phase 1 draft push 1bc42bf):
+- ZaunerLemma2 (4 sorries) — DONE, verified: all four closed, file sorries
+  4 → 0, thm 23 → 33. `masterFormula` proved with three added hypotheses
+  (‖lam‖ = 1, ∀ u, ‖m u‖ = 1, IsUnit (a : ZMod N)); `linSys_dd` proved
+  with four (adds `m 0 = 1`); `kernel_description_conditional` (forward)
+  proved with the same four; `Aconst_eq_crossCorr_kappaRho` proved with
+  two (`m 0 = 1`, IsUnit). Deliberate cascade: the PROVED theorem
+  `kernel_inclusion` also gained the three master-formula hypotheses (its
+  proof IS the master formula + ∑ w = 0; documented in-file with a
+  CORRECTION note). Coordinator verified: fresh compile exit 0 (only
+  if_pos/if_neg deprecation warnings); #print axioms on all five theorems
+  shows standard axioms only, no sorryAx. Also removed the worker's
+  leftover `set_option maxHeartbeats 6000000` (line 1262) and recompiled
+  exit 0 to confirm it was not load-bearing. Pitfalls recorded by the
+  worker: `LinearIndependent.map'` on subtype compositions loops in whnf
+  (avoid; prove coerced-basis independence directly via
+  `Finsupp.linearCombination` injectivity); `Fintype.linearIndependent_iff`
+  fails to unify on submodule-type bases (same root cause).
+- GraceDanielsson Theorem3 (2) + Lemma2 (1) + ConstantDiagonal (1) — DONE,
+  verified: all three files fresh-recompiled exit 0 by the coordinator, 0
+  sorries each (Lemma2 1 → 0, Theorem3 2 → 0, ConstantDiagonal 1 → 0).
+  `constant_diagonal` CLOSED true as stated (Givens-rotation strong
+  induction). `lemma2_i_imp_ii_WE`, `theorem3a`, `theorem3c` were FALSE as
+  stated, not merely unproved — counterexample (n = 3): the flat disk E of
+  radius 0.6 in the plane z = 0 sits inside the square simplex with
+  vertices (±1/√2, ±1/√2, 0) (inradius 1/√2 ≈ 0.707 > 0.6), so E ⊆ Δ ⊆ B³
+  with Δ degenerate, yet σ₁+σ₂+σ₃ = 1.2 > 1 = σ₀ and no Lorentz
+  decomposition exists (trace argument: 1.2 ≤ 1). The paper's degenerate-case
+  limit claim fails too (for ε < 0.2 no tetrahedron in (1+ε)B³ contains E),
+  so the VERIFICATION scaling repair is unsound for flat ellipsoids, and E
+  is in the interior of B³, so the interior hypothesis does not repair it.
+  Coordinator re-verified the arithmetic. Repairs (documented in-file):
+  `AffineIndependent ℝ v` added to the nesting existential in all three;
+  `lemma2_WE_iff` split into `lemma2_WE_imp_nesting` /
+  `lemma2_WE_of_nesting` (the iff as stated is false). **Consequence:
+  `grace_danielsson_theorem1` is itself FALSE as stated** (`EllipsoidNested`
+  allows degenerate simplices) and Theorem1.lean currently FAILS to compile
+  (exit 1, line 180 type mismatch, coordinator-verified). A repair worker
+  has been dispatched on Theorem1.lean only: restate theorem1 + theorem1_interior
+  with the same affine-independence existential and prove affine independence
+  of the constructed simplex vertices. Do NOT commit Theorem1.lean until that
+  repair lands and recompiles.
+- NewFields O3Failure (1) + TriSpacesAffine (1) + ConePatternF25 (1) — DONE,
+  verified: `tri_equiv_aff` CLOSED via two restatements (`Nonempty A.A`
+  required — as stated it was false, empty affine spaces with V = F and
+  V = F × F map to the same empty tri-space; universes identified to
+  `TriSpace.{u,v}` / `AffSpace.{u,v,v}`; empty-branch fallback V := PUnit).
+  File: sorries 1 → 0 (the inventory's `axiom=2` is a doc-comment false
+  positive — no `axiom` declarations; grep confirms). `o3_dichotomy`
+  BLOCKED, file unchanged — false as stated, both conjuncts (one-point
+  OrthoSpace satisfies O3 with card 1 but q^d = 2; `eqCoordOrthoSpace
+  (ZMod 3) 2` with d = 0 has card 9 and ¬O3 but q^0 = 1); even restated it
+  needs Lemma 2.2 + axioms (O5)–(O8) not in the `OrthoSpace` structure,
+  plus W3 Thm 1 and Lemma 2.3 (Zorn). `cone_base_census` BLOCKED, file
+  unchanged — false as stated (getD loophole); restated version needs a
+  Bool checker + 2,097,152-graph sweep, infeasible (core Lean cannot
+  synthesize `Decidable (IsConeBase as)` for a concrete 21-Bool list,
+  probe-confirmed; `native_decide` would materialise ~42M cons cells).
+  No unproved restatement applied to either blocked file.
+  Local commit `3bdfdfc` (S4S6 + TriSpacesAffine).
+- DLP S4S6 (3) — DONE, verified: `s6_certificate` CLOSED as stated
+  (ℚ(√119) factorisation identity, discharged by `linear_combination`);
+  `s4_tv_bound` CLOSED via restatement (finite sums + TV link as explicit
+  hypotheses; polynomial inequality now proved as `s4_poly_bound`);
+  `s6_tv_bound` BLOCKED — the minimal restatement is FALSE (machine-checked
+  counterexample `s6_tv_bound_moment_only_false`: four √45 terms, pr = 15;
+  coordinator re-verified the arithmetic). Root cause: a sign error in the
+  source proof (analysis-s6-bound.md Cor. 2): certificate coefficient
+  c ≈ +3.26×10⁻⁵ is positive, so the upper bound ΣX⁶ ≤ 30888·pr bounds
+  c·ΣX⁶ from above, not below. The exact-equality restatement is true and
+  provable but was NOT applied (it would abandon the uniform content of
+  Cor. 2). What it would take: an argument using joint attainability of
+  (S₄, S₆), or a different certificate with c ≤ 0. File: sorries 3 → 1.
 
 Known Phase 2 openings (from step-3 blockers + Phase 1 changes):
 - ZaunerLemma2: the new Fourier-inversion machinery may unlock `masterFormula`
@@ -236,4 +310,28 @@ Known Phase 2 openings (from step-3 blockers + Phase 1 changes):
   Phase 1 files gone clean: 3 newly clean (CollisionClassification,
   ExactRepair, SortAsymptotics) — 38 of 80 files clean overall (35 at step-3
   end + 3).
-- Local commits (step 4): `39855c6` (Phase 1, 4 files), `08b9737` (SortAsymptotics).
+- Local commits (step 4): `39855c6` (Phase 1, 4 files), `08b9737` (SortAsymptotics),
+  `3bdfdfc` (Wave 1: S4S6 + TriSpacesAffine).
+- Phase 2 Wave 1 COMPLETE: sorries closed 11
+  (S4S6 2, TriSpacesAffine 1, GraceDanielsson 4, ZaunerLemma2 4); files gone
+  clean 5 (TriSpacesAffine, Lemma2, Theorem3, ConstantDiagonal,
+  ZaunerLemma2 — 43 of 80 files clean overall). Blocked, documented:
+  `s6_tv_bound` (moment-only restatement false, machine-checked
+  counterexample in-file), `o3_dichotomy` (false as stated, both conjuncts,
+  worker-reported), `cone_base_census` (false as stated; restated version
+  infeasible). Pool: 166 → 155.
+  **Open item from Wave 1:** `grace_danielsson_theorem1` compiles exit 0
+  with 0 in-file sorries, but `#print axioms` shows it depends on `sorryAx`
+  (coordinator-verified twice on fresh copies). The worker's attributed
+  source is WRONG: `centred_decomp` itself is clean ([propext,
+  Classical.choice, Quot.sound]). The sorryAx enters through
+  `centred_decomp_linIndep` (the only helper in Theorem1.lean carrying it;
+  all other theorems in the file are clean). Coordinator checked every
+  named constant in its proof — all 20 Mathlib candidates, all 9 @[simp]
+  project lemmas, all simp-list names, no `sorry`/`admit` text in the
+  file, no @[simp] on the 6 sorry'd LorentzSVD theorems — all clean, so
+  the exact carrier is UNIDENTIFIED. Wave 2 priority: bisect
+  `centred_decomp_linIndep` by splitting it into standalone lemmas and
+  `#print axioms` each (the 6 sorry'd LorentzSVD theorems are
+  IsLorentz.inv/transpose, projMap_simplex/ellipsoid,
+  lorentzSVD_of_maps_interior, lorentzSingularValues_spec).

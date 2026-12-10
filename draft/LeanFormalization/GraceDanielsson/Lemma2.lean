@@ -1,6 +1,7 @@
 import LeanFormalization.GraceDanielsson.Basic
 import Mathlib.Algebra.BigOperators.Field
 import Mathlib.Analysis.Convex.Combination
+import Mathlib.LinearAlgebra.AffineSpace.FiniteDimensional
 
 open scoped Matrix
 
@@ -25,11 +26,12 @@ the `x_j`, so `π(W y)` is a convex combination of the `π(x_j)`.
 
 The proof of (i)⇒(ii) for `W_E` uses barycentric coordinates on the
 simplex: `λ_j (c + T u) = α_j + β_jᵀ u` with `α_j ≥ |β_j|`, and comparing
-coefficients gives `W_E = Σ (1, v_j) (α_j, β_j)ᵀ`. Barycentric
-coordinates on a general (possibly degenerate) simplex, and the
-limiting argument for the affinely dependent case, are not formalised
-here; the statement is recorded faithfully with a `sorry` and a
-proof sketch.
+coefficients gives `W_E = Σ (1, v_j) (α_j, β_j)ᵀ`. The barycentric
+coordinates are formalised in `barycentric_coeffs` below, for an
+affinely independent simplex. Affine independence is essential: the
+statement without it is false (see the counterexample in the
+docstring of `lemma2_i_imp_ii_WE`), and the paper's limiting
+argument for the affinely dependent case does not hold as written.
 -/
 
 namespace GraceDanielsson
@@ -131,6 +133,267 @@ theorem vecMulVec_mulVec_real (u v w : Fin (n + 1) → ℝ) :
   rw [Finset.sum_mul]
   exact Finset.sum_congr rfl fun j _ => by ring
 
+/-! ### Barycentric coordinates on a simplex -/
+
+/-- Weights for a point of the convex hull of `v`: if `v` is affinely
+independent, every point of `conv (range v)` is a convex combination
+of the `v j` with weights indexed by `j`. -/
+theorem exists_weights_of_mem_convexHull_range {k : ℕ}
+    {v : Fin (k + 1) → Fin n → ℝ} (hv : AffineIndependent ℝ v)
+    {x : Fin n → ℝ} (hx : x ∈ convexHull ℝ (Set.range v)) :
+    ∃ w : Fin (k + 1) → ℝ, (∀ j, 0 ≤ w j) ∧ ∑ j, w j = 1 ∧
+      x = ∑ j, w j • v j := by
+  have hvinj : Function.Injective v := hv.injective
+  have hrange : Set.range v = ↑(Finset.univ.image v) := by
+    rw [Finset.coe_image, Finset.coe_univ, Set.image_univ]
+  rw [hrange, Finset.convexHull_eq] at hx
+  obtain ⟨w, hw0, hwsum, hcm⟩ := hx
+  have hcm' : (Finset.univ.image v).centerMass w id
+      = ∑ y ∈ Finset.univ.image v, w y • y := by
+    simpa only [id_eq] using Finset.centerMass_eq_of_sum_1 _ id hwsum
+  rw [hcm'] at hcm
+  refine ⟨fun j => w (v j), fun j => hw0 _ (Finset.mem_image_of_mem v (Finset.mem_univ j)), ?_, ?_⟩
+  · have hsum : ∑ j, w (v j) = ∑ y ∈ Finset.univ.image v, w y := by
+      rw [Finset.sum_image]
+      intro a _ b _ hab
+      exact hvinj hab
+    rw [hsum, hwsum]
+  · rw [← hcm, Finset.sum_image]
+    intro a _ b _ hab
+    exact hvinj hab
+
+/-- The lifted vertices `(1, v j)` are linearly independent when the
+`v j` are affinely independent. -/
+theorem linearIndependent_coneVec_of_affineIndependent {k : ℕ}
+    {v : Fin (k + 1) → Fin n → ℝ} (hv : AffineIndependent ℝ v) :
+    LinearIndependent ℝ (fun j => (Fin.cons (1 : ℝ) (v j) : Fin (n + 1) → ℝ)) := by
+  rw [Fintype.linearIndependent_iff]
+  intro g hg
+  have hg0 : ∑ j, g j = 0 := by
+    have h := congrFun hg 0
+    simpa only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, Fin.cons_zero,
+      mul_one, Pi.zero_apply] using h
+  have hg1 : ∑ j, g j • v j = 0 := by
+    funext i
+    have h := congrFun hg i.succ
+    simpa only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, Fin.cons_succ,
+      Pi.zero_apply] using h
+  have h := (affineIndependent_iff (p := v)).mp hv Finset.univ g hg0 hg1
+  intro i
+  exact h i (Finset.mem_univ i)
+
+/-- The barycentric-coefficient lemma (paper §2, proof of Lemma 2,
+non-degenerate case): for an affinely independent simplex containing
+the ellipsoid `E = {c + T u : |u| ≤ 1}`, the barycentric coordinates
+`λ j (c + T u) = α j + (β j) ⬝ᵥ u` satisfy `α j ≥ |β j|` and the
+coefficient identities that give `W_E = Σ (1, v j) (α j, β j)ᵀ`. -/
+theorem barycentric_coeffs {m k : ℕ} {v : Fin (k + 1) → Fin n → ℝ}
+    (hv : AffineIndependent ℝ v)
+    {c : Fin n → ℝ} {T : Matrix (Fin n) (Fin m) ℝ}
+    (hE : ∀ u ∈ unitBall m, c + T *ᵥ u ∈ convexHull ℝ (Set.range v)) :
+    ∃ (α : Fin (k + 1) → ℝ) (β : Fin (k + 1) → Fin m → ℝ),
+      (∀ j, 0 ≤ α j) ∧
+      (∀ j, ∑ i, (β j i) ^ 2 ≤ (α j) ^ 2) ∧
+      (∑ j, α j = 1) ∧
+      (∑ j, α j • v j = c) ∧
+      (∀ i, ∑ j, β j i = 0) ∧
+      (∀ i i', ∑ j, v j i * β j i' = T i i') := by
+  classical
+  -- The lifted vertices, and the coordinate-evaluation formulas.
+  set V : Fin (k + 1) → Fin (n + 1) → ℝ :=
+    fun j => (Fin.cons (1 : ℝ) (v j) : Fin (n + 1) → ℝ) with hVdef
+  have hVlin : LinearIndependent ℝ V :=
+    linearIndependent_coneVec_of_affineIndependent n hv
+  have ev0 : ∀ a : Fin (k + 1) → ℝ, (∑ j, a j • V j) 0 = ∑ j, a j := by
+    intro a
+    simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, hVdef]
+    exact Finset.sum_congr rfl fun j _ => by rw [Fin.cons_zero, mul_one]
+  have evs : ∀ (a : Fin (k + 1) → ℝ) (i : Fin n),
+      (∑ j, a j • V j) i.succ = (∑ j, a j • v j) i := by
+    intro a i
+    simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul, hVdef]
+    exact Finset.sum_congr rfl fun j _ => by rw [Fin.cons_succ]
+  -- Uniqueness of coordinates.
+  have huniq : ∀ a b : Fin (k + 1) → ℝ,
+      (∑ j, a j • V j) = (∑ j, b j • V j) → a = b := by
+    intro a b hab
+    have hsub : (∑ j, (a j - b j) • V j) = 0 := by
+      have h1 : (∑ j, (a j - b j) • V j)
+          = ∑ j, (a j • V j - b j • V j) := by
+        exact Finset.sum_congr rfl fun j _ => sub_smul _ _ _
+      rw [h1, Finset.sum_sub_distrib, hab, sub_self]
+    have h0 := (Fintype.linearIndependent_iff (v := V)).mp hVlin _ hsub
+    funext j
+    exact sub_eq_zero.mp (h0 j)
+  -- The unit ball facts.
+  have h0mem : (0 : Fin m → ℝ) ∈ unitBall m := by
+    show ∑ i, ((0 : Fin m → ℝ) i) ^ 2 ≤ 1
+    simp
+  have hsinglemem : ∀ i : Fin m, Pi.single i (1 : ℝ) ∈ unitBall m := by
+    intro i
+    show ∑ i', (Pi.single i (1 : ℝ) i') ^ 2 ≤ (1 : ℝ)
+    rw [Finset.sum_eq_single i]
+    · simp
+    · intro i' _ hi'
+      rw [Pi.single_eq_of_ne hi']
+      simp
+    · simp
+  -- `α` from the weights of `c`.
+  have hc_mem : c ∈ convexHull ℝ (Set.range v) := by
+    have h := hE 0 h0mem
+    rwa [Matrix.mulVec_zero, add_zero] at h
+  obtain ⟨α, hα0, hαsum, hαc⟩ := exists_weights_of_mem_convexHull_range n hv hc_mem
+  have hAα : (∑ j, α j • V j) = (Fin.cons (1 : ℝ) c : Fin (n + 1) → ℝ) := by
+    funext i
+    rcases Fin.eq_zero_or_eq_succ i with rfl | ⟨i', rfl⟩
+    · rw [ev0, hαsum]; rfl
+    · rw [evs, hαc]; rfl
+  -- `β` from the weights of `c + T eᵢ`, shifted by `α`.
+  have hw : ∀ i' : Fin m, ∃ w : Fin (k + 1) → ℝ, (∀ j, 0 ≤ w j) ∧
+      ∑ j, w j = 1 ∧ c + T *ᵥ Pi.single i' (1 : ℝ) = ∑ j, w j • v j := by
+    intro i'
+    have hmem : c + T *ᵥ Pi.single i' (1 : ℝ) ∈ convexHull ℝ (Set.range v) :=
+      hE _ (hsinglemem i')
+    obtain ⟨w, hw0, hwsum, hwx⟩ := exists_weights_of_mem_convexHull_range n hv hmem
+    exact ⟨w, hw0, hwsum, hwx⟩
+  choose w hw0 hwsum hwx using hw
+  set β : Fin (k + 1) → Fin m → ℝ := fun j i' => w i' j - α j with hβdef
+  have hAβ : ∀ i' : Fin m, (∑ j, β j i' • V j)
+      = (Fin.cons (0 : ℝ) (T *ᵥ Pi.single i' (1 : ℝ)) : Fin (n + 1) → ℝ) := by
+    intro i'
+    have h1 : (∑ j, β j i' • V j)
+        = (∑ j, w i' j • V j) - (∑ j, α j • V j) := by
+      rw [← Finset.sum_sub_distrib]
+      exact Finset.sum_congr rfl fun j _ => by rw [hβdef]; exact sub_smul _ _ _
+    have h2 : (∑ j, w i' j • V j)
+        = (Fin.cons (1 : ℝ) (c + T *ᵥ Pi.single i' (1 : ℝ)) : Fin (n + 1) → ℝ) := by
+      funext i
+      rcases Fin.eq_zero_or_eq_succ i with rfl | ⟨i0, rfl⟩
+      · rw [ev0, hwsum i']; rfl
+      · rw [evs, ← hwx i']; rfl
+    rw [h1, h2, hAα]
+    funext i
+    rcases Fin.eq_zero_or_eq_succ i with rfl | ⟨i0, rfl⟩
+    · simp [Fin.cons_zero, Pi.sub_apply]
+    · simp [Fin.cons_succ, Pi.sub_apply]
+  -- Coefficient identities from the `0`-th and spatial coordinates.
+  have hβsum : ∀ i', ∑ j, β j i' = 0 := by
+    intro i'
+    have h := congrFun (hAβ i') 0
+    rw [ev0] at h
+    simpa only [Fin.cons_zero] using h
+  have hβT : ∀ i i', ∑ j, v j i * β j i' = T i i' := by
+    intro i i'
+    have h := congrFun (hAβ i') i.succ
+    rw [evs] at h
+    have hTe : (T *ᵥ Pi.single i' (1 : ℝ)) i = T i i' := by
+      rw [Matrix.mulVec_apply_eq_sum, Finset.sum_eq_single i']
+      · simp
+      · intro j _ hji
+        rw [Pi.single_eq_of_ne hji, mul_zero]
+      · simp
+    rw [Fin.cons_succ, hTe] at h
+    have hsum : (∑ j, β j i' • v j) i = ∑ j, v j i * β j i' := by
+      rw [Finset.sum_apply]
+      exact Finset.sum_congr rfl fun j _ => by rw [Pi.smul_apply, smul_eq_mul, mul_comm]
+    rw [hsum] at h
+    exact h
+  -- Nonnegativity of `α j + (β j) ⬝ᵥ u` for `u ∈ B^m`.
+  have hnonneg : ∀ u ∈ unitBall m, ∀ j, 0 ≤ α j + ∑ i', u i' * β j i' := by
+    intro u hu j
+    obtain ⟨wu, hwu0, hwusum, hwu⟩ := exists_weights_of_mem_convexHull_range n hv (hE u hu)
+    have hAwu : (∑ j, wu j • V j) = (Fin.cons (1 : ℝ) (c + T *ᵥ u) : Fin (n + 1) → ℝ) := by
+      funext i
+      rcases Fin.eq_zero_or_eq_succ i with rfl | ⟨i0, rfl⟩
+      · rw [ev0, hwusum]; rfl
+      · rw [evs, ← hwu]; rfl
+    have hAcomb : (∑ j, (α j + ∑ i', u i' * β j i') • V j)
+        = (Fin.cons (1 : ℝ) (c + T *ᵥ u) : Fin (n + 1) → ℝ) := by
+      funext i
+      rcases Fin.eq_zero_or_eq_succ i with rfl | ⟨i0, rfl⟩
+      · rw [ev0]
+        have h1 : ∑ j, (α j + ∑ i', u i' * β j i')
+            = (∑ j, α j) + ∑ i', u i' * (∑ j, β j i') := by
+          rw [Finset.sum_add_distrib]
+          congr 1
+          rw [Finset.sum_comm]
+          refine Finset.sum_congr rfl fun i' _ => ?_
+          rw [Finset.mul_sum]
+        rw [h1, hαsum]
+        simp [hβsum]
+      · rw [evs]
+        have h1 : (∑ j, (α j + ∑ i', u i' * β j i') • v j) i0
+            = (∑ j, α j • v j) i0 + (T *ᵥ u) i0 := by
+          have h2 : ∑ j, (α j + ∑ i', u i' * β j i') * v j i0
+              = (∑ j, α j * v j i0) + ∑ i', u i' * (∑ j, β j i' * v j i0) := by
+            simp only [add_mul, Finset.sum_add_distrib, Finset.sum_mul]
+            congr 1
+            rw [Finset.sum_comm]
+            refine Finset.sum_congr rfl fun i' _ => ?_
+            rw [Finset.mul_sum]
+            refine Finset.sum_congr rfl fun j _ => ?_
+            ring
+          have h3 : ∀ i', (∑ j, β j i' * v j i0) = T i0 i' := by
+            intro i'
+            rw [← hβT i0 i']
+            exact Finset.sum_congr rfl fun j _ => by rw [mul_comm]
+          rw [Finset.sum_apply, Finset.sum_apply]
+          simp only [Pi.smul_apply, smul_eq_mul]
+          have h4 : ∑ i', u i' * (∑ j, β j i' * v j i0)
+              = ∑ i', u i' * T i0 i' :=
+            Finset.sum_congr rfl fun i' _ => by rw [h3 i']
+          rw [h2, h4, Matrix.mulVec_apply_eq_sum]
+          congr 1
+          exact Finset.sum_congr rfl fun i' _ => mul_comm _ _
+        rw [h1, hαc]
+        simp [Pi.add_apply]
+    have hwu_eq : wu = fun j => α j + ∑ i', u i' * β j i' :=
+      huniq _ _ (by rw [hAwu, hAcomb])
+    have hge := hwu0 j
+    rw [hwu_eq] at hge
+    exact hge
+  -- `α j ≥ |β j|`, hence the Lorentz-cone inequality.
+  have hcone : ∀ j, ∑ i, (β j i) ^ 2 ≤ (α j) ^ 2 := by
+    intro j
+    by_cases hβ0 : (fun i => β j i) = 0
+    · have h1 : ∀ i, β j i = 0 := fun i => congrFun hβ0 i
+      simp only [h1, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow, Finset.sum_const_zero]
+      exact sq_nonneg _
+    · have hpos : 0 < ∑ i, (β j i) ^ 2 := by
+        have hne : ∃ i, β j i ≠ 0 := by
+          by_contra hcon
+          simp only [not_exists, not_not] at hcon
+          exact hβ0 (funext hcon)
+        obtain ⟨i0, hi0⟩ := hne
+        apply Finset.sum_pos' (fun i _ => sq_nonneg (β j i))
+        exact ⟨i0, Finset.mem_univ i0, by positivity⟩
+      set s := Real.sqrt (∑ i, (β j i) ^ 2) with hsdef
+      have hspos : 0 < s := Real.sqrt_pos.mpr hpos
+      have hs2 : s ^ 2 = ∑ i, (β j i) ^ 2 := Real.sq_sqrt (le_of_lt hpos)
+      set u : Fin m → ℝ := fun i => -(β j i) / s with hudef
+      have hsne : s ≠ 0 := ne_of_gt hspos
+      have humem : u ∈ unitBall m := by
+        show ∑ i, (u i) ^ 2 ≤ 1
+        have h1 : ∑ i, (u i) ^ 2 = (∑ i, (β j i) ^ 2) / s ^ 2 := by
+          rw [Finset.sum_div]
+          exact Finset.sum_congr rfl fun i _ => by
+            show (-(β j i) / s) ^ 2 = (β j i) ^ 2 / s ^ 2
+            rw [neg_div, neg_sq, div_pow]
+        rw [h1, hs2, div_self (ne_of_gt hpos)]
+      have hge := hnonneg u humem j
+      have hdot : ∑ i', u i' * β j i' = -s := by
+        have h1 : ∀ i', u i' * β j i' = -((β j i') ^ 2) / s := by
+          intro i'
+          show (-(β j i') / s) * β j i' = -((β j i') ^ 2) / s
+          rw [neg_div, neg_mul, div_mul_eq_mul_div, ← pow_two, neg_div]
+        rw [Finset.sum_congr rfl (fun i' _ => h1 i'), ← Finset.sum_div,
+          Finset.sum_neg_distrib, ← hs2, neg_div, pow_two,
+          mul_div_cancel_left₀ _ hsne]
+      have hle : s ≤ α j := by linarith
+      rw [← hs2, pow_two, pow_two]
+      exact mul_le_mul hle hle hspos.le (le_trans hspos.le hle)
+  exact ⟨α, β, hα0, hcone, hαsum, hαc.symm, hβsum, hβT⟩
+
 /-! ### Lemma 2 -/
 
 /-- Lemma 2, direction (ii)⇒(i) (paper §2): if `W` is a finite sum of
@@ -217,12 +480,30 @@ theorem lemma2_ii_imp_i {k : ℕ} {W : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ}
     · exact convex_unitBall n
 
 /-- Lemma 2, direction (i)⇒(ii), for `W = W_E` (paper §2): if the
-ellipsoid `E` is contained in a simplex `Δ` with `k + 1` vertices
-inside `Bⁿ`, then `W_E` admits a Lorentz decomposition with `k + 1`
-terms.
+ellipsoid `E` is contained in a simplex `Δ` with `k + 1` *affinely
+independent* vertices inside `Bⁿ`, then `W_E` admits a Lorentz
+decomposition with `k + 1` terms.
 
-Proof sketch (paper §2, not formalised): let `Δ = conv{v₀, …, v_k}`.
-If the `v_j` are affinely independent, their barycentric coordinates
+Affine independence is essential, and the statement as the paper
+writes it (without it) is FALSE. Counterexample: `n = 3`, `E` the
+flat disk of radius `0.6` in the plane `z = 0` (`c = 0`,
+`T = diag (0.6, 0.6, 0)`), and `Δ` the square with vertices
+`(±1/√2, ±1/√2, 0)`. Then `E ⊆ Δ ⊆ B³`, the Lorentz singular values
+are `σ = (1, 0.6, 0.6, 0)`, but no Lorentz decomposition of `W_E`
+exists: the trace argument of Theorem 3(c) would give
+`0.6 + 0.6 + 0 = Σᵢ (W_E)ᵢᵢ = Σⱼ x⃗ⱼ ⬝ᵥ y⃗ⱼ ≤ Σⱼ xⱼ₀ yⱼ₀ = (W_E)₀₀
+= 1`, a contradiction. So the paper's degenerate-case claim — that
+`Δ` is a limit of nondegenerate simplices in `(1+ε)Bⁿ` containing
+`E` — fails here: for `ε < 0.2` no tetrahedron in `(1+ε)B³` contains
+`E` (the same trace bound, with vertices of norm `≤ 1+ε`, gives
+`1.2 ≤ 1+ε`). The paper itself notes the conclusion fails for
+polytopes with more than `n+1` vertices (the octahedron example,
+§3); the same failure occurs with exactly `n+1` affinely dependent
+vertices and a flat ellipsoid. With affine independence the
+barycentric-coordinate argument (`barycentric_coeffs` above) is
+correct, and this is the version Theorem 3(c) uses.
+
+Proof: let `Δ = conv{v₀, …, v_k}`. The barycentric coordinates
 `λ_j(x)` are affine functions on `aff Δ`, so
 `λ_j(c + T u) = α_j + β_jᵀ u` for some `α_j ∈ ℝ`, `β_j ∈ ℝⁿ`.
 Nonnegativity of `λ_j` on `|u| ≤ 1` gives `α_j ≥ |β_j|`. Comparing
@@ -230,18 +511,59 @@ coefficients in `c + T u = Σ_j (α_j + β_jᵀ u) v_j` and `Σ_j λ_j = 1`
 gives `Σ_j α_j = 1`, `Σ_j β_j = 0`, `Σ_j α_j v_j = c` and
 `Σ_j v_j β_jᵀ = T`. These identities say exactly that
 `W_E = Σ_j (1, v_j) (α_j, β_j)ᵀ`, and `(1, v_j) ∈ L` (since
-`v_j ∈ Δ ⊆ Bⁿ`) and `(α_j, β_j) ∈ L` (since `α_j ≥ |β_j|`).
-If the `v_j` are affinely dependent, `Δ` is a limit of nondegenerate
-simplices in `(1 + ε) Bⁿ` containing `E`; the corresponding
-decompositions have bounded terms (the `α_j` sum to `1`), so a
-convergent subsequence gives the decomposition for `Δ`.
-Formalising this requires barycentric coordinates on simplices and a
-compactness/limit argument, which are not attempted here. -/
+`v_j ∈ Δ ⊆ Bⁿ`) and `(α_j, β_j) ∈ L` (since `α_j ≥ |β_j|`). -/
 theorem lemma2_i_imp_ii_WE {k : ℕ} {c : Fin n → ℝ} {T : Matrix (Fin n) (Fin n) ℝ}
-    (h : ∃ v : Fin (k + 1) → Fin n → ℝ,
+    (h : ∃ v : Fin (k + 1) → Fin n → ℝ, AffineIndependent ℝ v ∧
       Nesting n (Ellipsoid n c T) (SimplexGen n k v)) :
     HasLorentzDecomp n k (WE n c T) := by
-  sorry
+  obtain ⟨v, hv, hEΔ, hΔB⟩ := h
+  have hE : ∀ u ∈ unitBall n, c + T *ᵥ u ∈ convexHull ℝ (Set.range v) := by
+    intro u hu
+    exact hEΔ ⟨u, hu, rfl⟩
+  obtain ⟨α, β, hα0, hcone, hαsum, hαc, hβsum, hβT⟩ :=
+    barycentric_coeffs n hv hE
+  refine ⟨fun j => (Fin.cons (1 : ℝ) (v j) : Fin (n + 1) → ℝ),
+    fun j => (Fin.cons (α j) (β j) : Fin (n + 1) → ℝ), ?_, ?_, ?_⟩
+  · intro j
+    have hvj : v j ∈ unitBall n := by
+      apply hΔB
+      exact subset_convexHull ℝ _ (Set.mem_range_self j)
+    constructor
+    · simp
+    · show ∑ i : Fin n, ((Fin.cons (1 : ℝ) (v j) : Fin (n + 1) → ℝ) i.succ) ^ 2 ≤ (1 : ℝ) ^ 2
+      simp only [Fin.cons_succ]
+      have := hvj
+      show ∑ i : Fin n, (v j i) ^ 2 ≤ (1 : ℝ) ^ 2
+      rw [one_pow]
+      exact hvj
+  · intro j
+    constructor
+    · exact hα0 j
+    · show ∑ i : Fin n, ((Fin.cons (α j) (β j) : Fin (n + 1) → ℝ) i.succ) ^ 2 ≤ (α j) ^ 2
+      simp only [Fin.cons_succ]
+      exact hcone j
+  · ext i j'
+    rw [Matrix.sum_apply]
+    rcases Fin.eq_zero_or_eq_succ i with rfl | ⟨i, rfl⟩ <;>
+      rcases Fin.eq_zero_or_eq_succ j' with rfl | ⟨j', rfl⟩
+    · rw [WE_apply_zero_zero]
+      simp only [Matrix.vecMulVec_apply, Fin.cons_zero, one_mul]
+      exact hαsum.symm
+    · rw [WE_apply_zero_succ]
+      simp only [Matrix.vecMulVec_apply, Fin.cons_zero, Fin.cons_succ, one_mul]
+      exact (hβsum j').symm
+    · rw [WE_apply_succ_zero]
+      have hsum : (∑ j, (Fin.cons (1 : ℝ) (v j) : Fin (n + 1) → ℝ) i.succ *
+            (Fin.cons (α j) (β j) : Fin (n + 1) → ℝ) 0)
+          = (∑ j, α j • v j) i := by
+        rw [Finset.sum_apply]
+        exact Finset.sum_congr rfl fun j _ => by
+          rw [Pi.smul_apply, smul_eq_mul, Fin.cons_zero, Fin.cons_succ, mul_comm]
+      simp only [Matrix.vecMulVec_apply]
+      rw [hsum, hαc]
+    · rw [WE_apply_succ_succ]
+      simp only [Matrix.vecMulVec_apply, Fin.cons_succ]
+      exact (hβT i j').symm
 
 /-! ### The matrix `W_E` acting on vectors -/
 
@@ -303,24 +625,33 @@ theorem steeringSet_WE {c : Fin n → ℝ} {T : Matrix (Fin n) (Fin n) ℝ} :
       rw [WE_mulVec_succ, WE_mulVec_zero, Pi.add_apply]
       simp
 
-/-- Lemma 2 for `W_E`, both directions combined: nesting of `E` in a
-`(k+1)`-vertex simplex inside `Bⁿ` is equivalent to a Lorentz
-decomposition of `W_E` with `k + 1` terms, whenever `W_E` maps
-`L ∖ {0}` into itself (which is the case exactly when `E ⊆ Bⁿ`,
-paper §2). The (i)⇒(ii) direction is the `sorry` in
-`lemma2_i_imp_ii_WE` above. -/
-theorem lemma2_WE_iff {k : ℕ} {c : Fin n → ℝ} {T : Matrix (Fin n) (Fin n) ℝ}
+/-- Lemma 2 for `W_E`, direction (ii)⇒(i): a Lorentz decomposition of
+`W_E` with `k + 1` terms gives a simplex with `k + 1` vertices with
+`E ⊆ Δ ⊆ Bⁿ`, whenever `W_E` maps `L ∖ {0}` into itself (which is the
+case exactly when `E ⊆ Bⁿ`, paper §2). -/
+theorem lemma2_WE_imp_nesting {k : ℕ} {c : Fin n → ℝ} {T : Matrix (Fin n) (Fin n) ℝ}
     (hW : ∀ y ∈ LorentzCone n, y ≠ 0 →
-      WE n c T *ᵥ y ∈ LorentzCone n ∧ WE n c T *ᵥ y ≠ 0) :
-    HasLorentzDecomp n k (WE n c T) ↔
-      ∃ v : Fin (k + 1) → Fin n → ℝ,
-        Nesting n (Ellipsoid n c T) (SimplexGen n k v) := by
-  constructor
-  · intro hdec
-    obtain ⟨v, hnest⟩ := lemma2_ii_imp_i n hW hdec
-    rw [steeringSet_WE n] at hnest
-    exact ⟨v, hnest⟩
-  · intro hnest
-    exact lemma2_i_imp_ii_WE n hnest
+      WE n c T *ᵥ y ∈ LorentzCone n ∧ WE n c T *ᵥ y ≠ 0)
+    (hdec : HasLorentzDecomp n k (WE n c T)) :
+    ∃ v : Fin (k + 1) → Fin n → ℝ,
+      Nesting n (Ellipsoid n c T) (SimplexGen n k v) := by
+  obtain ⟨v, hnest⟩ := lemma2_ii_imp_i n hW hdec
+  rw [steeringSet_WE n] at hnest
+  exact ⟨v, hnest⟩
+
+/-- Lemma 2 for `W_E`, direction (i)⇒(ii): nesting of `E` in a
+`(k+1)`-vertex simplex with affinely independent vertices inside `Bⁿ`
+gives a Lorentz decomposition of `W_E` with `k + 1` terms.
+
+The two directions do NOT combine into an iff as the paper states
+it: the (i)⇒(ii) direction is false without affine independence
+(see the counterexample in the docstring of `lemma2_i_imp_ii_WE`),
+while the (ii)⇒(i) direction produces a simplex whose vertices need
+not be affinely independent. -/
+theorem lemma2_WE_of_nesting {k : ℕ} {c : Fin n → ℝ} {T : Matrix (Fin n) (Fin n) ℝ}
+    (hnest : ∃ v : Fin (k + 1) → Fin n → ℝ, AffineIndependent ℝ v ∧
+      Nesting n (Ellipsoid n c T) (SimplexGen n k v)) :
+    HasLorentzDecomp n k (WE n c T) :=
+  lemma2_i_imp_ii_WE n hnest
 
 end GraceDanielsson
