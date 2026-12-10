@@ -1785,3 +1785,137 @@ Second passes, targeted:
   is found, leave the file untouched and report the finding. Do
   NOT apply the exact-equality restatement (coordinator decision,
   Wave 12).
+
+Draft push after Wave 12: commit 3d2a5466 (manifest 99/99
+verified before push, remote HEAD confirmed). Wave 13 launched.
+
+- DLP FourTwirl (1) — DONE, verified: 1 closed, 1 → 0, FILE
+  FULLY CLEAN (29 theorems). Fresh recompile exit 0 by
+  coordinator via `lake env lean` (zero sorry warnings, zero
+  errors — confirmed by a direct rerun capturing Lean's own exit
+  code, after a first check's EXIT:1 turned out to be a grep
+  artifact: grep found no "sorry"/"error" lines). `#print
+  axioms` on `thmS3_axis` (olean freshly rebuilt first):
+  standard axioms only, no `sorryAx`. Only `FourTwirl.lean`
+  touched (+64/−10); no new sorry/admit/axiom. **Recovering
+  choice found and proved:** the sharper point (θ, t, K) =
+  (0.145, 0.495, 29) with the exact (ρ, η) from
+  `axis_rho_eta_limits` gives g ≈ 0.14123506 (vs 0.11738789 at
+  the old point), c = θ^{3/2}/(2√(3.6K)) ≈ 0.002702 ≥ 0.00267,
+  and g − 2/29 ≈ 0.0722695 ≥ 0.0674 — margin 0.0049, not a
+  rounding artifact. (The continuous optimum is ≈ 0.07389 at
+  (0.145, 0.494, K ≈ 29.8); the clean integer-K point captures
+  nearly all of it.) `thmS3_axis` restated in the file's
+  established conditional style, conclusion `liminf ≥ 0.0674`
+  UNCHANGED: the false `hg` equality is gone; new hypotheses
+  are `_hρ`/`_hη` (exact π-expressions, conditional on Lemma E +
+  Weingarten), `hlink` (eventual link, Y_b cost 2/29) and `hub`.
+  The Cantelli numerics 0.14 ≤ g at the new point are PROVED
+  in-file from `axis_rho_eta_limits` (worst case over the ρ, η
+  intervals: g ≥ 0.1412294 > 0.14), not assumed; the assembly is
+  the neighbours' `le_liminf_of_le` pattern. `thmS3_hg_false`
+  kept as the record of the old rounding. COORDINATOR
+  VERIFICATION: the c-bound arithmetic re-checked in Python
+  (0.145³ = 0.003048625 > 0.002977029 = (2·0.00267)²·3.6·29;
+  c ≈ 0.0027019 ≥ 0.00267; g − 2/29 ≈ 0.0722695); the worst-case
+  g bound re-checked (0.1296/(0.138987+0.1296) −
+  0.083626/0.495² ≈ 0.1412294 ≥ 0.14; 0.14 − 2/29 ≈ 0.0710345 ≥
+  0.0674). Remaining conditional content: `hlink` (Y_b bound,
+  Cantelli.lean, convergence (ρ(p), η(p)) → (ρ, η)) and
+  `_hρ`/`_hη` (Lemma E). No Lemma M used.
+
+- SchanuelZauner RoyEquivalences (5) — DONE, verified:
+  0 closed, 5 → 5, file untouched (git clean). Valiant's lemma
+  (`polynomial_eq_det_of_linear_matrix`, the 5th sorry) is NOT
+  FEASIBLE in this pass. Assessment: its proof structure
+  (Dasgupta §4C, Lemmas 4.14 + 4.15) is mathematically clean,
+  and one key piece already exists in Mathlib —
+  `Matrix.det_fromBlocks_one₁₁` (`SchurComplement.lean`) gives
+  Lemma 4.15 almost for free (det `[[I, B], [-A, 0]] =
+  det (A * B)`). Obstruction: Mathlib has no monomial-division
+  lemma giving P = P(0) + Σₖ Xₖ·Rₖ with deg Rₖ ≤ deg P − 1
+  over an arbitrary commutative ring (pderiv carries
+  multiplicity factors that cannot be divided out), so Lemma
+  4.14's rectangular factorization plus the strengthened matrix
+  induction with growing block sizes is a multi-hundred-line
+  formalization that cannot be completed and compile-verified
+  in a single pass. What that build would require, for the
+  record: (1) a `divByVar` construction via `Finsupp` support
+  sums with coefficient-level proofs and degree bounds; (2) the
+  rectangular factorization M = A·B with A over
+  `Fin m × Fin (m + n·m)` and Fin-index sum-splitting to prove
+  A·B = M; (3) the strengthened induction T(d) over square
+  matrices (not just polynomials) with `Fin r ⊕ Fin m` ↔
+  `Fin (r+m)` transport at each step. The four
+  Schanuel-equivalent sorries were not touched. No fresh compile
+  run (file untouched; its header marks it an uncompiled draft).
+
+- DLP S4S6 (1) — DONE, verified: 0 closed, 1 → 1, file
+  untouched (git clean). Certificate search: NO WORKING
+  CERTIFICATE EXISTS — proved exactly, not just numerically.
+  Analytic obstruction: the file's own counterexample
+  (`s6_tv_bound_moment_only_false`: four terms equal to √45,
+  pr = 15) has moments exactly (12, 540, 24300)·pr and mean
+  |X|/pr = 4√5/5 ≈ 1.78885. For any certificate q(t) = at² +
+  bt⁴ + ct⁶ with q(t) ≤ t on [0, 9], pointwise summation gives
+  12a + 540b + 24300c ≤ 4√5/5. If c ≤ 0, then 12a + 540b +
+  30888c ≤ 12a + 540b + 24300c ≤ 4√5/5 ≈ 1.78885 — but the
+  target is 244/615 + 3456√119/24395 ≈ 1.94217. Shortfall:
+  0.15331 in the moment combination (0.02555 in TV: best
+  possible 0.29814 vs target 0.32369). This holds regardless of
+  the sign of b, since S₄ is exact in the counterexample.
+  Numerical confirmation (scipy/HiGHS LP, 1801-point grid incl.
+  √45): maximising 12a + 540b + 30888c subject to q(t) ≤ t on
+  the grid and c ≤ 0 gives optimum 1.78885438 = 4√5/5 exactly,
+  at (a, b, c) ≈ (0.22366, −0.00166, 0) — the optimum uses c = 0
+  and is attained by the √45 point mass; imposing b ≤ 0 as well
+  gives the identical optimum. COORDINATOR VERIFICATION: the
+  numbers re-checked in Python (4√5/5 ≈ 1.78885438; target ≈
+  1.94216748; shortfall ≈ 0.15331; TV best ≈ 0.29814 vs target ≈
+  0.32369), and the analytic argument checked step by step (the
+  S₄-exactness point is what makes it independent of b's sign).
+  Consequence: the moment-only route to Corollary 2 via a c ≤ 0
+  certificate is CLOSED. Any proof of the 0.32369 bound must use
+  joint attainability / actual-pair structure beyond the three
+  moment caps (or a certificate form outside at² + bt⁴ + ct⁶).
+  The exact-equality restatement stays unapplied (coordinator
+  decision, Wave 12).
+
+## Phase 2 — Wave 13 COMPLETE (pool 115 → 114)
+
+Wave 13 closed 1 sorry (FourTwirl 1, RoyEquivalences 0,
+S4S6 0). Files gone clean: FourTwirl (47 of 80 clean overall).
+Inventory verified 2026-12-10: total 114. Largest remaining:
+DLP FFSChar2 12, RSDegree2 9, NovoKrylov 7, OneMode 6,
+WignerRigidity 6, RSSymmetric 6, DLPAC0 6, RoyEquivalences 5,
+CopER7 5, LStar 5.
+
+## Phase 2 — Wave 14 (launched 2026-12-10, after the Wave 13 draft push)
+
+Second passes, targeted:
+- SchanuelZauner RoyEquivalences (5) — Valiant's lemma
+  infrastructure, piece (1) of the Wave 13 build plan: attempt
+  the `divByVar` monomial-division lemma as a proved standalone
+  lemma (P = P(0) + Σₖ Xₖ·Rₖ with deg Rₖ ≤ deg P − 1 over an
+  arbitrary commutative ring, via `Finsupp` support sums with
+  coefficient-level proofs and degree bounds). Land the lemma
+  only; do NOT touch the Valiant sorry itself or the four
+  Schanuel-equivalent sorries. If it does not prove out, leave
+  the file untouched and report the obstruction.
+- SchanuelZauner ZaunerRouteANegatives (3) — `k_trace_fifth`:
+  the Wave 8 flag says it carries no `‖λ‖ = 1` / `‖m u‖ = 1`
+  hypotheses, so a future repair may need those added. Attempt
+  the repair (add the norm hypotheses) and the proof, using the
+  Fourier-orthogonality tools now in `ZaunerLemma2`; the R3
+  formula and iterated-pentagon reduction are still not built,
+  so if they block the proof, leave the sorry and report the
+  precise obstruction. Do not touch the other two sorries unless
+  a proof falls out of the same work.
+- Meyniel CopER11 (4) — restate `copNumberER11` with the
+  `hWinImplies` hypothesis (Wave 7: adding it would make the
+  theorem closable via `er11LowerBound` + `er11UpperBound` once
+  the three per-category facts are proved) and prove the
+  restated version, documenting the repair in-file. The three
+  per-category sorries stay; the count should go 4 → 3. If the
+  restatement does not prove out, leave the file untouched and
+  report the obstruction.

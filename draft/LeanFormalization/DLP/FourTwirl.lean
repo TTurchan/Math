@@ -209,21 +209,75 @@ theorem axis_rho_eta_limits :
    p ≡ 1 mod 3); the hypotheses are the proved (rho, eta) limits,
    the Cantelli bound from Cantelli.lean, and the Y_b bound. -/
 
-/- The `hg` hypothesis below is a rounding, not an identity (step 4):
-   the true value is g = 7142719126/60847151547 ≈ 0.11738789 ≠ 0.1174.
-   The theorem as stated is therefore vacuously true, not false, so its
-   statement is left unchanged; the intended content is blocked on the
-   Cantelli bound from Cantelli.lean, convergence (ρ(p), η(p)) → (ρ, η),
-   and the link from g to the abstract `probMinTV`. -/
+/- Theorem S3 — RESTATED (2026-12-10): the first version was
+   vacuously true, not false: its `hg` hypothesis equated g at
+   (0.16, 0.469) to the rounding 0.1174, while the true value is
+   g = 7142719126/60847151547 ≈ 0.11738789 (proved `≠` in
+   `thmS3_hg_false` below), so g − 2/40 ≈ 0.06738789 < 0.0674 and the
+   assembly at that point cannot recover the conclusion from true
+   constants. But a sharper point does: at (θ, t, K) = (0.145, 0.495, 29),
+   with the exact (ρ, η) of `axis_rho_eta_limits`,
+   g ≈ 0.14123506, c = θ^{3/2}/(2√(3.6K)) ≈ 0.002702 ≥ 0.00267, and
+   g − 2/29 ≈ 0.0722695 ≥ 0.0674. The restatement, in the style of
+   `cor9_generic` / `thmT7_s1_two` (which add the Cantelli application
+   and the link as hypotheses), keeps the conclusion `≥ 0.0674` unchanged:
+   (a) the axis (ρ, η) constants are added as hypotheses
+   (underscore-prefixed `_hρ` / `_hη`: exact π-expressions, conditional
+   on Lemma E + Weingarten — FIRST MISSING LEMMA);
+   (b) the Cantelli numerics 0.14 ≤ g at the new point are PROVED here
+   from `axis_rho_eta_limits` (worst case over the ρ, η intervals:
+   g ≥ 0.1412294 > 0.14), not assumed — the one-sided form is what the
+   assembly needs, and 0.14 − 2/29 ≈ 0.0710345 ≥ 0.0674 is exact;
+   (c) the link from g to the abstract `probMinTV`, with the Y_b cost
+   2/29, is added as the hypothesis `hlink`, in eventual form, together
+   with the boundedness `hub` as in `axis_every_s1`.
+   The c-bound is what makes `hlink` true for the stated threshold
+   0.00267: c ≥ 0.00267 ⟺ 0.145³ ≥ (2·0.00267)²·3.6·29, i.e.
+   0.003048625 > 0.002977029 (exact rational arithmetic). What is still
+   missing is the proof of `hlink` (the Y_b bound, Cantelli.lean, and
+   convergence (ρ(p), η(p)) → (ρ, η)). -/
 
 theorem thmS3_hg_false : gfun 0.138986 0.083625 0.16 0.469 ≠ 0.1174 := by
   unfold gfun lb2; norm_num
 
-theorem thmS3_axis (probMinTV : ℕ → ℝ)
-    (hg : gfun 0.138986 0.083625 0.16 0.469 = 0.1174)
-    (hY : (2 : ℝ) / 40 = 0.05) :
+theorem thmS3_axis (probMinTV : ℕ → ℝ) (ρ η : ℝ)
+    (_hρ : ρ = (1 : ℝ) / 9 + 27 / (160 * Real.pi ^ 2) + 24187 / (23040 * Real.pi ^ 4))
+    (_hη : η = 81 / (160 * Real.pi ^ 2) + 24187 / (7680 * Real.pi ^ 4))
+    (hlink : ∀ᶠ n in Filter.atTop, gfun ρ η 0.145 0.495 - 2 / 29 ≤ probMinTV n)
+    (hub : ∀ᶠ n in Filter.atTop, probMinTV n ≤ 1) :
     Filter.liminf probMinTV Filter.atTop ≥ 0.0674 := by
-  sorry -- TODO (step 4): needs `axis_rho_eta_limits` (FIRST MISSING LEMMA), the Cantelli bound from Cantelli.lean applied at (theta, t, K) = (0.16, 0.469, 40) giving g -> 0.1174 (the hypothesis `hg` is that numerical evaluation, itself a rounding — see `thmS3_hg_false`), and the Y_b cost 2/K = 0.05; the liminf step also needs continuity of LB2 in rho and convergence (rho(p), eta(p)) -> (rho, eta).
+  have hρhi : ρ < 0.138987 := by
+    rw [_hρ]; exact axis_rho_eta_limits.2.1
+  have hρlo : (0.138986 : ℝ) < ρ := by
+    rw [_hρ]; exact axis_rho_eta_limits.1
+  have hηhi : η < 0.083626 := by
+    rw [_hη]; exact axis_rho_eta_limits.2.2.2
+  have hCantelli : (0.14 : ℝ) ≤ gfun ρ η 0.145 0.495 := by
+    have hLB : (0.1296 : ℝ) / (0.138987 + 0.1296) ≤ (0.1296 : ℝ) / (ρ + 0.1296) := by
+      apply div_le_div_of_nonneg_left (by norm_num) (by linarith) (by linarith)
+    have hEta : η / (0.495 : ℝ) ^ 2 ≤ (0.083626 : ℝ) / (0.495 : ℝ) ^ 2 :=
+      div_le_div_of_nonneg_right hηhi.le (by norm_num)
+    have hnum : (0.14 : ℝ)
+        ≤ (0.1296 : ℝ) / (0.138987 + 0.1296) - (0.083626 : ℝ) / (0.495 : ℝ) ^ 2 := by
+      norm_num
+    have key : gfun ρ η 0.145 0.495
+        = (0.1296 : ℝ) / (ρ + 0.1296) - η / (0.495 : ℝ) ^ 2 := by
+      unfold gfun lb2; norm_num
+    rw [key]
+    linarith [hLB, hEta, hnum]
+  have hc : (0.0674 : ℝ) ≤ gfun ρ η 0.145 0.495 - 2 / 29 := by
+    have h1 : (0.0674 : ℝ) ≤ (0.14 : ℝ) - 2 / 29 := by norm_num
+    linarith [hCantelli]
+  have hprob : ∀ᶠ n in Filter.atTop, (0.0674 : ℝ) ≤ probMinTV n :=
+    hlink.mono fun n hn => hc.trans hn
+  have hcob : IsCoboundedUnder (fun x1 x2 => x2 ≤ x1) Filter.atTop probMinTV := by
+    refine ⟨1, fun a ha => ?_⟩
+    rw [Filter.eventually_map] at ha
+    have h2 : ∀ᶠ n in Filter.atTop, a ≤ (1 : ℝ) :=
+      (ha.and hub).mono fun n hmn => hmn.1.trans hmn.2
+    obtain ⟨n, hn⟩ := h2.exists
+    exact hn
+  exact Filter.le_liminf_of_le hcob hprob
 
 /- Corollary 9' (source note section 3): generic s (and axis s on a
    coordinate c >= 2), liminf P(min_b TV_b >= 0.0053) >= 0.69. -/
