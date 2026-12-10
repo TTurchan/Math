@@ -1010,3 +1010,134 @@ ZaunerRouteANegatives 3.
   placeholder axioms).
 - DLP RSDegree3 (4) (assess first; do NOT attempt Lemma M as
   stated — recorded false in-file).
+
+Draft push after Wave 6: commit ac44b542 (manifest 99/99 verified
+before push). Wave 7 launched.
+
+- DLP RSDegree3 (4) — DONE (assessment only), verified: 0 closed,
+  4 → 4, file untouched (coordinator fresh recompile exit 0,
+  exactly the 4 sorry warnings; only unused-variable lints besides).
+  No statements found false; Lemma M not touched/imported/used per
+  instructions; the two `True` placeholders (`lemmaD1_degree3`,
+  `theoremD_fq`) left as-is, not closed with `trivial`. Blocked,
+  one sentence each: `lemmaW2` (two-shift Weil bound — Mathlib has
+  no Weil bound for character sums; proving it needs the Riemann
+  hypothesis for curves over finite fields, an entire missing
+  framework); `lemmaM_degree3` (needs `lemmaW2` plus the
+  AP-merging / AP-vanishing lemmas of §3 and Lemma C1″, none of
+  which exist in this file or Mathlib); `theoremD_degree3` (needs
+  Lemma V (van der Corput) plus Lemma D1, whose differenced sum
+  C(h) is not even defined in this file, plus Lemma M);
+  `theoremD_threshold` (corollary of Theorem D, still a sorry; the
+  real-log estimate it needs is the easy part and cannot substitute
+  for the missing theorem). The whole file hangs on a single missing
+  framework — a Weil bound for multiplicative character sums over
+  finite fields in Lean — from which W2, then M, then D1/D, then the
+  threshold would follow in sequence. Pool unchanged: 123.
+
+- Meyniel CopER11 (4) — DONE (assessment only), verified: 0 closed,
+  4 → 4, file untouched (coordinator fresh recompile exit 0,
+  exactly the 4 sorry warnings); the four placeholder axioms
+  untouched; no `True` placeholders in this file. All four blocked
+  on the same missing framework (confirmed by repo-wide grep: no
+  other file defines `er11IsAbsolute` / `er11IsExternal` /
+  `er11IsInternal`, the outcome predicates, or the ER(11) polarity
+  graph/game — TheoremQ's `CopsWinFrom` is for BIBD incidence
+  graphs, not ER(q); CopER7/CopER13 carry their own separate
+  opaques). None is provably false as stated either: the predicates
+  and `copNumberER` are opaque, so neither the statements nor their
+  negations are derivable in Lean, and no counterexample theorem can
+  be proved — so no restatement was made. Blocked, one sentence
+  each: `er11AbsoluteCapture` (Thm A — needs the ER(11) graph,
+  orthogonal polarity, and secant-line geometry for the
+  pencil-through-pole partition over all 12 absolute starts);
+  `er11InternalTrap` (Thm T instance — needs Thm T's exact matching
+  criterion plus the neighbourhood edge structure and finite
+  verification for all 55 internal starts); `er11ExternalWin`
+  (Thm F + T — needs the force-move framework at q ≡ 3 (mod 4) plus
+  one trap-ready force move for each of the 10 failing external
+  starts); `copNumberER11` (even granting the three per-category
+  facts as hypotheses, it lacks the `hWinImplies` link — "7 cops
+  win from S against every start ⟹ c(ER(11)) ≤ 7" — that
+  `er11UpperBound` requires, so the upper bound is unreachable from
+  its stated hypotheses). Coordinator note: adding that one
+  hypothesis would make `copNumberER11` closable via
+  `er11LowerBound` + `er11UpperBound` once the three per-category
+  facts are proved — a candidate minimal restatement for a later
+  wave, not a step-4 edit now (it would close nothing today since
+  the three facts are themselves still sorries). Pool unchanged: 123.
+
+- DLP FourTwirl (5) — DONE (second pass), verified: 0 closed,
+  5 → 5, but one new finding documented with four proved theorems.
+  Fresh recompile exit 0 by coordinator (exactly the 5 sorry
+  warnings, no others). `#print axioms` on all four new theorems:
+  standard axioms only, no `sorryAx`. Only `FourTwirl.lean`
+  touched (+99/−0, purely additive); no statements changed; no
+  sorry closed via ex falso; `axis_rho_eta_limits` untouched; no
+  Lemma M use. New finding: the `thmT7` hρ/hη hypotheses are ALSO
+  roundings (Wave 4 documented only the g-values): ρ(2) ≈
+  0.12031883 ≠ 0.120319, η(2) ≈ 0.02762317 ≠ 0.027623, ρ(3) ≈
+  0.11370936 ≠ 0.113709, η(3) ≈ 0.00779476 ≠ 0.007795. Coordinator
+  re-verified all four values at 40-digit precision (Decimal) with
+  the exact directions the proofs use: ρ(2) < 0.120319,
+  η(2) > 0.027623, ρ(3) > 0.113709, η(3) < 0.007795. The four
+  proved `≠` theorems (`thmT7_s1_two_rho_false`,
+  `thmT7_s1_two_eta_false`, `thmT7_s1_three_rho_false`,
+  `thmT7_s1_three_eta_false`) use one-sided bounds from Mathlib's
+  π bounds, in the style of `axis_rho_eta_limits`. The two
+  theorems are therefore vacuously true (each has TWO false
+  hypotheses now — the g-value and the ρ/η values), not false, so
+  their statements are left unchanged and are NOT closed via
+  ex falso. All five sorries remain blocked as Wave 4 assessed:
+  `thmS3_axis` (Lemma E/Weingarten, Cantelli at (0.16, 0.469, 40),
+  convergence, probMinTV link); `cor9_generic` (WS4 Thm 8 washout,
+  Cantelli at (0.2, 0.15, 20), probMinTV link);
+  `mean_bound_general` (false as stated, no honest restatement —
+  the Hölder/Cauchy–Schwarz moment link from `exSq` to `meanTV`
+  is the missing framework); `thmT7_s1_two/three` (twisted (ρ, η)
+  constants, Cantelli at (0.2, 0.4, 40), probMinTV link). Pool
+  unchanged: 123.
+
+- NewFields OrthoInfinite (4) — DONE (assessment only, second
+  attempt — the first worker errored on token-cap truncation with
+  no report; the file was verified untouched and the task was
+  re-dispatched as assessment-only with a <300-word report cap).
+  Verified: 0 closed, 4 → 4, file untouched (coordinator fresh
+  recompile exit 0, exactly the 4 sorry warnings at lines 420, 449,
+  708, 747). Verdicts, one sentence each: `o7infrel_iff_o7` —
+  blocked, false as stated, since the (O7_∞^rel → O7) direction
+  fails on ℓ², which satisfies (O7_∞^rel)+(O8) but not (O7), and
+  formalizing that counterexample needs the missing
+  Hilbert-space/ℓ² framework; `coord_principle_iff_so` — blocked,
+  false as stated (proved in-file via the trivial model at e = 0),
+  and the natural repair restricting to e ≠ 0 has unclear truth, so
+  no verified minimal restatement exists; `c00_fails_o7` — blocked,
+  true in outline but needs the missing Gram–Schmidt /
+  orthonormal-basis machinery for ℓ² restricted to c₀₀ plus the
+  explicit skew frame construction; `c00_fails_o7inf_top` — blocked,
+  needs the missing ℓ² norm/topology and Gram–Schmidt frame on the
+  hyperplane u^⊥ plus the closure argument that e₁ lies outside its
+  finite sums. Pool unchanged: 123.
+
+## Phase 2 — Wave 7 COMPLETE (pool 123 → 123)
+
+Wave 7 closed 0 sorries (RSDegree3 0, CopER11 0, FourTwirl 0,
+OrthoInfinite 0 — all four assessment-only; FourTwirl added four
+proved thmT7 ρ/η rounding theorems). Files gone clean: none (45 of
+80 clean overall). Inventory verified 2026-12-10: total 123.
+Largest remaining: DLP FFSChar2 12, RSDegree2 9, WignerRigidity 6,
+FourTwirl 5, R2Width 4, CopER11 4, RSDegree3 4, BlowUp 3,
+ZaunerRouteANegatives 3, RobberBound 2, OrthoSpacesBase 2,
+LorentzSVD 2, DasguptaKakde 2.
+
+## Phase 2 — Wave 8 (launched 2026-12-10, after the Wave 7 draft push)
+
+- DLP R2Width (4) (assess first).
+- Meyniel BlowUp (3) (assess first; the remaining three are
+  `expansion_blowUpIndep`, `copNumber_blowUpClique`,
+  `copNumber_blowUpIndep` — out of scope for the Phase 1 repair).
+- SchanuelZauner ZaunerRouteANegatives (3) (assess first).
+- Meyniel RobberBound (2) (assess first; imports sibling
+  TheoremQ — build its olean first if needed, see the
+  sibling-olean notes in the log header; do not touch the four
+  placeholder axioms).

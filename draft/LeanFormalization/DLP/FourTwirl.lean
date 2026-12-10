@@ -342,6 +342,105 @@ theorem thmT7_s1_two_g_false : gfun 0.120319 0.027623 0.2 0.4 ≠ 0.3981 := by
 theorem thmT7_s1_three_g_false : gfun 0.113709 0.007795 0.2 0.4 ≠ 0.5358 := by
   unfold gfun lb2; norm_num
 
+/- The `hρ` / `hη` hypotheses of `thmT7_s1_two` / `thmT7_s1_three`
+   below are roundings as well (step 4): the π-expressions are
+   irrational, so no decimal equality can hold; numerically
+   ρ(2) ≈ 0.12031883, η(2) ≈ 0.02762317, ρ(3) ≈ 0.11370936,
+   η(3) ≈ 0.00779476. Proved here by one-sided bounds from the
+   Mathlib π bounds, in the style of `axis_rho_eta_limits` above.
+   The two theorems are therefore vacuously true, not false, so their
+   statements are left unchanged and are NOT closed via ex falso. -/
+
+theorem thmT7_s1_two_rho_false :
+    (1 : ℝ) / 9 + 27 / (640 * Real.pi ^ 2) + 19683 / (40960 * Real.pi ^ 4)
+      ≠ 0.120319 := by
+  have hpi_lo : (3.141592 : ℝ) < Real.pi := Real.pi_gt_d6
+  have h2_lo : (3.141592 : ℝ) ^ 2 < Real.pi ^ 2 :=
+    pow_lt_pow_left₀ hpi_lo (by norm_num) (by norm_num)
+  have h4_lo : (3.141592 : ℝ) ^ 4 < Real.pi ^ 4 :=
+    pow_lt_pow_left₀ hpi_lo (by norm_num) (by norm_num)
+  have hlt : (1 : ℝ) / 9 + 27 / (640 * Real.pi ^ 2) + 19683 / (40960 * Real.pi ^ 4)
+      < 0.120319 := by
+    have h1 : (27 : ℝ) / (640 * Real.pi ^ 2) < 27 / (640 * (3.141592 : ℝ) ^ 2) := by
+      apply div_lt_div_of_pos_left (by norm_num) (by positivity) _
+      exact mul_lt_mul_of_pos_left h2_lo (by norm_num)
+    have h2 : (19683 : ℝ) / (40960 * Real.pi ^ 4)
+        < 19683 / (40960 * (3.141592 : ℝ) ^ 4) := by
+      apply div_lt_div_of_pos_left (by norm_num) (by positivity) _
+      exact mul_lt_mul_of_pos_left h4_lo (by norm_num)
+    have h3 : (1 : ℝ) / 9 + 27 / (640 * (3.141592 : ℝ) ^ 2)
+        + 19683 / (40960 * (3.141592 : ℝ) ^ 4) < 0.120319 := by norm_num
+    linarith [h1, h2, h3]
+  exact ne_of_lt hlt
+
+theorem thmT7_s1_two_eta_false :
+    81 / (640 * Real.pi ^ 2) + 59049 / (40960 * Real.pi ^ 4)
+      ≠ 0.027623 := by
+  have hpi_hi : Real.pi < 3.141593 := Real.pi_lt_d6
+  have h2_hi : Real.pi ^ 2 < (3.141593 : ℝ) ^ 2 :=
+    pow_lt_pow_left₀ hpi_hi (by positivity) (by norm_num)
+  have h4_hi : Real.pi ^ 4 < (3.141593 : ℝ) ^ 4 :=
+    pow_lt_pow_left₀ hpi_hi (by positivity) (by norm_num)
+  have hgt : (0.027623 : ℝ)
+      < 81 / (640 * Real.pi ^ 2) + 59049 / (40960 * Real.pi ^ 4) := by
+    have h1 : (81 : ℝ) / (640 * (3.141593 : ℝ) ^ 2) < 81 / (640 * Real.pi ^ 2) := by
+      apply div_lt_div_of_pos_left (by norm_num) (by positivity) _
+      exact mul_lt_mul_of_pos_left h2_hi (by norm_num)
+    have h2 : (59049 : ℝ) / (40960 * (3.141593 : ℝ) ^ 4)
+        < 59049 / (40960 * Real.pi ^ 4) := by
+      apply div_lt_div_of_pos_left (by norm_num) (by positivity) _
+      exact mul_lt_mul_of_pos_left h4_hi (by norm_num)
+    have h3 : (0.027623 : ℝ)
+        < 81 / (640 * (3.141593 : ℝ) ^ 2) + 59049 / (40960 * (3.141593 : ℝ) ^ 4) := by
+      norm_num
+    linarith [h1, h2, h3]
+  exact ne_of_gt hgt
+
+theorem thmT7_s1_three_rho_false :
+    (1 : ℝ) / 9 + 3 / (160 * Real.pi ^ 2) + 248 / (3645 * Real.pi ^ 4)
+      ≠ 0.113709 := by
+  have hpi_hi : Real.pi < 3.141593 := Real.pi_lt_d6
+  have h2_hi : Real.pi ^ 2 < (3.141593 : ℝ) ^ 2 :=
+    pow_lt_pow_left₀ hpi_hi (by positivity) (by norm_num)
+  have h4_hi : Real.pi ^ 4 < (3.141593 : ℝ) ^ 4 :=
+    pow_lt_pow_left₀ hpi_hi (by positivity) (by norm_num)
+  have hgt : (0.113709 : ℝ)
+      < 1 / 9 + 3 / (160 * Real.pi ^ 2) + 248 / (3645 * Real.pi ^ 4) := by
+    have h1 : (3 : ℝ) / (160 * (3.141593 : ℝ) ^ 2) < 3 / (160 * Real.pi ^ 2) := by
+      apply div_lt_div_of_pos_left (by norm_num) (by positivity) _
+      exact mul_lt_mul_of_pos_left h2_hi (by norm_num)
+    have h2 : (248 : ℝ) / (3645 * (3.141593 : ℝ) ^ 4)
+        < 248 / (3645 * Real.pi ^ 4) := by
+      apply div_lt_div_of_pos_left (by norm_num) (by positivity) _
+      exact mul_lt_mul_of_pos_left h4_hi (by norm_num)
+    have h3 : (0.113709 : ℝ)
+        < 1 / 9 + 3 / (160 * (3.141593 : ℝ) ^ 2)
+          + 248 / (3645 * (3.141593 : ℝ) ^ 4) := by norm_num
+    linarith [h1, h2, h3]
+  exact ne_of_gt hgt
+
+theorem thmT7_s1_three_eta_false :
+    9 / (160 * Real.pi ^ 2) + 248 / (1215 * Real.pi ^ 4)
+      ≠ 0.007795 := by
+  have hpi_lo : (3.141592 : ℝ) < Real.pi := Real.pi_gt_d6
+  have h2_lo : (3.141592 : ℝ) ^ 2 < Real.pi ^ 2 :=
+    pow_lt_pow_left₀ hpi_lo (by norm_num) (by norm_num)
+  have h4_lo : (3.141592 : ℝ) ^ 4 < Real.pi ^ 4 :=
+    pow_lt_pow_left₀ hpi_lo (by norm_num) (by norm_num)
+  have hlt : 9 / (160 * Real.pi ^ 2) + 248 / (1215 * Real.pi ^ 4)
+      < (0.007795 : ℝ) := by
+    have h1 : (9 : ℝ) / (160 * Real.pi ^ 2) < 9 / (160 * (3.141592 : ℝ) ^ 2) := by
+      apply div_lt_div_of_pos_left (by norm_num) (by positivity) _
+      exact mul_lt_mul_of_pos_left h2_lo (by norm_num)
+    have h2 : (248 : ℝ) / (1215 * Real.pi ^ 4)
+        < 248 / (1215 * (3.141592 : ℝ) ^ 4) := by
+      apply div_lt_div_of_pos_left (by norm_num) (by positivity) _
+      exact mul_lt_mul_of_pos_left h4_lo (by norm_num)
+    have h3 : 9 / (160 * (3.141592 : ℝ) ^ 2) + 248 / (1215 * (3.141592 : ℝ) ^ 4)
+        < (0.007795 : ℝ) := by norm_num
+    linarith [h1, h2, h3]
+  exact ne_of_lt hlt
+
 theorem thmT7_s1_two (probMinTV : ℕ → ℝ)
     (hρ : (1 : ℝ) / 9 + 27 / (640 * Real.pi ^ 2) + 19683 / (40960 * Real.pi ^ 4)
       = 0.120319)
