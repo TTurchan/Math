@@ -42,12 +42,17 @@ import Mathlib.Tactic.NormNum
   one_mode_super_eigenfunction (α is arbitrary, but the source proves
   it only for α ∈ (π/q) ℤ_q; counterexample q = 3, α = π/4, y = 1)
   and theorem3_q_uniform_rate (E is an arbitrary function; counterexample
-  E ≡ 100, q = ℓ = 2). The three `True` placeholders are left as sorries
-  per the step-3/4 hard rule (closing them with `trivial` would claim the
-  intended theorems proved); their real content still needs the F_q Fourier
-  framework and the W1/W2/C notation. Remaining sorries: the two false
-  statements (awaiting restatement + proof), the three `True` placeholders,
-  and the two Barabanov grid+Lipschitz certificates.
+  E ≡ 100, q = ℓ = 2). The super-eigenfunction has been RESTATED with
+  the hypothesis α ∈ (π/q) ℤ and PROVED (reduction to φ plus (**)).
+  theorem3_q_uniform_rate is BLOCKED: no honest minimal repair is
+  provable here (see its comment) — the decay is the whole content and
+  needs the real character-sum definition of E plus
+  barabanov_companion_q_uniform. The three `True` placeholders are left
+  as sorries per the step-3/4 hard rule (closing them with `trivial`
+  would claim the intended theorems proved); their real content still
+  needs the F_q Fourier framework and the W1/W2/C notation. Remaining
+  sorries: the three `True` placeholders, theorem3_q_uniform_rate, and
+  the two Barabanov grid+Lipschitz certificates.
 -/
 
 /-- The phase-shifted transfer operator (fq file §2):
@@ -91,86 +96,6 @@ theorem one_mode_b3 : (5 : ℚ) / 100 / 9 = 5 / 900 := by norm_num
 theorem one_mode_reduction (q : ℕ) (hq : q ≥ 3 ∧ q % 2 = 1) (y α : ℝ) :
     True := by
   sorry -- TODO (step 2): one-variable trigonometric reduction; needs Real.cos / Real.sin identities and the (i)-(iii) computation. Recorded as a placeholder: the statement itself needs the W1, W2, C notation defined.
-
-/-- Theorem (PROVED in the source §2): with b = 0.05/q^2 and
-    mu = (1/sqrt 2)/(1 + b), T_alpha h_q <= mu * h_q pointwise for
-    every alpha in (pi/q) Z_q. The proof is the three-line estimate
-    (**) : 1 - cos phi >= b |sin phi sin(2 q phi)|
-    + [2b/(1+b)] sin^2(2 q phi), via 1 - cos phi >= 0.47 phi^2 and
-    |sin x| <= |x|. -/
-theorem one_mode_super_eigenfunction (q : ℕ) (hq : q ≥ 3 ∧ q % 2 = 1)
-    (α : ℝ) (y : ℝ) :
-    transferOp α (oneModeH q) y ≤ oneModeMu q * oneModeH q y := by
-  -- FALSE as stated (step 4): the source proves this only for
-  -- α ∈ (π/q) ℤ_q, but the statement quantifies over arbitrary α.
-  -- See one_mode_super_eigenfunction_false below. Minimal repair: add
-  -- the hypothesis α ∈ (π/q) ℤ_q; the repaired version is unproved here
-  -- (it needs the trigonometric reduction of one_mode_reduction plus
-  -- one_mode_key_inequality above).
-  sorry
-
-/-- Counterexample to `one_mode_super_eigenfunction` as stated
-    (machine-checked, step 4): at q = 3, α = π/4, y = 1 one has
-    (T_α h_3)(1) = √2/2 while μ_3 h_3(1) = (1/√2)(1-b)/(1+b)
-    with b = 0.05/9 > 0, so (T_α h_3)(1) > μ_3 h_3(1). -/
-theorem one_mode_super_eigenfunction_false :
-    ¬ ∀ (q : ℕ), q ≥ 3 ∧ q % 2 = 1 → ∀ (α y : ℝ),
-      transferOp α (oneModeH q) y ≤ oneModeMu q * oneModeH q y := by
-  intro h
-  have h3 := h 3 ⟨by norm_num, by norm_num⟩ (Real.pi / 4) 1
-  have hcos3 : Real.cos (2 * Real.pi * ((3 : ℕ) : ℝ) * (1 / 2 : ℝ)) = -1 := by
-    rw [show 2 * Real.pi * ((3 : ℕ) : ℝ) * (1 / 2 : ℝ) = ((3 : ℕ) : ℝ) * Real.pi by
-      push_cast; ring, Real.cos_nat_mul_pi]
-    norm_num
-  have hcos6 : Real.cos (2 * Real.pi * ((3 : ℕ) : ℝ) * (1 : ℝ)) = 1 := by
-    rw [show 2 * Real.pi * ((3 : ℕ) : ℝ) * (1 : ℝ) = ((6 : ℕ) : ℝ) * Real.pi by
-      push_cast; ring, Real.cos_nat_mul_pi]
-    norm_num
-  have hh_half : oneModeH 3 (1 / 2 : ℝ) = 1 + 0.05 / 9 := by
-    simp only [oneModeH]
-    rw [hcos3]
-    norm_num
-  have hh_one : oneModeH 3 (1 : ℝ) = 1 - 0.05 / 9 := by
-    simp only [oneModeH]
-    rw [show (2 : ℝ) * Real.pi * ((3 : ℕ) : ℝ) * (1 : ℝ)
-        = 2 * Real.pi * ((3 : ℕ) : ℝ) * (1 : ℝ) by ring]
-    rw [hcos6]
-    norm_num
-  have hLHS : transferOp (Real.pi / 4) (oneModeH 3) 1 = Real.sqrt 2 / 2 := by
-    simp only [transferOp]
-    rw [show Real.pi * (1 : ℝ) / 2 - Real.pi / 4 = Real.pi / 4 by ring,
-      Real.cos_pi_div_four, Real.sin_pi_div_four,
-      abs_of_nonneg (show (0 : ℝ) ≤ Real.sqrt 2 / 2 by positivity),
-      show (1 : ℝ) / 2 = 1 / 2 by norm_num, hh_half,
-      show ((1 : ℝ) + 1) / 2 = (1 : ℝ) by norm_num, hh_one]
-    ring
-  have hRHS : oneModeMu 3 * oneModeH 3 1
-      = (1 / Real.sqrt 2) / (1 + 0.05 / 9) * (1 - 0.05 / 9) := by
-    simp only [oneModeMu, oneModeH]
-    rw [show (2 : ℝ) * Real.pi * ((3 : ℕ) : ℝ) * (1 : ℝ)
-        = 2 * Real.pi * ((3 : ℕ) : ℝ) * (1 : ℝ) by ring]
-    rw [hcos6]
-    norm_num
-  rw [hLHS, hRHS] at h3
-  have hsqrt : (0 : ℝ) < Real.sqrt 2 := Real.sqrt_pos.mpr (by norm_num)
-  have h1 : ((1 : ℝ) - 0.05 / 9) / ((1 : ℝ) + 0.05 / 9) < 1 := by
-    rw [div_lt_iff₀ (by norm_num : (0 : ℝ) < 1 + 0.05 / 9)]
-    norm_num
-  have h4 : (1 : ℝ) / Real.sqrt 2 = Real.sqrt 2 / 2 := by
-    rw [eq_div_iff (by norm_num : (2 : ℝ) ≠ 0), div_mul_eq_mul_div, one_mul,
-      div_eq_iff (ne_of_gt hsqrt), Real.mul_self_sqrt (by norm_num : (0 : ℝ) ≤ 2)]
-  have h2 : (1 / Real.sqrt 2) / (1 + 0.05 / 9) * (1 - 0.05 / 9)
-      < Real.sqrt 2 / 2 := by
-    have h3' : (1 / Real.sqrt 2) / (1 + 0.05 / 9) * (1 - 0.05 / 9)
-        = (1 / Real.sqrt 2) * ((1 - 0.05 / 9) / (1 + 0.05 / 9)) := by
-      rw [div_mul_eq_mul_div, mul_div_assoc]
-    rw [h3']
-    calc (1 / Real.sqrt 2) * ((1 - 0.05 / 9) / (1 + 0.05 / 9))
-        < (1 / Real.sqrt 2) * 1 :=
-          mul_lt_mul_of_pos_left h1 (by positivity)
-      _ = 1 / Real.sqrt 2 := mul_one _
-      _ = Real.sqrt 2 / 2 := h4
-  linarith [h3, h2]
 
 /-- The key inequality (**) itself, as a standalone statement. -/
 theorem one_mode_key_inequality (q : ℕ) (hq : q ≥ 3) (φ : ℝ)
@@ -250,6 +175,371 @@ theorem one_mode_key_inequality (q : ℕ) (hq : q ≥ 3) (φ : ℝ)
           mul_le_mul hcoef hsin_sq (sq_nonneg _) (by positivity)
       _ = 0.4 * φ ^ 2 := by field_simp; ring
   linarith [hLHS, ht1, ht2, sq_nonneg φ]
+
+/-- Helper: `|cos x| + |sin x|` is unchanged when `x` is shifted by a
+    natural multiple of `π/2` (the shift swaps `|cos|` and `|sin|`). -/
+lemma abs_cos_sin_add_nat_mul_pi_div_two (x : ℝ) (n : ℕ) :
+    |Real.cos (x + (n : ℝ) * (Real.pi / 2))| + |Real.sin (x + (n : ℝ) * (Real.pi / 2))|
+      = |Real.cos x| + |Real.sin x| := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have hcast : ((n + 1 : ℕ) : ℝ) = (n : ℝ) + 1 := by simp
+    have heq : x + ((n + 1 : ℕ) : ℝ) * (Real.pi / 2)
+        = (x + (n : ℝ) * (Real.pi / 2)) + Real.pi / 2 := by rw [hcast]; ring
+    rw [heq, Real.cos_add_pi_div_two, Real.sin_add_pi_div_two, abs_neg]
+    linarith [ih]
+
+/-- Helper: same, for shifting down by a natural multiple of `π/2`. -/
+lemma abs_cos_sin_sub_nat_mul_pi_div_two (x : ℝ) (n : ℕ) :
+    |Real.cos (x - (n : ℝ) * (Real.pi / 2))| + |Real.sin (x - (n : ℝ) * (Real.pi / 2))|
+      = |Real.cos x| + |Real.sin x| := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have hcast : ((n + 1 : ℕ) : ℝ) = (n : ℝ) + 1 := by simp
+    have heq : x - ((n + 1 : ℕ) : ℝ) * (Real.pi / 2)
+        = (x - (n : ℝ) * (Real.pi / 2)) - Real.pi / 2 := by rw [hcast]; ring
+    rw [heq, Real.cos_sub_pi_div_two, Real.sin_sub_pi_div_two, abs_neg]
+    linarith [ih]
+
+/-- Helper: `|cos x| + |sin x|` is unchanged when `x` is shifted by an
+    integer multiple of `π/2`. -/
+lemma abs_cos_sin_add_int_mul_pi_div_two (x : ℝ) (k : ℤ) :
+    |Real.cos (x + (k : ℝ) * (Real.pi / 2))| + |Real.sin (x + (k : ℝ) * (Real.pi / 2))|
+      = |Real.cos x| + |Real.sin x| := by
+  rcases Int.eq_nat_or_neg k with ⟨n, rfl | rfl⟩
+  · exact abs_cos_sin_add_nat_mul_pi_div_two x n
+  · have hcast : (((-↑n : ℤ)) : ℝ) = -(n : ℝ) := by simp
+    rw [hcast]
+    have heq : x + (-(n : ℝ)) * (Real.pi / 2) = x - (n : ℝ) * (Real.pi / 2) := by ring
+    rw [heq]
+    exact abs_cos_sin_sub_nat_mul_pi_div_two x n
+
+/-- Helper: `||cos x| - |sin x||` is unchanged when `x` is shifted by a
+    natural multiple of `π/2`. -/
+lemma abs_sub_abs_cos_sin_add_nat_mul_pi_div_two (x : ℝ) (n : ℕ) :
+    abs (|Real.cos (x + (n : ℝ) * (Real.pi / 2))| - |Real.sin (x + (n : ℝ) * (Real.pi / 2))|)
+      = abs (|Real.cos x| - |Real.sin x|) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have hcast : ((n + 1 : ℕ) : ℝ) = (n : ℝ) + 1 := by simp
+    have heq : x + ((n + 1 : ℕ) : ℝ) * (Real.pi / 2)
+        = (x + (n : ℝ) * (Real.pi / 2)) + Real.pi / 2 := by rw [hcast]; ring
+    rw [heq, Real.cos_add_pi_div_two, Real.sin_add_pi_div_two, abs_neg, abs_sub_comm]
+    exact ih
+
+/-- Helper: same, for shifting down by a natural multiple of `π/2`. -/
+lemma abs_sub_abs_cos_sin_sub_nat_mul_pi_div_two (x : ℝ) (n : ℕ) :
+    abs (|Real.cos (x - (n : ℝ) * (Real.pi / 2))| - |Real.sin (x - (n : ℝ) * (Real.pi / 2))|)
+      = abs (|Real.cos x| - |Real.sin x|) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have hcast : ((n + 1 : ℕ) : ℝ) = (n : ℝ) + 1 := by simp
+    have heq : x - ((n + 1 : ℕ) : ℝ) * (Real.pi / 2)
+        = (x - (n : ℝ) * (Real.pi / 2)) - Real.pi / 2 := by rw [hcast]; ring
+    rw [heq, Real.cos_sub_pi_div_two, Real.sin_sub_pi_div_two, abs_neg, abs_sub_comm]
+    exact ih
+
+/-- Helper: `||cos x| - |sin x||` is unchanged when `x` is shifted by an
+    integer multiple of `π/2`. -/
+lemma abs_sub_abs_cos_sin_add_int_mul_pi_div_two (x : ℝ) (k : ℤ) :
+    abs (|Real.cos (x + (k : ℝ) * (Real.pi / 2))| - |Real.sin (x + (k : ℝ) * (Real.pi / 2))|)
+      = abs (|Real.cos x| - |Real.sin x|) := by
+  rcases Int.eq_nat_or_neg k with ⟨n, rfl | rfl⟩
+  · exact abs_sub_abs_cos_sin_add_nat_mul_pi_div_two x n
+  · have hcast : (((-↑n : ℤ)) : ℝ) = -(n : ℝ) := by simp
+    rw [hcast]
+    have heq : x + (-(n : ℝ)) * (Real.pi / 2) = x - (n : ℝ) * (Real.pi / 2) := by ring
+    rw [heq]
+    exact abs_sub_abs_cos_sin_sub_nat_mul_pi_div_two x n
+
+/-- Helper: `|cos x|` is unchanged when `x` is shifted by an integer
+    multiple of `π`. -/
+lemma abs_cos_add_int_mul_pi (x : ℝ) (n : ℤ) :
+    |Real.cos (x + (n : ℝ) * Real.pi)| = |Real.cos x| := by
+  rw [Real.cos_add_int_mul_pi, abs_mul]
+  have h1 : |(-1 : ℝ) ^ n| = 1 := by
+    rw [abs_zpow]
+    simp
+  rw [h1, one_mul]
+
+/-- Theorem (PROVED in the source §2, RESTATED step 4): with b = 0.05/q^2
+    and mu = (1/sqrt 2)/(1 + b), T_alpha h_q <= mu * h_q pointwise for
+    every alpha in (pi/q) Z_q. The original statement (alpha arbitrary)
+    is FALSE; see `one_mode_super_eigenfunction_false` below. The proof
+    is the §1 reduction (theta = pi y/2 - alpha, theta - pi/4 = phi + k pi/2)
+    plus the key inequality (**) `one_mode_key_inequality`. -/
+theorem one_mode_super_eigenfunction (q : ℕ) (hq : q ≥ 3 ∧ q % 2 = 1)
+    (α : ℝ) (hα : ∃ c : ℤ, α = Real.pi * (c : ℝ) / (q : ℝ)) (y : ℝ) :
+    transferOp α (oneModeH q) y ≤ oneModeMu q * oneModeH q y := by
+  obtain ⟨c, hc⟩ := hα
+  obtain ⟨m, hm⟩ : Odd q := Nat.odd_iff.mpr hq.2
+  have hq3 : (3 : ℝ) ≤ (q : ℝ) := by exact_mod_cast hq.1
+  have hqpos : (0 : ℝ) < (q : ℝ) := by linarith
+  have hqne : (q : ℝ) ≠ 0 := ne_of_gt hqpos
+  have hb : (0 : ℝ) ≤ 0.05 / (q : ℝ) ^ 2 := by positivity
+  have hb1 : (0 : ℝ) < 1 + 0.05 / (q : ℝ) ^ 2 := by linarith
+  have hmq : ((q : ℕ) : ℝ) = 2 * (m : ℝ) + 1 := by exact_mod_cast hm
+  -- Step 0: write θ - π/4 = φ + k·(π/2) with |φ| ≤ π/4.
+  obtain ⟨k, φ, hφeq, hφabs⟩ : ∃ k : ℤ, ∃ φ : ℝ,
+      Real.pi * y / 2 - α - Real.pi / 4 = φ + (k : ℝ) * (Real.pi / 2) ∧
+        |φ| ≤ Real.pi / 4 := by
+    set t : ℝ := (Real.pi * y / 2 - α - Real.pi / 4) / (Real.pi / 2) with ht
+    refine ⟨⌊t + 1 / 2⌋, Real.pi * y / 2 - α - Real.pi / 4
+        - (⌊t + 1 / 2⌋ : ℝ) * (Real.pi / 2), by ring, ?_⟩
+    have h1 : (⌊t + 1 / 2⌋ : ℝ) ≤ t + 1 / 2 := Int.floor_le _
+    have h2 : t + 1 / 2 < (⌊t + 1 / 2⌋ : ℝ) + 1 := Int.lt_floor_add_one _
+    have hφeq : Real.pi * y / 2 - α - Real.pi / 4 - (⌊t + 1 / 2⌋ : ℝ) * (Real.pi / 2)
+        = (t - (⌊t + 1 / 2⌋ : ℝ)) * (Real.pi / 2) := by
+      rw [ht, sub_mul, div_mul_cancel₀ _ (show Real.pi / 2 ≠ 0 by positivity)]
+    rw [hφeq, abs_mul, abs_of_pos (show (0 : ℝ) < Real.pi / 2 by linarith [Real.pi_pos])]
+    have h3 : |t - (⌊t + 1 / 2⌋ : ℝ)| ≤ 1 / 2 := by
+      rw [abs_le]; constructor <;> linarith
+    calc |t - (⌊t + 1 / 2⌋ : ℝ)| * (Real.pi / 2) ≤ (1 / 2) * (Real.pi / 2) :=
+          mul_le_mul_of_nonneg_right h3 (by linarith [Real.pi_pos])
+      _ = Real.pi / 4 := by ring
+  have hθ : Real.pi * y / 2 - α = Real.pi / 4 + φ + (k : ℝ) * (Real.pi / 2) := by
+    linarith
+  have hφlo : -(Real.pi / 4) ≤ φ := by
+    have h := abs_le.mp hφabs
+    linarith
+  have hφhi : φ ≤ Real.pi / 4 := by
+    have h := abs_le.mp hφabs
+    linarith
+  have hcos_nn : (0 : ℝ) ≤ Real.cos (Real.pi / 4 + φ) := by
+    apply Real.cos_nonneg_of_mem_Icc
+    rw [Set.mem_Icc]
+    constructor <;> linarith [Real.pi_pos, hφlo, hφhi]
+  have hsin_nn : (0 : ℝ) ≤ Real.sin (Real.pi / 4 + φ) := by
+    apply Real.sin_nonneg_of_mem_Icc
+    rw [Set.mem_Icc]
+    constructor <;> linarith [Real.pi_pos, hφlo, hφhi]
+  have hsqrt2 : Real.sqrt 2 * Real.sqrt 2 = 2 := Real.mul_self_sqrt (by norm_num)
+  have hsimp : ∀ x : ℝ, Real.sqrt 2 * (x * (Real.sqrt 2 / 2)) = x := by
+    intro x
+    calc Real.sqrt 2 * (x * (Real.sqrt 2 / 2)) = x * (Real.sqrt 2 * Real.sqrt 2 / 2) := by ring
+      _ = x := by rw [hsqrt2]; norm_num
+  -- (i) W₁ + W₂ = √2 cos φ.
+  have hsum : |Real.cos (Real.pi * y / 2 - α)| + |Real.sin (Real.pi * y / 2 - α)|
+      = Real.sqrt 2 * Real.cos φ := by
+    rw [hθ, abs_cos_sin_add_int_mul_pi_div_two, abs_of_nonneg hcos_nn,
+      abs_of_nonneg hsin_nn]
+    have h := Real.cos_sub (Real.pi / 4 + φ) (Real.pi / 4)
+    rw [show Real.pi / 4 + φ - Real.pi / 4 = φ by ring, Real.cos_pi_div_four,
+      Real.sin_pi_div_four] at h
+    rw [h, mul_add, hsimp, hsimp]
+  -- (i′) ||W₁| - |W₂|| = √2 |sin φ|.
+  have hdiff : abs (|Real.cos (Real.pi * y / 2 - α)| - |Real.sin (Real.pi * y / 2 - α)|)
+      = Real.sqrt 2 * |Real.sin φ| := by
+    rw [hθ, abs_sub_abs_cos_sin_add_int_mul_pi_div_two, abs_of_nonneg hcos_nn,
+      abs_of_nonneg hsin_nn, abs_sub_comm]
+    have h2 := Real.sin_sub (Real.pi / 4 + φ) (Real.pi / 4)
+    rw [show Real.pi / 4 + φ - Real.pi / 4 = φ by ring, Real.cos_pi_div_four,
+      Real.sin_pi_div_four] at h2
+    have h3 : Real.sin (Real.pi / 4 + φ) - Real.cos (Real.pi / 4 + φ)
+        = Real.sqrt 2 * Real.sin φ := by
+      rw [h2, mul_sub, hsimp, hsimp]
+    have h4 : abs (Real.sin (Real.pi / 4 + φ) - Real.cos (Real.pi / 4 + φ))
+        = Real.sqrt 2 * |Real.sin φ| := by
+      rw [h3, abs_mul, abs_of_nonneg (by positivity : (0 : ℝ) ≤ Real.sqrt 2)]
+    rw [h4]
+  -- (ii) |cos (π q y)| = |sin (2 q φ)|.
+  have hC : |Real.cos (Real.pi * (q : ℝ) * y)| = |Real.sin (2 * (q : ℝ) * φ)| := by
+    have hα2 : 2 * (q : ℝ) * α = 2 * Real.pi * (c : ℝ) := by
+      have h1 : (q : ℝ) * (Real.pi * (c : ℝ) / (q : ℝ)) = Real.pi * (c : ℝ) := by
+        rw [← mul_div_assoc, mul_comm ((q : ℝ)) (Real.pi * (c : ℝ)), mul_div_assoc,
+          div_self hqne, mul_one]
+      calc 2 * (q : ℝ) * α = 2 * ((q : ℝ) * (Real.pi * (c : ℝ) / (q : ℝ))) := by
+            rw [hc]; ring
+        _ = 2 * (Real.pi * (c : ℝ)) := by rw [h1]
+        _ = 2 * Real.pi * (c : ℝ) := by ring
+    have hpy : Real.pi * (q : ℝ) * y
+        = 2 * (q : ℝ) * (Real.pi * y / 2 - α) + (c : ℝ) * (2 * Real.pi) := by
+      linear_combination hα2
+    have h2qθ : 2 * (q : ℝ) * (Real.pi * y / 2 - α)
+        = (Real.pi / 2 + 2 * (q : ℝ) * φ) + ((m : ℝ) + (q : ℝ) * (k : ℝ)) * Real.pi := by
+      rw [hθ]
+      linear_combination (Real.pi / 2) * hmq
+    have hcast : ((m : ℝ) + (q : ℝ) * (k : ℝ))
+        = (((m : ℤ) + (q : ℤ) * k : ℤ) : ℝ) := by simp
+    rw [hpy, Real.cos_add_int_mul_two_pi, h2qθ, hcast, abs_cos_add_int_mul_pi,
+      show Real.pi / 2 + 2 * (q : ℝ) * φ = 2 * (q : ℝ) * φ + Real.pi / 2 by ring,
+      Real.cos_add_pi_div_two, abs_neg]
+  -- The test function at y/2 and (y+1)/2.
+  have hh_half : oneModeH q (y / 2)
+      = 1 - (0.05 / (q : ℝ) ^ 2) * Real.cos (Real.pi * (q : ℝ) * y) := by
+    show 1 - (0.05 / (q : ℝ) ^ 2) * Real.cos (2 * Real.pi * (q : ℝ) * (y / 2))
+        = 1 - (0.05 / (q : ℝ) ^ 2) * Real.cos (Real.pi * (q : ℝ) * y)
+    rw [show 2 * Real.pi * (q : ℝ) * (y / 2) = Real.pi * (q : ℝ) * y by ring]
+  have hh_one : oneModeH q ((y + 1) / 2)
+      = 1 + (0.05 / (q : ℝ) ^ 2) * Real.cos (Real.pi * (q : ℝ) * y) := by
+    show 1 - (0.05 / (q : ℝ) ^ 2) * Real.cos (2 * Real.pi * (q : ℝ) * ((y + 1) / 2))
+        = 1 + (0.05 / (q : ℝ) ^ 2) * Real.cos (Real.pi * (q : ℝ) * y)
+    have hcos : Real.cos (2 * Real.pi * (q : ℝ) * ((y + 1) / 2))
+        = -Real.cos (Real.pi * (q : ℝ) * y) := by
+      have e1 : 2 * Real.pi * (q : ℝ) * ((y + 1) / 2)
+          = (Real.pi * (q : ℝ) * y + Real.pi) + (((m : ℤ) : ℝ)) * (2 * Real.pi) := by
+        rw [hmq]
+        push_cast
+        ring
+      rw [e1, Real.cos_add_int_mul_two_pi, Real.cos_add_pi]
+    rw [hcos]
+    ring
+  -- h(y) in terms of sin²(2qφ).
+  have hh_y : oneModeH q y = 1 + 0.05 / (q : ℝ) ^ 2
+      - 2 * (0.05 / (q : ℝ) ^ 2) * (Real.sin (2 * (q : ℝ) * φ)) ^ 2 := by
+    show 1 - (0.05 / (q : ℝ) ^ 2) * Real.cos (2 * Real.pi * (q : ℝ) * y)
+        = 1 + 0.05 / (q : ℝ) ^ 2
+          - 2 * (0.05 / (q : ℝ) ^ 2) * (Real.sin (2 * (q : ℝ) * φ)) ^ 2
+    have hcos2 : Real.cos (2 * Real.pi * (q : ℝ) * y)
+        = 2 * (Real.cos (Real.pi * (q : ℝ) * y)) ^ 2 - 1 := by
+      rw [show 2 * Real.pi * (q : ℝ) * y = 2 * (Real.pi * (q : ℝ) * y) by ring,
+        Real.cos_two_mul]
+    rw [hcos2]
+    have hC2 : (Real.cos (Real.pi * (q : ℝ) * y)) ^ 2
+        = (Real.sin (2 * (q : ℝ) * φ)) ^ 2 := by
+      rw [← sq_abs (Real.cos (Real.pi * (q : ℝ) * y)), hC, sq_abs]
+    rw [hC2]
+    ring
+  -- The key inequality (**) at φ (applied to -φ when φ < 0).
+  have hkey : 1 - Real.cos φ ≥ (0.05 / (q : ℝ) ^ 2)
+        * |Real.sin φ * Real.sin (2 * (q : ℝ) * φ)|
+      + (2 * (0.05 / (q : ℝ) ^ 2) / (1 + 0.05 / (q : ℝ) ^ 2))
+        * (Real.sin (2 * (q : ℝ) * φ)) ^ 2 := by
+    rcases le_total 0 φ with hφ0 | hφ0
+    · exact one_mode_key_inequality q hq.1 φ ⟨hφ0, hφhi⟩
+    · have h := one_mode_key_inequality q hq.1 (-φ)
+        ⟨by linarith, by linarith [hφlo]⟩
+      rw [Real.cos_neg, show 2 * (q : ℝ) * (-φ) = -(2 * (q : ℝ) * φ) by ring,
+        Real.sin_neg, Real.sin_neg, neg_mul_neg, neg_sq] at h
+      exact h
+  -- Expand the operator.
+  have hLHS : transferOp α (oneModeH q) y
+      = (1 / 2) * ((|Real.cos (Real.pi * y / 2 - α)| + |Real.sin (Real.pi * y / 2 - α)|)
+          - (0.05 / (q : ℝ) ^ 2) * Real.cos (Real.pi * (q : ℝ) * y)
+            * (|Real.cos (Real.pi * y / 2 - α)| - |Real.sin (Real.pi * y / 2 - α)|)) := by
+    show (1 / 2) * (|Real.cos (Real.pi * y / 2 - α)| * oneModeH q (y / 2)
+        + |Real.sin (Real.pi * y / 2 - α)| * oneModeH q ((y + 1) / 2)) = _
+    rw [hh_half, hh_one]
+    ring
+  -- The cross term is bounded by its absolute value.
+  have hprod : |(0.05 / (q : ℝ) ^ 2) * Real.cos (Real.pi * (q : ℝ) * y)
+        * (|Real.cos (Real.pi * y / 2 - α)| - |Real.sin (Real.pi * y / 2 - α)|)|
+      = (0.05 / (q : ℝ) ^ 2) * |Real.sin φ * Real.sin (2 * (q : ℝ) * φ)| * Real.sqrt 2 := by
+    rw [abs_mul, abs_mul, hC, hdiff, abs_mul, abs_of_nonneg hb]
+    ring
+  have hle : -(0.05 / (q : ℝ) ^ 2) * Real.cos (Real.pi * (q : ℝ) * y)
+        * (|Real.cos (Real.pi * y / 2 - α)| - |Real.sin (Real.pi * y / 2 - α)|)
+      ≤ (0.05 / (q : ℝ) ^ 2) * |Real.sin φ * Real.sin (2 * (q : ℝ) * φ)| * Real.sqrt 2 := by
+    have h := neg_le_abs ((0.05 / (q : ℝ) ^ 2) * Real.cos (Real.pi * (q : ℝ) * y)
+        * (|Real.cos (Real.pi * y / 2 - α)| - |Real.sin (Real.pi * y / 2 - α)|))
+    rw [hprod] at h
+    have e : -(0.05 / (q : ℝ) ^ 2) * Real.cos (Real.pi * (q : ℝ) * y)
+          * (|Real.cos (Real.pi * y / 2 - α)| - |Real.sin (Real.pi * y / 2 - α)|)
+        = -((0.05 / (q : ℝ) ^ 2) * Real.cos (Real.pi * (q : ℝ) * y)
+          * (|Real.cos (Real.pi * y / 2 - α)| - |Real.sin (Real.pi * y / 2 - α)|)) := by ring
+    rw [e]; exact h
+  have hbound : transferOp α (oneModeH q) y
+      ≤ (1 / Real.sqrt 2) * (Real.cos φ + (0.05 / (q : ℝ) ^ 2)
+          * |Real.sin φ * Real.sin (2 * (q : ℝ) * φ)|) := by
+    have hsqrt : (1 : ℝ) / Real.sqrt 2 = Real.sqrt 2 / 2 := by
+      rw [eq_div_iff (by norm_num : (2 : ℝ) ≠ 0), div_mul_eq_mul_div, one_mul,
+        div_eq_iff (ne_of_gt (Real.sqrt_pos.mpr (by norm_num : (0 : ℝ) < 2))),
+        Real.mul_self_sqrt (by norm_num : (0 : ℝ) ≤ 2)]
+    rw [hLHS, hsum, hsqrt]
+    linarith [hle]
+  have hfin : (1 / Real.sqrt 2) * (Real.cos φ + (0.05 / (q : ℝ) ^ 2)
+        * |Real.sin φ * Real.sin (2 * (q : ℝ) * φ)|)
+      ≤ oneModeMu q * oneModeH q y := by
+    have hstep : Real.cos φ + (0.05 / (q : ℝ) ^ 2)
+          * |Real.sin φ * Real.sin (2 * (q : ℝ) * φ)|
+        ≤ 1 - (2 * (0.05 / (q : ℝ) ^ 2) / (1 + 0.05 / (q : ℝ) ^ 2))
+          * (Real.sin (2 * (q : ℝ) * φ)) ^ 2 := by linarith [hkey]
+    have hmul : (1 / Real.sqrt 2) * (Real.cos φ + (0.05 / (q : ℝ) ^ 2)
+          * |Real.sin φ * Real.sin (2 * (q : ℝ) * φ)|)
+        ≤ (1 / Real.sqrt 2) * (1 - (2 * (0.05 / (q : ℝ) ^ 2) / (1 + 0.05 / (q : ℝ) ^ 2))
+          * (Real.sin (2 * (q : ℝ) * φ)) ^ 2) :=
+      mul_le_mul_of_nonneg_left hstep (by positivity)
+    have hmu_eq : (1 / Real.sqrt 2) * (1 - (2 * (0.05 / (q : ℝ) ^ 2) / (1 + 0.05 / (q : ℝ) ^ 2))
+          * (Real.sin (2 * (q : ℝ) * φ)) ^ 2)
+        = oneModeMu q * oneModeH q y := by
+      rw [hh_y]
+      show (1 / Real.sqrt 2) * (1 - (2 * (0.05 / (q : ℝ) ^ 2) / (1 + 0.05 / (q : ℝ) ^ 2))
+          * (Real.sin (2 * (q : ℝ) * φ)) ^ 2)
+        = ((1 / Real.sqrt 2) / (1 + 0.05 / (q : ℝ) ^ 2))
+          * (1 + 0.05 / (q : ℝ) ^ 2 - 2 * (0.05 / (q : ℝ) ^ 2) * (Real.sin (2 * (q : ℝ) * φ)) ^ 2)
+      have h1b : (1 : ℝ) + 0.05 / (q : ℝ) ^ 2 ≠ 0 := ne_of_gt hb1
+      have hsqrt_ne : Real.sqrt 2 ≠ 0 :=
+        ne_of_gt (Real.sqrt_pos.mpr (by norm_num : (0 : ℝ) < 2))
+      field_simp [h1b, hsqrt_ne]
+    exact hmul.trans_eq hmu_eq
+  exact hbound.trans hfin
+
+/-- Counterexample to `one_mode_super_eigenfunction` as stated
+    (machine-checked, step 4): at q = 3, α = π/4, y = 1 one has
+    (T_α h_3)(1) = √2/2 while μ_3 h_3(1) = (1/√2)(1-b)/(1+b)
+    with b = 0.05/9 > 0, so (T_α h_3)(1) > μ_3 h_3(1). -/
+theorem one_mode_super_eigenfunction_false :
+    ¬ ∀ (q : ℕ), q ≥ 3 ∧ q % 2 = 1 → ∀ (α y : ℝ),
+      transferOp α (oneModeH q) y ≤ oneModeMu q * oneModeH q y := by
+  intro h
+  have h3 := h 3 ⟨by norm_num, by norm_num⟩ (Real.pi / 4) 1
+  have hcos3 : Real.cos (2 * Real.pi * ((3 : ℕ) : ℝ) * (1 / 2 : ℝ)) = -1 := by
+    rw [show 2 * Real.pi * ((3 : ℕ) : ℝ) * (1 / 2 : ℝ) = ((3 : ℕ) : ℝ) * Real.pi by
+      push_cast; ring, Real.cos_nat_mul_pi]
+    norm_num
+  have hcos6 : Real.cos (2 * Real.pi * ((3 : ℕ) : ℝ) * (1 : ℝ)) = 1 := by
+    rw [show 2 * Real.pi * ((3 : ℕ) : ℝ) * (1 : ℝ) = ((6 : ℕ) : ℝ) * Real.pi by
+      push_cast; ring, Real.cos_nat_mul_pi]
+    norm_num
+  have hh_half : oneModeH 3 (1 / 2 : ℝ) = 1 + 0.05 / 9 := by
+    simp only [oneModeH]
+    rw [hcos3]
+    norm_num
+  have hh_one : oneModeH 3 (1 : ℝ) = 1 - 0.05 / 9 := by
+    simp only [oneModeH]
+    rw [show (2 : ℝ) * Real.pi * ((3 : ℕ) : ℝ) * (1 : ℝ)
+        = 2 * Real.pi * ((3 : ℕ) : ℝ) * (1 : ℝ) by ring]
+    rw [hcos6]
+    norm_num
+  have hLHS : transferOp (Real.pi / 4) (oneModeH 3) 1 = Real.sqrt 2 / 2 := by
+    simp only [transferOp]
+    rw [show Real.pi * (1 : ℝ) / 2 - Real.pi / 4 = Real.pi / 4 by ring,
+      Real.cos_pi_div_four, Real.sin_pi_div_four,
+      abs_of_nonneg (show (0 : ℝ) ≤ Real.sqrt 2 / 2 by positivity),
+      show (1 : ℝ) / 2 = 1 / 2 by norm_num, hh_half,
+      show ((1 : ℝ) + 1) / 2 = (1 : ℝ) by norm_num, hh_one]
+    ring
+  have hRHS : oneModeMu 3 * oneModeH 3 1
+      = (1 / Real.sqrt 2) / (1 + 0.05 / 9) * (1 - 0.05 / 9) := by
+    simp only [oneModeMu, oneModeH]
+    rw [show (2 : ℝ) * Real.pi * ((3 : ℕ) : ℝ) * (1 : ℝ)
+        = 2 * Real.pi * ((3 : ℕ) : ℝ) * (1 : ℝ) by ring]
+    rw [hcos6]
+    norm_num
+  rw [hLHS, hRHS] at h3
+  have hsqrt : (0 : ℝ) < Real.sqrt 2 := Real.sqrt_pos.mpr (by norm_num)
+  have h1 : ((1 : ℝ) - 0.05 / 9) / ((1 : ℝ) + 0.05 / 9) < 1 := by
+    rw [div_lt_iff₀ (by norm_num : (0 : ℝ) < 1 + 0.05 / 9)]
+    norm_num
+  have h4 : (1 : ℝ) / Real.sqrt 2 = Real.sqrt 2 / 2 := by
+    rw [eq_div_iff (by norm_num : (2 : ℝ) ≠ 0), div_mul_eq_mul_div, one_mul,
+      div_eq_iff (ne_of_gt hsqrt), Real.mul_self_sqrt (by norm_num : (0 : ℝ) ≤ 2)]
+  have h2 : (1 / Real.sqrt 2) / (1 + 0.05 / 9) * (1 - 0.05 / 9)
+      < Real.sqrt 2 / 2 := by
+    have h3' : (1 / Real.sqrt 2) / (1 + 0.05 / 9) * (1 - 0.05 / 9)
+        = (1 / Real.sqrt 2) * ((1 - 0.05 / 9) / (1 + 0.05 / 9)) := by
+      rw [div_mul_eq_mul_div, mul_div_assoc]
+    rw [h3']
+    calc (1 / Real.sqrt 2) * ((1 - 0.05 / 9) / (1 + 0.05 / 9))
+        < (1 / Real.sqrt 2) * 1 :=
+          mul_lt_mul_of_pos_left h1 (by positivity)
+      _ = 1 / Real.sqrt 2 := mul_one _
+      _ = Real.sqrt 2 / 2 := h4
+  linarith [h3, h2]
 
 /-- Companion lemma (source §3): for every odd q >= 3, the l^1 norm
     bound ||g_hat_S||_1 <= (2 mu_q)^{m+1} for every m, S, and
@@ -473,10 +763,16 @@ theorem theorem3_q_uniform_rate (q : ℕ) (hq : Nat.Prime q) (ℓ : ℕ)
     E ℓ ≤ 1.5291 * (2 + Real.log ℓ) * (ℓ : ℝ) ^ (-0.0606 : ℝ) := by
   -- FALSE as stated (step 4): `E` is an arbitrary function with no
   -- hypotheses, so the bound cannot hold for all `E`.
-  -- See theorem3_q_uniform_rate_false below. Minimal repair: replace
-  -- the placeholder `E` by the real character-sum expectation defined
-  -- in `analysis-rs-degree1.md` §5; the repaired version is unproved
-  -- here (it needs that definition plus barabanov_companion_q_uniform).
+  -- See theorem3_q_uniform_rate_false below. BLOCKED (step 4): no honest
+  -- minimal repair is provable in this file. The decay ℓ^{-0.0606} is
+  -- the whole content of the statement; it follows only from the real
+  -- character-sum definition of `E` (`analysis-rs-degree1.md` §5, not
+  -- formalised here) plus `barabanov_companion_q_uniform` (a `True`
+  -- placeholder above). Every hypothesis bounding `E` strongly enough to
+  -- imply the conclusion is the conclusion itself (circular); the natural
+  -- a priori bound `|E| ≤ 1` provably does not imply it (the right side
+  -- tends to 0 as ℓ → ∞, so `E ≡ 1` refutes it for large ℓ). Leave the
+  -- sorry; the repair needs the Fourier framework, not a new hypothesis.
   sorry
 
 /-- Counterexample to `theorem3_q_uniform_rate` as stated

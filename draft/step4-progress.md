@@ -1507,3 +1507,137 @@ Second passes, restatement-focused:
   counterexample if it is false. Leave the other three sorries
   (`o7infrel_iff_o7`, `c00_fails_o7`, `c00_fails_o7inf_top`)
   alone unless a proof falls out of the same work.
+
+Draft push after Wave 10: commit 7f1cca1d (manifest 99/99
+verified before push, remote HEAD confirmed). Wave 11 launched.
+
+- DLP OneMode (7) — DONE, verified: 1 closed, 7 → 6 (file now
+  802 lines, 26 theorems). Fresh recompile exit 0 by coordinator
+  (exactly the 6 sorry warnings: lines 96, 549, 727, 737, 748,
+  761 — the three `True` placeholders, `theorem3_q_uniform_rate`,
+  and the two Barabanov certificates). `#print axioms` on the
+  restated `one_mode_super_eigenfunction` and both counterexample
+  theorems (`one_mode_super_eigenfunction_false`,
+  `theorem3_q_uniform_rate_false`): standard axioms only, no
+  `sorryAx`. Only `OneMode.lean` touched (+476/−98 in the diff,
+  mostly the new proof and helpers); no new sorry/admit/axiom.
+  `one_mode_super_eigenfunction` was FALSE as stated (Wave 5
+  counterexample kept in-file, moved after the theorem) and is
+  now RESTATED with `hα : ∃ c : ℤ, α = Real.pi * c / q`
+  (α ∈ (π/q)ℤ, exactly what the source proves) and PROVED: write
+  θ − π/4 = φ + k·(π/2) with |φ| ≤ π/4, reduce via the §1
+  identities (W₁+W₂ = √2 cos φ, |W₁−W₂| = √2|sin φ|,
+  |cos πqy| = |sin 2qφ|, using 7 new shift-invariance helper
+  lemmas), then apply the already-proved key inequality
+  `one_mode_key_inequality`. One structural change:
+  `one_mode_key_inequality` was moved earlier in the file (from
+  line 176 to line 101, statement and proof unchanged —
+  coordinator verified the 78-line block byte-identical).
+  `theorem3_q_uniform_rate` BLOCKED, sorry left, documented
+  in-file: the decay ℓ^(−0.0606) is the theorem's whole content
+  and follows only from the real character-sum definition of E
+  (not formalised here) plus the `True`-placeholder companion
+  lemma; every bound hypothesis strong enough to imply it is the
+  conclusion itself (circular), and the natural a priori bound
+  |E| ≤ 1 provably does not imply it (RHS → 0 as ℓ → ∞).
+  `barabanov_switched` / `barabanov_certified_min` not attempted
+  (still need the grid + Lipschitz-bridge certificate
+  framework). The three `True` placeholders untouched, per the
+  hard rule (coordinator verified their statements and sorries
+  intact).
+
+- DLP FourTwirl (5) — DONE, verified: 1 closed, 5 → 4 (file now
+  633 lines, 29 theorems). Fresh recompile exit 0 by coordinator
+  (exactly the 4 sorry warnings: lines 222, 241, 512, 519).
+  `#print axioms` on the restated `mean_bound_general`, the new
+  `mean_bound_le_sqrt10_12`, and `mean_bound_general_counterexample`:
+  standard axioms only, no `sorryAx`. Only `FourTwirl.lean`
+  touched (+76/−8); no new sorry/admit/axiom.
+  `mean_bound_general` was FALSE as stated (Wave 4
+  counterexample kept in-file, q = 2, meanTV = 0, exSq = 1) and
+  is now RESTATED, repairing both causes minimally in the file's
+  established style (cf. `mean_bound_reverse_markov`'s `hRM`,
+  `axis_every_s1`'s `hprob`): (a) adds `hlink :
+  (1/2) * (1/exSq) ≤ meanTV`, the Hölder/Titu chain
+  E[TV_b] ≥ (1/2)(EX_b)²/E[S₃] in abstract form with normalization
+  (EX_b)² = 1; (b) restricts to `2 ≤ q ≤ 3`, since `hS3` is the
+  q = 3 value of the E[S₃] bound. New auxiliary lemma
+  `mean_bound_le_sqrt10_12` proves meanBound q ≤ √10/12 on
+  [2,3] by squaring and the factorisation
+  5q²(q+1)² − 6(q−1)²(q+2)(q+3) =
+  (3−q)(q³+11q²+10q−12) — coordinator re-verified this identity
+  independently with sympy (difference expands to 0). The rest
+  follows by (1/2)(1/exSq) ≥ √10/12 from `hS3` and
+  √90 = 3√10. What is still missing is the proof of `hlink`
+  itself (pointwise TV_b ≥ (1/2)X_b²/S₃ plus proved 2nd/4th
+  moments — the moment framework). Other four blocked, unchanged:
+  `thmS3_axis` (Lemma E/Weingarten constants, Cantelli,
+  convergence, probMinTV link); `cor9_generic` (WS4 Thm 8
+  washout, Cantelli, link); `thmT7_s1_two` / `thmT7_s1_three`
+  (twisted (ρ,η) constants — `psi_scaling` gives them only
+  conditionally — plus Cantelli at (0.2, 0.4, 40) and the link).
+  No ex falso used; the false rounding hypotheses untouched.
+
+- NewFieldsQuantumDP OrthoInfinite (4) — DONE, verified:
+  0 closed, 4 → 4, file untouched (git clean), fresh recompile
+  exit 0 by coordinator (exactly the 4 sorry warnings). The
+  `e ≠ 0` repair of `coord_principle_iff_so` is STILL UNCLEAR —
+  neither proved nor refuted. Evidence for plausibility (no
+  separation found): the worker brute-forced CP₀ (coordinate
+  principle with `e ≠ 0`) vs SO over line-graph ortho-spaces,
+  filtering by the full ortho-space axioms — F₃² exhaustive (41
+  axiom-valid masks), F₂² exhaustive (7), F₂³ random (136),
+  F₂⁴ MCMC (120), F₃³ MCMC (40): 344 valid models, zero
+  separations; CP₀ and SO always agree. Why it stopped: the (⇒)
+  proof needs to split a frame expansion at the coefficient `f`,
+  but that split is false in general (explicit wildC duplicate
+  expansion `[(1,0),(0,1),(1,0)]` cannot be split at `(0,1)`),
+  the fallback perp-cancellation fails in 31/41 valid F₃²
+  models, and the (⇐) proof needs (O7) to expand the remainder —
+  so settling the repair needs new `IsSumOf` splitting machinery
+  or a non-line-graph model, both beyond a short in-file
+  argument. Cautionary note from the worker: a first candidate
+  separation (an F₂³ model with CP₀ true, SO false) turned out to
+  be invalid — it fails `add_assoc` itself (`decide` refutes the
+  two-term perp-additivity it needs) — so it was discarded and is
+  not in the file; any future candidate must pass the axiom check
+  first (random masks in dimensions ≥ 3 almost never do). All
+  work was in `/tmp` scratch copies; nothing landed in the file.
+
+## Phase 2 — Wave 11 COMPLETE (pool 120 → 118)
+
+Wave 11 closed 2 sorries (OneMode 1, FourTwirl 1,
+OrthoInfinite 0). Files gone clean: none (46 of 80 clean
+overall). Inventory verified 2026-12-10: total 118. Largest
+remaining: DLP FFSChar2 12, RSDegree2 9, NovoKrylov 7,
+OneMode 6, WignerRigidity 6, RSSymmetric 6, DLPAC0 6,
+RoyEquivalences 5, CopER7 5, LStar 5, FourTwirl 4.
+
+## Phase 2 — Wave 12 (launched 2026-12-10, after the Wave 11 draft push)
+
+Second passes, targeted:
+- GraceDanielsson EBChannels (1) — the (5) half of
+  `lorentzCriterion_iff_ineq45` is a large but tractable charpoly
+  computation (Wave 9: the four-factor product equals `G5`
+  exactly via `e₁²−4e₂` from the charpoly of `A = J Wᵀ J W`).
+  Attempt it as a proved standalone lemma (explicit 4×4 `A`
+  entries + coefficient extraction); the full iff stays blocked
+  on the (4) half (needs `M(W) ⪰ 0` / spinor representation),
+  so do NOT touch the iff's sorry — land the lemma only.
+- DLP S4S6 (1) — `s6_tv_bound` (Wave 1: minimal restatement
+  false; exact-equality restatement true but not applied, since
+  it abandons the uniform content of Corollary 2). Investigate
+  the joint-attainability question: does S₄ = 540 force
+  S₆ = 30888 for actual pairs (i.e. is the counterexample
+  profile (12, 540, 24300) unattainable, so Corollary 2 may
+  still be true as stated)? Assess, and prove whatever follows;
+  do not apply the exact-equality restatement without a
+  coordinator decision — report the finding.
+- DLP FourTwirl (4) — `thmT7_s1_two` / `thmT7_s1_three`:
+  attempt a conditional restatement in the file's established
+  style, adding the twisted (ρ, η) constants as hypotheses
+  (`psi_scaling` gives them only conditionally) plus the
+  Cantelli application at (0.2, 0.4, 40) and the probMinTV link,
+  and prove the restated versions. Do not force anything; leave
+  blocked sorries in place. Do not touch the rounding
+  hypotheses or use ex falso.

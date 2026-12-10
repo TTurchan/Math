@@ -252,11 +252,26 @@ theorem cor9_generic (probMinTV : ℕ → ℝ)
 /- Counterexample (step 4): `mean_bound_general` is FALSE as stated —
    `meanTV` is unconstrained by the hypotheses, so taking q = 2,
    meanTV = 0, exSq = 1 (which satisfies 1 ≤ 18/√90) gives
-   meanBound 2 ≈ 0.215 > 0. No honest non-trivial restatement is
-   available from the given abstract inputs: the Hölder / Cauchy-Schwarz
-   moment link that should connect `exSq` to `meanTV` is exactly the
-   missing framework, and it cannot be stated without the moment values.
-   The sorry is therefore left, with the falsity documented. -/
+   meanBound 2 ≈ 0.215 > 0. The counterexample theorem below records
+   this; the original universal statement stays false.
+
+   RESTATED (2026-12-10): the falsity has exactly two causes, and the
+   restatement below repairs both minimally, in the style of
+   `mean_bound_reverse_markov` (which adds the reverse-Markov link as
+   the hypothesis `hRM`) and `axis_every_s1` (which adds the eventual
+   bound as a hypothesis):
+   (a) the Hölder / Cauchy–Schwarz (Titu) chain
+   E[TV_b] ≥ (1/2)·(E X_b)²/E[S₃] is missing — it is added as the
+   hypothesis `hlink`, in abstract form with the normalization
+   (E X_b)² = 1 (Z_b has mean 1);
+   (b) the hypothesis `hS3` is the q = 3 value E[S₃] ≤ 18/(√90 p^{2r})
+   of the source note, so the restatement restricts to 2 ≤ q ≤ 3,
+   where the numerical step meanBound q ≤ √10/12 holds
+   (`mean_bound_le_sqrt10_12`, proved by squaring and the factorisation
+   5q²(q+1)² − 6(q−1)²(q+2)(q+3) = (3−q)(q³+11q²+10q−12)).
+   What is still missing is the proof of `hlink` itself, which needs
+   the proved second/fourth moments and the pointwise step
+   TV_b ≥ (1/2) X_b²/S₃ — the moment framework, still absent. -/
 
 theorem mean_bound_general_counterexample :
     ¬ ∀ (q : ℝ) (meanTV exSq : ℝ), 2 ≤ q → (0 : ℝ) < exSq →
@@ -274,12 +289,65 @@ theorem mean_bound_general_counterexample :
   have hpos : (0 : ℝ) < meanBound 2 := by unfold meanBound; positivity
   linarith
 
-theorem mean_bound_general (q : ℝ) (hq : 2 ≤ q)
+/- Numerical step for the restated mean bound: on 2 ≤ q ≤ 3,
+   meanBound q ≤ √10/12, with equality at q = 3 (see `mean_bound_q3`
+   below). Proved by squaring both sides (both nonneg) and clearing
+   denominators: the difference is (3 − q)(q³ + 11q² + 10q − 12) / 6. -/
+
+theorem mean_bound_le_sqrt10_12 {q : ℝ} (hq2 : 2 ≤ q) (hq3 : q ≤ 3) :
+    meanBound q ≤ Real.sqrt 10 / 12 := by
+  have hq0 : (0 : ℝ) ≤ q := by linarith
+  have hqpos : (0 : ℝ) < q := by linarith
+  have hnn : (0 : ℝ) ≤ meanBound q := by
+    unfold meanBound
+    exact div_nonneg (mul_nonneg (by linarith) (Real.sqrt_nonneg _))
+      (mul_nonneg (mul_nonneg (mul_nonneg (by norm_num) (Real.sqrt_nonneg _)) hq0)
+        (by linarith))
+  have hsqrt_nn : (0 : ℝ) ≤ Real.sqrt 10 / 12 :=
+    div_nonneg (Real.sqrt_nonneg _) (by norm_num)
+  rw [← pow_le_pow_iff_left₀ hnn hsqrt_nn (two_ne_zero)]
+  have hsq10 : (Real.sqrt 10 / 12 : ℝ) ^ 2 = 10 / 144 := by
+    rw [div_pow, Real.sq_sqrt (by norm_num)]; norm_num
+  rw [hsq10]
+  have hsq : meanBound q ^ 2
+      = (q - 1) ^ 2 * ((q + 2) * (q + 3)) / (12 * q ^ 2 * (q + 1) ^ 2) := by
+    have hP : (0 : ℝ) ≤ (q + 2) * (q + 3) :=
+      mul_nonneg (by linarith) (by linarith)
+    have h3 : Real.sqrt (3 : ℝ) ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+    unfold meanBound
+    rw [div_pow, mul_pow, Real.sq_sqrt hP]
+    rw [show (2 * Real.sqrt 3 * q * (q + 1)) ^ 2 = 12 * q ^ 2 * (q + 1) ^ 2 by
+      rw [mul_pow, mul_pow, mul_pow, h3]; ring]
+  have hden : (0 : ℝ) < 12 * q ^ 2 * (q + 1) ^ 2 :=
+    mul_pos (mul_pos (by norm_num) (pow_pos hqpos 2)) (pow_pos (by linarith) 2)
+  rw [hsq, div_le_iff₀ hden]
+  have hq2sq : (4 : ℝ) ≤ q ^ 2 := by nlinarith [hq2, sq_nonneg (q - 2)]
+  have hq3pow : (8 : ℝ) ≤ q ^ 3 := by
+    nlinarith [hq2, hq2sq,
+      mul_nonneg hq0 (show (0 : ℝ) ≤ q ^ 2 - 4 by linarith)]
+  have key : (0 : ℝ) ≤ (3 - q) * (q ^ 3 + 11 * q ^ 2 + 10 * q - 12) :=
+    mul_nonneg (by linarith) (by linarith)
+  nlinarith [key]
+
+theorem mean_bound_general (q : ℝ) (hq : 2 ≤ q) (hq3 : q ≤ 3)
     (meanTV : ℝ) (exSq : ℝ)
     (hEX : (0 : ℝ) < exSq)
-    (hS3 : exSq ≤ 18 / Real.sqrt 90) :
+    (hS3 : exSq ≤ 18 / Real.sqrt 90)
+    (hlink : (1 / 2) * (1 / exSq) ≤ meanTV) :
     meanBound q ≤ meanTV := by
-  sorry -- TODO (step 4): needs the pointwise Holder step TV_b >= (1/2) X_b^2 / S_3, the Cauchy-Schwarz interpolation E|d|^3 <= sqrt(E[d^2] E[d^4]) = t^3 / sqrt(90), and E[S_3] <= 18 / (sqrt(90) p^(2r)) (the hypothesis `hS3` is that E[S_3] bound in abstract form); the q = 3 value sqrt(10)/12 is the evaluation of `meanBound` at q = 3. See `mean_bound_general_counterexample`: the statement is false as stated because `meanTV` is unconstrained.
+  have h1 : meanBound q ≤ Real.sqrt 10 / 12 := mean_bound_le_sqrt10_12 hq hq3
+  have hsqrt90 : Real.sqrt 90 = 3 * Real.sqrt 10 := by
+    rw [show (90 : ℝ) = 9 * 10 by norm_num, Real.sqrt_mul (by norm_num),
+      show Real.sqrt (9 : ℝ) = 3 by
+        rw [show (9 : ℝ) = 3 ^ 2 by norm_num, Real.sqrt_sq (by norm_num)]]
+  have h2 : Real.sqrt 10 / 12 ≤ (1 / 2) * (1 / exSq) := by
+    have hinv : (1 : ℝ) / (18 / Real.sqrt 90) ≤ 1 / exSq :=
+      one_div_le_one_div_of_le hEX hS3
+    have heq : (1 / 2 : ℝ) * (1 / (18 / Real.sqrt 90)) = Real.sqrt 10 / 12 := by
+      rw [one_div_div, hsqrt90]; ring
+    rw [← heq]
+    exact mul_le_mul_of_nonneg_left hinv (by norm_num)
+  exact h1.trans (h2.trans hlink)
 
 /- The q = 3 value of the mean bound: meanBound 3 = sqrt(10) / 12.
    (The approximate value 0.2635 is the numerical evaluation.) -/
