@@ -688,3 +688,145 @@ theorem charSum_sq_add (p : ℕ) [Fact p.Prime] (hp2 : p ≠ 2) (d : ZMod p)
   rw [Nat.cast_sub hp1, Nat.cast_one] at hsum_int
   rw [hsum2] at hsum_int
   linarith
+
+-- ============================================================================
+-- §5. The exact Thm A values and the H_k refuge — OPEN statements
+-- ============================================================================
+
+/-- `w` is isolated in the induced subgraph on `N(v)`: it has no neighbour
+    inside `N(v)`. In the polarity graph, the isolates of `N(v)` are the
+    absolute points of `N(v)` (WS2 §1.1): `cover(v) = (|N(v)| + a(v)) / 2`,
+    where `a(v)` is the number of such isolates. -/
+def isolatedInNeighborhood {V : Type} [Fintype V] (G : SimpleGraph V) (v w : V) :
+    Prop :=
+  ∀ x ∈ G.neighborFinset v, ¬ G.Adj w x
+
+/-- The blocking number relative to a set `Good` of good vertices: the
+    minimum number of cops (all `≠ v`) whose closed neighbourhoods cover
+    `N(v) ∩ Good`. This is the quantity the refuge analysis actually
+    counts: cops on good vertices are what the robber needs to avoid
+    (WS2 §2, START/STEP). -/
+noncomputable def goodBlockNumber {V : Type} [Fintype V] (G : SimpleGraph V)
+    (v : V) (Good : Finset V) : ℕ :=
+  sInf {k : ℕ | ∃ S : Finset V, S.card = k ∧ (∀ s ∈ S, s ≠ v) ∧
+    ∀ w, G.Adj v w → w ∈ Good → ∃ s ∈ S, s = w ∨ G.Adj s w}
+
+/-- Upper bound for the relative blocking number from an explicit covering
+    set, as for `blockNumber_le_of`. -/
+theorem goodBlockNumber_le_of {V : Type} [Fintype V] (G : SimpleGraph V) (v : V)
+    (Good : Finset V) {S : Finset V} (hS : ∀ s ∈ S, s ≠ v)
+    (hcover : ∀ w, G.Adj v w → w ∈ Good → ∃ s ∈ S, s = w ∨ G.Adj s w) :
+    goodBlockNumber G v Good ≤ S.card :=
+  Nat.sInf_le ⟨S, rfl, hS, hcover⟩
+
+/-- The good vertices of the polarity graph, read off from the blocking
+    numbers: absolute vertices (`b = q`) and external vertices
+    (`b = (q+3)/2`). In the source's language, `Good = A ∪ E` (WS2 §0):
+    `|Good| = (q+1)(q+2)/2`, and the largest closed neighbourhood meets
+    `Good` in `q + 1` vertices (attained at an absolute vertex). -/
+noncomputable def polarityGood {V : Type} [Fintype V] (G : SimpleGraph V)
+    (q : ℕ) : Finset V :=
+  Finset.univ.filter (fun v => blockNumber G v = q ∨ blockNumber G v = (q + 3) / 2)
+
+/-- Thm A, exact form (WS2 §1) — OPEN. For a non-absolute vertex of the
+    polarity graph (`deg v = q + 1`), the blocking number is exactly
+    `(q+1)/2` or `(q+3)/2`, decided by the number `a(v)` of isolates of
+    `N(v)`: `blockNumber G v = (q + 1 + a(v)) / 2`. The lower bound
+    `(q+1)/2` is already proved (`blockNumber_ge_of_matching`); the
+    absolute case `b = q` is already proved
+    (`blockNumber_eq_degree_of_edgeless`, given that `N(v)` is edgeless
+    and the two-lines-meet-in-one-point input holds). What is open here
+    is the matching decomposition: pairing the non-isolated vertices of
+    `N(v)` via the ψ-pairing `t ↦ -d/t` (one endpoint per ψ-orbit, for
+    BOTH the lower bound, by the T-lemma, and the canonical-cover upper
+    bound), plus the input `hAbs` that `a(v) ∈ {0, 2}`. The `a(v)` count
+    itself follows from `charSum_sq_add` (proved above in §4) together
+    with the type criterion (a vertex is external iff `χ(-Q(w)) = 1`,
+    WS2 §1.4) and the polarity coordinatization (Worker A) — none of
+    which is in Lean yet, hence the hypothesis `hAbs` here. -/
+theorem blockNumber_er_exact_open {V : Type} [Fintype V] [DecidableEq V]
+    (G : SimpleGraph V) (q : ℕ) [Fact q.Prime] (hq2 : 2 < q) (v : V)
+    (hdeg : G.degree v = q + 1)
+    (hmatch : ∀ w ∈ G.neighborFinset v,
+      (G.neighborFinset v ∩ G.neighborFinset w).card ≤ 1)
+    (hout : ∀ s, s ≠ v → s ∉ G.neighborFinset v →
+      (G.neighborFinset v ∩ G.neighborFinset s).card ≤ 1)
+    (hAbs : ((G.neighborFinset v).filter (isolatedInNeighborhood G v)).card = 0 ∨
+      ((G.neighborFinset v).filter (isolatedInNeighborhood G v)).card = 2) :
+    blockNumber G v = (q + 1) / 2 ∨ blockNumber G v = (q + 3) / 2 := by
+  -- OPEN. Obstruction (see the doc comment above): the ψ-pairing
+  -- matching decomposition of N(v) and the derivation of `hAbs` from
+  -- `charSum_sq_add` + the type criterion + the polarity
+  -- coordinatization (Worker A) are not formalised.
+  sorry
+
+/-- The H_k refuge set: vertices whose blocking number exceeds `k`
+    (WS2 §2). -/
+noncomputable def refugeSet {V : Type} [Fintype V] (G : SimpleGraph V)
+    (k : ℕ) : Finset V :=
+  Finset.univ.filter (fun v => k < blockNumber G v)
+
+/-- START (WS2 §2): from a position where the cops do not cover the
+    refuge, the robber can enter it — i.e. every cop set `C` of size `k`
+    leaves some refuge vertex uncovered: either already caught
+    (`r ∈ C`) or some `w ∈ N[r]` adjacent to no cop. (The `r ∈ C`
+    disjunct is the corrected form: without it the statement is FALSE,
+    since a cop on `r` makes every `w ∈ N[r]` adjacent to it.) -/
+def refugeStart {V : Type} [Fintype V] (G : SimpleGraph V) (k : ℕ) : Prop :=
+  ∀ C : Finset V, C.card = k →
+    ∃ r ∈ refugeSet G k, r ∈ C ∨
+      ∃ w, (w = r ∨ G.Adj r w) ∧ ∀ c ∈ C, c ≠ w ∧ ¬ G.Adj c w
+
+/-- STEP (WS2 §2): the refuge is closed under one robber move — from a
+    refuge vertex `r` uncovered by `C`, there is a move to a refuge
+    vertex still uncovered by `C`. -/
+def refugeStep {V : Type} [Fintype V] (G : SimpleGraph V) (k : ℕ) : Prop :=
+  ∀ C : Finset V, C.card = k →
+    ∀ r ∈ refugeSet G k, (r ∈ C ∨
+      ∃ w, (w = r ∨ G.Adj r w) ∧ ∀ c ∈ C, c ≠ w ∧ ¬ G.Adj c w) →
+    ∃ r' ∈ refugeSet G k, (r' = r ∨ G.Adj r r') ∧
+      (r' ∈ C ∨
+        ∃ w, (w = r' ∨ G.Adj r' w) ∧ ∀ c ∈ C, c ≠ w ∧ ¬ G.Adj c w)
+
+/-- Thm B3 / the H_k refuge theorem (WS2 §2) — OPEN. The refuge
+    `H_k = {r : b(r) > k}` survives for exactly `k < B'(q)` and collapses
+    for `k ≥ B'(q)`, where `B'` is `RobberBound.B'`. The hypotheses are
+    the counting inputs of the source's proof: the order/degree of the
+    polarity graph, the Thm A table (absolute `b = q`, external
+    `b = (q+3)/2`, internal `b = (q+1)/2`, and the even-q variants),
+    the size of `Good` and the bound on how much of `Good` one closed
+    neighbourhood can meet, the independence of the absolute vertices and
+    their domination by `(q+3)/2` cops, and the EE-edge bad sets
+    (`(q+7)/4` cops at E vertices, `q ≡ 1 mod 4`).
+    What is open: (i) the START/STEP counting lemmas (the p-construction
+    dominating `A` with `(q+3)/2` cops; the EE-edge bad sets); (ii) the
+    even-q case, whose nucleus replaces the absolute structure and is a
+    separate open item; (iii) the game-framework induction linking
+    `refugeStart ∧ refugeStep` to `¬ CopsWin G k` (and its converse for
+    the collapse direction) — that induction is not formalised, so the
+    statement is about the refuge predicates, not `CopsWin`, directly.
+    The character-sum input is discharged in-file: `charSum_sq_add`
+    (§4) is proved, and it feeds the Thm A table through
+    `blockNumber_er_exact_open` above. -/
+theorem hk_refuge_open {V : Type} [Fintype V] [DecidableEq V]
+    (G : SimpleGraph V) (q : ℕ) [Fact q.Prime] (hq2 : 2 < q)
+    (hOrder : Fintype.card V = q ^ 2 + q + 1)
+    (hDeg : ∀ v : V, G.degree v = q ∨ G.degree v = q + 1)
+    (hTable : ∀ v : V, blockNumber G v = q ∨ blockNumber G v = (q + 3) / 2 ∨
+      blockNumber G v = (q + 1) / 2)
+    (hGoodCard : (polarityGood G q).card = (q + 1) * (q + 2) / 2)
+    (hGoodNbh : ∀ v : V,
+      ((insert v (G.neighborFinset v)).filter (· ∈ polarityGood G q)).card ≤ q + 1)
+    (hAbsIndep : ∀ u v : V, blockNumber G u = q → blockNumber G v = q →
+      u ≠ v → ¬ G.Adj u v)
+    (hAbsDom : ∀ v : V, blockNumber G v = q →
+      goodBlockNumber G v (polarityGood G q) ≤ (q + 3) / 2)
+    (hEEBad : q % 4 = 1 → ∀ v : V, blockNumber G v = (q + 3) / 2 →
+      goodBlockNumber G v (polarityGood G q) ≤ (q + 7) / 4) :
+    (∀ k, k < B' q → refugeStart G k ∧ refugeStep G k) ∧
+      (∀ k, B' q ≤ k → ¬ (refugeStart G k ∧ refugeStep G k)) := by
+  -- OPEN. Obstruction (see the doc comment above): the START/STEP
+  -- counting lemmas (p-construction, EE-edge bad sets), the even-q
+  -- nucleus, and the game-framework induction linking the refuge
+  -- predicates to `CopsWin` are not formalised.
+  sorry

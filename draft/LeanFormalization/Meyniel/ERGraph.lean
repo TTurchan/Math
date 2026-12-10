@@ -249,6 +249,7 @@ theorem card_pgPoint : Fintype.card (PGPoint F) = Fintype.card F ^ 2 + Fintype.c
   simp [Fintype.card_sum, Fintype.card_prod]
   ring
 
+omit [Fintype F] [DecidableEq F] in
 /-- The dot product against a literal vector unfolds to the three-term sum. -/
 lemma dotProduct_cons (u : Fin 3 → F) (a b c : F) :
     u ⬝ᵥ ![a, b, c] = u 0 * a + u 1 * b + u 2 * c := by
@@ -451,6 +452,10 @@ theorem card_polarLine (u : PGPoint F) :
     card_affine_two (u.val 1) (u.val 2) (u.val 0),
     card_affine_one (u.val 2) (u.val 1), card_unit_subtype]
   rcases u.2 with hu0 | ⟨hu0, hu1⟩ | ⟨hu0, hu1, hu2⟩
+  -- Note: the linter flags some of the hypotheses below as unused simp
+  -- arguments, but they are needed: simp uses them to discharge the side
+  -- conditions of the `ite`s (e.g. `¬ u.val 0 = 0` from `hu0 : u.val 0 = 1`);
+  -- removing them leaves unsolved side goals.
   · by_cases hab : u.val 1 = 0 ∧ u.val 2 = 0
     · obtain ⟨ha, hb⟩ := hab
       simp [hu0, ha, hb]
@@ -572,3 +577,52 @@ theorem isAbsolute_iff_isAbsolutePoint (u : PGPoint F) :
     omega
   · intro h
     exact (degree_independent erGraph u _ _).trans (hd.trans (ite_eq_left h))
+
+/-- `7` is prime, so `ZMod 7` is a field (needed for `PGPoint (ZMod 7)`). -/
+instance : Fact (Nat.Prime 7) := ⟨by decide⟩
+
+/-- The lex-order enumeration of `PG(2, ZMod 7)` (see the file header): index
+0 is `(0,0,1)`, indices 1–7 are `(0,1,i-1)`, and index `8+7a+b` is `(1,a,b)`.
+This reproduces the `polarity_prime` order, verified against `er7.graph`
+by the Python check `/tmp/check_er7.py`. -/
+def enum7Pt (i : Fin 57) : PGPoint (ZMod 7) :=
+  if i = 0 then ⟨![0, 0, 1], Or.inr (Or.inr ⟨by simp, by simp, by simp⟩)⟩
+  else if i < 8 then
+    ⟨![0, 1, ((i.val - 1 : ℕ) : ZMod 7)], Or.inr (Or.inl ⟨by simp, by simp⟩)⟩
+  else
+    ⟨![1, (((i.val - 8) / 7 : ℕ) : ZMod 7), (((i.val - 8) % 7 : ℕ) : ZMod 7)],
+      Or.inl (by simp)⟩
+
+/-- The inverse enumeration: `(0,0,1)` ↦ 0, `(0,1,y)` ↦ `1 + y`, and
+`(1,a,b)` ↦ `8 + 7a + b`. -/
+def enum7Inv (p : PGPoint (ZMod 7)) : Fin 57 :=
+  if p.val 0 = 1 then
+    ⟨8 + 7 * (p.val 1).val + (p.val 2).val, by
+      have h1 : (p.val 1).val < 7 := ZMod.val_lt _
+      have h2 : (p.val 2).val < 7 := ZMod.val_lt _
+      omega⟩
+  else if p.val 1 = 1 then
+    ⟨1 + (p.val 2).val, by
+      have h2 : (p.val 2).val < 7 := ZMod.val_lt _
+      omega⟩
+  else ⟨0, by norm_num⟩
+
+/-- The `Fin 57 ≃ PGPoint (ZMod 7)` enumeration, in the `polarity_prime`
+lex order. -/
+def enum7 : Fin 57 ≃ PGPoint (ZMod 7) where
+  toFun := enum7Pt
+  invFun := enum7Inv
+  left_inv := by
+    intro i
+    revert i
+    decide
+  right_inv := by
+    intro p
+    revert p
+    decide
+
+/-- Sanity checks against the design doc: vertex 0 is `(0,0,1)` and
+vertex 8 is `(1,0,0)`. -/
+example : enum7Pt 0 = ⟨![0, 0, 1], Or.inr (Or.inr ⟨rfl, rfl, rfl⟩)⟩ := rfl
+
+example : enum7Pt 8 = ⟨![1, 0, 0], Or.inl rfl⟩ := rfl

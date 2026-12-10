@@ -3463,3 +3463,126 @@ from waves 19–25 pending this decision.
   the basis-form reduction + minor-transfer API; hard direction needs the
   Valiant engine, recorded out of scope); `WeakSchanuel` / `FullSchanuel` /
   `SmallValueConjecture` / `GeometricWeakSchanuel` open as statements.
+
+# Framework-building — Project 1: ER(q) polarity-graph + copNumber bridge (COMPLETE 2026-12-10)
+
+Design section above (line 3305). Three workers, all verified by the coordinator with fresh
+recompiles, recounts, and `#print axioms` spot-checks. Inventory after: **93 files, 53,150
+lines, 96 code sorries** (94 → 96: the +2 are Worker B's two authorized open statements;
+no pool sorry closed, none added beyond those two). New theorems: **112** (A 18 + B 23 + C 71).
+
+## Worker A — core graph `LeanFormalization/Meyniel/ERGraph.lean` (COMPLETE, verified)
+
+628→629 lines, 18 theorems, 0 sorries, 0 axioms. Fresh recompile exit 0, 0 errors, 0 sorry
+warnings. `#print axioms` on `erGraph_isERGraph`, `card_pgPoint`, `erGraph_degree`, `enum7`:
+standard axioms only `[propext, Classical.choice, Quot.sound]`, no `sorryAx`.
+- `PGPoint F`: canonical representatives `{v : Fin 3 → F // v ≠ 0 ∧ first-nonzero-coordinate = 1}`,
+  with `∃!` canonical scalar multiple (`exists_unique_canon`); `card_pgPoint`:
+  `Fintype.card (PGPoint F) = q^2 + q + 1`.
+- `erGraph F : SimpleGraph (PGPoint F)`, `Adj u v ↔ u ≠ v ∧ u·v = 0` (`dotProduct`/`⬝ᵥ`,
+  root namespace in this Mathlib version); computable `DecidableRel`.
+- `erGraph_degree`: `q` if `IsAbsolutePoint u` (`u·u = 0`), else `q + 1` — proved by direct
+  counting (affine-equation card lemmas), not assumed.
+- `erGraph_isERGraph : IsERGraph (erGraph F) q`, so `SecantBounds` applies; plus
+  `isAbsolute_iff_isAbsolutePoint`. Key fix: `IsERGraph` was elaborated under `open Classical`,
+  so its `degree` carries a `propDecidable` instance while `erGraph_degree` uses the computable
+  one — not defeq, so a general `degree_independent` lemma (via `Set.ncard_eq_toFinset_card'`)
+  bridges them; the computable instance is preserved, so `decide` checks still work.
+- `polarLine u`, `card_polarLine = q + 1`.
+- `enum7 : Fin 57 ≃ PGPoint (ZMod 7)` reproducing the lex order (0 ↦ (0,0,1); 1–7 ↦ (0,1,i−1);
+  8+7a+b ↦ (1,a,b)), both round-trips by `decide`. Python check `/tmp/check_er7.py` (all pass):
+  `polarity_prime(7)` adjacency matches `~/workspace/meyniel/polarity_ws3/graphs/er7.graph`
+  exactly; N(0) = {1,8,15,22,29,36,43,50}; N(8) = {0,..,7}; 8 absolute points.
+- Prime powers q = 8, 9 not attempted (no GF(q) type supplied); the construction is stated for
+  an arbitrary finite field F, so it applies as soon as such a type exists.
+
+## Worker B — cover/block + character sums `LeanFormalization/Meyniel/BlockNumber.lean` (COMPLETE, verified)
+
+832→833 lines, 23 theorems, exactly 2 sorries (both authorized open statements), 0 axioms.
+Fresh recompile exit 0, 0 errors, exactly 2 sorry warnings.
+- `blockNumber G v`: fewest cops ≠ v whose closed neighbourhoods cover N[v] (the source's b(r);
+  the corrected `coverNumber`, excluding v). Basics proved: `blockNumber_le_of`,
+  `blockNumber_attained`, `blockNumber_eq_zero_iff`, `one_le_blockNumber_of_adj`,
+  `blockNumber_le_degree`, `blockNumber_ge_of_indep` (T-lemma),
+  `blockNumber_eq_degree_of_edgeless`.
+- **Thm B1 reverse direction FALSE in general — proved by counterexample** (`blockCounterGraph`,
+  Fin 4: blockNumber 1, closedBlockNumber 2). Easy direction proved
+  (`blockNumber ≤ closedBlockNumber`). So Thm B1 as stated needs polarity-graph structure.
+- **Lower half of Thm A proved** (`blockNumber_ge_of_matching`): deg v = q+1, N(v) a matching +
+  isolates, every outside vertex meets N(v) in ≤ 1 point ⟹ (q+1)/2 ≤ blockNumber — no
+  character sum needed.
+- **Character-sum identity PROVED** (`charSum_sq_add`): for p prime, p ≠ 2, d ≠ 0 in ZMod p,
+  `∑ t, quadraticChar (ZMod p) (t² + d) = −1`. p ≠ 2 essential — identity false at p = 2
+  (sum is 1).
+- Open (documented in-file): `blockNumber_er_exact_open` (exact Thm A values; obstruction:
+  ψ-pairing matching decomposition of N(v) + deriving the isolate-count hypothesis from
+  `charSum_sq_add` + type criterion + polarity coordinatization); `hk_refuge_open` (H_k refuge;
+  obstruction: START/STEP counting lemmas, even-q nucleus as separate open item, game-framework
+  induction linking refuge predicates to `CopsWin` not formalised). Infrastructure banked:
+  `isolatedInNeighborhood`, `goodBlockNumber`, `polarityGood`, `refugeSet`, `refugeStart`,
+  `refugeStep` (corrected form with the `r ∈ C` "already-caught" disjunct).
+
+## Worker C — ER(7) concrete win `LeanFormalization/Meyniel/ERGraph7.lean` (COMPLETE, verified)
+
+3648→3649 lines, 71 theorems, 0 code sorries, 0 axioms. Fresh recompile exit 0, 0 errors,
+0 sorry warnings (~2m06s).
+- `er7GraphData : SimpleGraph (Fin 57)` from neighbour lists (448 directed adjacencies; 8 rows
+  of length 7, 49 of length 8); `er7GraphData_isER : IsERGraph er7GraphData 7`.
+- `copsWin_er7 : CopsWin er7GraphData 5` (57 generated per-start lemmas, placement
+  [4,28,31,41,44], n = 2 rounds); `copNumber_er7_le : copNumber er7GraphData ≤ 5`; bridge
+  lemmas `er7_strategy_wins_every_start`, `er7_winImplies_framework`,
+  `copNumberER7_le_of_ident (hIdent : copNumberER 7 = copNumber er7GraphData) :
+  copNumberER 7 ≤ 5` (importing `CopER7.lean` caused no clash or cycle).
+- Python verification (`/tmp/er7work/verify_data.py`, all pass): adjacency symmetric, no loops,
+  degrees {7: 8, 8: 49}; N(0) = {1,8,15,22,29,36,43,50}; **0 mismatches** against
+  `polarity_prime(7)`; absolute points [25,26,31,34,38,41,46,47], all degree 7; strategy
+  re-verified with `strategy.py::verify_witnesses` (57 starts, 0 failures; 5 caught at
+  placement, 52 replies, 31 round1_catch).
+- Two real bugs found and fixed en route: (1) JSON moves are sorted sets, not cop-ordered
+  vectors (naive index-wise reading illegal, e.g. r=0: 28 ↛ 16, 44 ↛ 56) — generator recovers
+  the cop→destination assignment by bipartite matching and verifies matching + covering +
+  a capturing cop for every (r, r′) before emitting; (2) edge-list graph form unusable
+  (448-pair edge list timed out `decide` in the degree proof — maxRecDepth, then heartbeat
+  timeout; neighbour lists cut full compile from 15m21s to 1m37s) and a `degree`
+  Decidable-instance mismatch (the `IsERGraph` degree carries `Classical.propDecidable` from
+  its definition site, so the degree disjunction is proved inline).
+- **ER(11) assessment — the q=7 pattern does NOT transfer.** Exact 2-round check fails on S
+  (replicated `tworound.c` mask DP in Python + compiled `./tworound --selftest` ALL PASS — both
+  agree: 10 uncovered starts [4,5,13,22,23,30,66,90,122,126] have no single reply move P′ with
+  N[r] ⊆ ⋃ N[P′]; sweeps over all candidate 7-placements worse: 0 WIN in 792 (line0abs) + 462
+  (line1abs) + 252 (line2abs)). Force→trap composition: 110/126 ok (76 capture, 7 one-round-win,
+  27 force→trap); 16 fail (10 are the same two-round failures, exhaustive over their 8 force
+  outcomes; 6 hit the `max_witnesses=50` cap out of 64 force outcomes — search-incomplete, not
+  disproved). Force and trap individually pass everywhere. What a Lean ER(11) proof would need:
+  resolve the 16 failing starts; a 3-round `CopsWinFrom` structure (round-1 force move M1,
+  round-2 trap move M2 per robber reply u ∈ N[r], round-3 capture) — up to ~126 × 13 × 13 ≈ 21k
+  leaf cases vs ER(7)'s ~470, on a 1584-edge graph; new data generation (compose log records M1
+  per start but no per-(r,u) trap moves M2). Lower-bound side also open (`hk_er11_k7.txt`: H has
+  12 vertices, START_OK 0, STEP_BAD 656524048752). Bottom line: ER(11) is not a transcription job
+  like ER(7); it needs the 16 starts resolved and a new 3-round witness table first.
+
+## Integration status and what stays open
+
+- **A–C identification lemma NOT done** (follow-up item): no lemma yet identifies C's concrete
+  `er7GraphData` with A's abstract `erGraph (ZMod 7)` under `enum7` (adjacency-preserving
+  equivalence). C's graph is verified against `polarity_prime(7)` in Python, A's enumeration
+  reproduces the same order, but the Lean identification is unproved. Once proved, C's
+  `copNumber er7GraphData ≤ 5` transfers to `copNumber (erGraph (ZMod 7)) ≤ 5` and B's
+  `blockNumber` results apply to the ER(7) graph.
+- **Identification hypothesis remains the honest boundary** (by design): `copNumberER 7 =
+  copNumber er7GraphData` is unprovable by the placeholder rule; C's transport lemma isolates
+  it as exactly one hypothesis. `CopER7.lean`'s own leaves are unchanged (still 4 sorries in
+  the pool file); the framework now supplies everything except that identification.
+- **Lower half of ER(7) still open**: `5 ≤ copNumber er7GraphData` needs H₄ refuge or the
+  retrograde-solver outcome (55,590,390 states, k=4 LOSE — NOT kernel-feasible, stays a
+  hypothesis `er7RetrogradeK4Lose`) or polarity-graph Thm A (B's `blockNumber_er_exact_open`).
+- **True `robber_bound` / `hk_refuge` still open as theorems**: B proved the lower half of Thm A
+  and the character-sum identity, and banked the corrected refuge predicates, but the full
+  B′(q) ≤ copNumber (erGraph q) chain needs the exact Thm A values + the refuge→`CopsWin`
+  induction. Partial progress is banked as conditional theorems, not forced proofs.
+- **ER(11)**: no Lean file; needs the 16 failing starts resolved and a 3-round witness table
+  (see C's assessment above). Do not start it as a transcription job.
+- Draft push: this completion (3 new files + log) pushed to `draft/` on TTurchan/Math; commit
+  recorded below by the coordinator. Local commit: ERGraph.lean, BlockNumber.lean,
+  ERGraph7.lean, step4-progress.md only — other coordinators' in-flight work (Agent #3 Lifting
+  files, VERIFICATION-GraceDanielsson.md) NOT committed here.
