@@ -1,5 +1,6 @@
 import LeanFormalization.GraceDanielsson.Basic
 import LeanFormalization.GraceDanielsson.Corollaries
+import Mathlib.LinearAlgebra.Matrix.Charpoly.Coeff
 
 open scoped Matrix
 
@@ -56,6 +57,430 @@ def ineq5 (c a : Fin 3 → ℝ) : Prop :=
     4 * ((a 0) ^ 2 * (a 1) ^ 2 + (a 1) ^ 2 * (a 2) ^ 2 +
       (a 2) ^ 2 * (a 0) ^ 2) +
     4 * ∑ i, (a i) ^ 2 * (c i) ^ 2 + 8 * a 0 * a 1 * a 2
+
+/-! ### The (5)-half: determinant computation via `A = J Wᵀ J W`
+
+The (5) half of Theorem 9, proved here as a standalone lemma
+(`ineq5_iff_lorentzCriterion`): with `sᵢ = σᵢ²`, the product
+`(σ₀−σ₁−σ₂−σ₃)(σ₀−σ₁+σ₂+σ₃)(σ₀+σ₁−σ₂+σ₃)(σ₀+σ₁+σ₂−σ₃)`
+equals `e₁² − 4e₂ − 8σ₀σ₁σ₂σ₃`, where `e₁, e₂` are the first two
+elementary symmetric functions of the `sᵢ`. The charpoly of `A`
+identifies `e₁ = tr A`, `e₂ = (tr A)² − tr(A²) over 2`, and
+`σ₀σ₁σ₂σ₃ = a₁a₂a₃` from `det A`; the explicit `A` entries then give
+`e₁² − 4e₂ − 8a₁a₂a₃` as exactly the LHS−RHS of (5). The three
+non-`(σ₀−Σσᵢ)` factors are `≥ 0` since `σ₀ ≥ σᵢ`, and each vanishes
+only when the criterion already holds, so (5) is equivalent to the
+criterion on its own. (The (4) half needs `M(W) ⪰ 0`, i.e. the spinor
+representation of `O⁺(1,3)`, and is not attempted here.) -/
+
+/-- The matrix `A = J Wᵀ J W` for the `n = 3` ellipsoid. -/
+noncomputable def AEB (c a : Fin 3 → ℝ) : Matrix (Fin 4) (Fin 4) ℝ :=
+  lorentzJ 3 * (WE 3 c (Matrix.diagonal a))ᵀ * lorentzJ 3 * WE 3 c (Matrix.diagonal a)
+
+/-- The (i,j) entry of `A` in sum form. -/
+theorem AEB_entry (c a : Fin 3 → ℝ) (i j : Fin 4) :
+    AEB c a i j
+    = (if i = 0 then (1 : ℝ) else -1) *
+      ((WE 3 c (Matrix.diagonal a)) 0 i * (WE 3 c (Matrix.diagonal a)) 0 j
+       - ∑ l : Fin 3, (WE 3 c (Matrix.diagonal a)) l.succ i *
+         (WE 3 c (Matrix.diagonal a)) l.succ j) := by
+  have hW : AEB c a
+      = lorentzJ 3 * (WE 3 c (Matrix.diagonal a))ᵀ * lorentzJ 3 *
+        WE 3 c (Matrix.diagonal a) := rfl
+  rw [hW]
+  set W := WE 3 c (Matrix.diagonal a) with hWdef
+  have h1 : ∀ x y : Fin 4, (lorentzJ 3 * Wᵀ * lorentzJ 3) x y
+      = (if x = 0 then (1 : ℝ) else -1) * W y x * (if y = 0 then (1 : ℝ) else -1) := by
+    intro x y
+    rw [lorentzJ, Matrix.mul_diagonal, Matrix.diagonal_mul, Matrix.transpose_apply]
+  rw [Matrix.mul_apply]
+  have hsum : ∑ l : Fin 4, (lorentzJ 3 * Wᵀ * lorentzJ 3) i l * W l j
+      = (if i = 0 then (1 : ℝ) else -1) *
+        (W 0 i * W 0 j - ∑ l : Fin 3, W l.succ i * W l.succ j) := by
+    simp only [h1]
+    have hfac : ∀ l : Fin 4,
+        (if i = 0 then (1 : ℝ) else -1) * W l i * (if l = 0 then (1 : ℝ) else -1) * W l j
+          = (if i = 0 then (1 : ℝ) else -1) *
+            ((if l = 0 then (1 : ℝ) else -1) * W l i * W l j) := by
+      intro l; ring
+    rw [Finset.sum_congr rfl (fun l _ => hfac l), ← Finset.mul_sum]
+    congr 1
+    rw [Fin.sum_univ_succ]
+    simp only [Fin.succ_ne_zero, ite_false, ite_true]
+    have hneg : ∀ x : Fin 3, (-1 : ℝ) * W x.succ i * W x.succ j
+        = -(W x.succ i * W x.succ j) := by
+      intro x; ring
+    rw [Finset.sum_congr rfl (fun x _ => hneg x), Finset.sum_neg_distrib,
+      sub_eq_add_neg, one_mul]
+  rw [hsum]
+
+/-- Entry (0,0) of `A`. -/
+theorem AEB_apply_zero_zero (c a : Fin 3 → ℝ) :
+    AEB c a 0 0 = 1 - ∑ i, (c i) ^ 2 := by
+  rw [AEB_entry]
+  simp only [ite_true, one_mul, WE_apply_zero_zero, WE_apply_succ_zero, pow_two]
+
+/-- Entry (0, j.succ) of `A`. -/
+theorem AEB_apply_zero_succ (c a : Fin 3 → ℝ) (j : Fin 3) :
+    AEB c a 0 j.succ = -(a j) * c j := by
+  rw [AEB_entry]
+  simp only [ite_true, one_mul, WE_apply_zero_zero, WE_apply_zero_succ,
+    WE_apply_succ_zero, WE_apply_succ_succ, Matrix.diagonal_apply]
+  have hsum : ∑ l : Fin 3, c l * (if l = j then a l else 0) = c j * a j := by
+    rw [Finset.sum_eq_single j]
+    · simp
+    · intro l _ hlj
+      simp [hlj]
+    · simp
+  rw [hsum]
+  ring
+
+/-- Entry (i.succ, 0) of `A`. -/
+theorem AEB_apply_succ_zero (c a : Fin 3 → ℝ) (i : Fin 3) :
+    AEB c a i.succ 0 = (a i) * c i := by
+  rw [AEB_entry]
+  simp only [Fin.succ_ne_zero, ite_false, WE_apply_zero_succ,
+    WE_apply_succ_zero, WE_apply_succ_succ, Matrix.diagonal_apply]
+  have hsum : ∑ l : Fin 3, (if l = i then a l else 0) * c l = a i * c i := by
+    rw [Finset.sum_eq_single i]
+    · simp
+    · intro l _ hli
+      simp [hli]
+    · simp
+  rw [hsum]
+  ring
+
+/-- Entry (i.succ, j.succ) of `A`. -/
+theorem AEB_apply_succ_succ (c a : Fin 3 → ℝ) (i j : Fin 3) :
+    AEB c a i.succ j.succ = if i = j then (a i) ^ 2 else 0 := by
+  rw [AEB_entry]
+  simp only [Fin.succ_ne_zero, ite_false, WE_apply_zero_succ,
+    WE_apply_succ_succ, Matrix.diagonal_apply]
+  have hsum : ∑ l : Fin 3, (if l = i then a l else 0) * (if l = j then a l else 0)
+      = if i = j then (a i) ^ 2 else 0 := by
+    rw [Finset.sum_eq_single i]
+    · by_cases hij : i = j <;> simp [hij, pow_two]
+    · intro l _ hli
+      simp [hli]
+    · simp
+  rw [hsum]
+  by_cases hij : i = j <;> simp [hij, pow_two]
+
+/-- The trace of `A`: `e₁ = 1 − |c|² + ∑ aᵢ²`. -/
+theorem AEB_trace (c a : Fin 3 → ℝ) :
+    Matrix.trace (AEB c a) = 1 - ∑ i, (c i) ^ 2 + ∑ i, (a i) ^ 2 := by
+  simp only [Matrix.trace, Matrix.diag_apply, Fin.sum_univ_succ, AEB_apply_zero_zero,
+    AEB_apply_succ_succ, ite_true]
+
+/-- Diagonal entry (0,0) of `A²`. -/
+theorem AEB_sq_apply_zero_zero (c a : Fin 3 → ℝ) :
+    (AEB c a ^ 2) 0 0
+      = (1 - ∑ i, (c i) ^ 2) ^ 2 - ∑ i, (a i) ^ 2 * (c i) ^ 2 := by
+  rw [pow_two, Matrix.mul_apply, Fin.sum_univ_succ, AEB_apply_zero_zero]
+  have hsum : ∑ j : Fin 3, AEB c a 0 j.succ * AEB c a j.succ 0
+      = -∑ i, (a i) ^ 2 * (c i) ^ 2 := by
+    rw [← Finset.sum_neg_distrib]
+    apply Finset.sum_congr rfl
+    intro j _
+    rw [AEB_apply_zero_succ, AEB_apply_succ_zero]
+    ring
+  rw [hsum]
+  ring
+
+/-- Diagonal entry (i.succ, i.succ) of `A²`. -/
+theorem AEB_sq_apply_succ_succ (c a : Fin 3 → ℝ) (i : Fin 3) :
+    (AEB c a ^ 2) i.succ i.succ = (a i) ^ 4 - (a i) ^ 2 * (c i) ^ 2 := by
+  rw [pow_two, Matrix.mul_apply, Fin.sum_univ_succ, AEB_apply_succ_zero,
+    AEB_apply_zero_succ]
+  have hsum : ∑ j : Fin 3, AEB c a i.succ j.succ * AEB c a j.succ i.succ
+      = (a i) ^ 4 := by
+    rw [Finset.sum_eq_single i]
+    · simp only [AEB_apply_succ_succ, ite_true]
+      ring
+    · intro j _ hji
+      rw [AEB_apply_succ_succ]
+      simp [Ne.symm hji]
+    · simp
+  rw [hsum]
+  ring
+
+/-- The trace of `A²`. -/
+theorem AEB_trace_sq (c a : Fin 3 → ℝ) :
+    Matrix.trace (AEB c a ^ 2)
+      = (1 - ∑ i, (c i) ^ 2) ^ 2 + ∑ i, (a i) ^ 4
+        - 2 * ∑ i, (a i) ^ 2 * (c i) ^ 2 := by
+  simp only [Matrix.trace, Matrix.diag_apply, Fin.sum_univ_succ, AEB_sq_apply_zero_zero,
+    AEB_sq_apply_succ_succ]
+  rw [Finset.sum_sub_distrib]
+  ring
+
+/-- `det W = a₁a₂a₃`: `W` is lower triangular with diagonal `1, a₁, a₂, a₃`. -/
+theorem det_WE (c a : Fin 3 → ℝ) :
+    (WE 3 c (Matrix.diagonal a)).det = a 0 * a 1 * a 2 := by
+  have hsub : (WE 3 c (Matrix.diagonal a)).submatrix Fin.succ Fin.succ
+      = Matrix.diagonal a := by
+    ext i j
+    simp only [Matrix.submatrix_apply, WE_apply_succ_succ, Matrix.diagonal_apply]
+  have hvan : ∀ j ∈ Finset.univ, j ≠ 0 →
+      (-1 : ℝ) ^ ((j : Fin 4) : ℕ) * (WE 3 c (Matrix.diagonal a)) 0 j *
+        ((WE 3 c (Matrix.diagonal a)).submatrix Fin.succ j.succAbove).det = 0 := by
+    intro j _ hj
+    obtain ⟨j', hj'⟩ := Fin.exists_succ_eq_of_ne_zero hj
+    subst hj'
+    rw [WE_apply_zero_succ]
+    simp
+  rw [Matrix.det_succ_row_zero, Finset.sum_eq_single 0 hvan (by simp)]
+  rw [Fin.succAbove_zero, hsub, Matrix.det_diagonal, Fin.prod_univ_three]
+  simp
+
+/-- `det J = -1` for `n = 3`. -/
+theorem det_lorentzJ3 : (lorentzJ 3).det = -1 := by
+  rw [lorentzJ, Matrix.det_diagonal, Fin.prod_univ_four]
+  simp
+
+/-- `det A = (a₁a₂a₃)²`. -/
+theorem det_AEB (c a : Fin 3 → ℝ) :
+    (AEB c a).det = (a 0 * a 1 * a 2) ^ 2 := by
+  show (lorentzJ 3 * (WE 3 c (Matrix.diagonal a))ᵀ * lorentzJ 3 *
+      WE 3 c (Matrix.diagonal a)).det = _
+  simp only [Matrix.det_mul, Matrix.det_transpose, det_lorentzJ3, det_WE]
+  ring
+
+/-- The first elementary symmetric function of the `σᵢ²` is `tr A`. -/
+theorem sum_sigma_sq (c a : Fin 3 → ℝ) (σ : Fin 4 → ℝ)
+    (hSVD : LorentzSVD 3 (WE 3 c (Matrix.diagonal a)) σ) :
+    ∑ i : Fin 4, σ i ^ 2 = Matrix.trace (AEB c a) := by
+  have hspec := (lorentzSingularValues_spec 3 hSVD).2
+  have hspec' : (AEB c a).charpoly
+      = ∏ i : Fin 4, (Polynomial.X - Polynomial.C (σ i ^ 2)) := hspec
+  have h1 := Matrix.trace_eq_neg_charpoly_coeff
+    (Matrix.diagonal (fun i : Fin 4 => σ i ^ 2))
+  rw [Matrix.charpoly_diagonal, Matrix.trace_diagonal] at h1
+  have h2 := Matrix.trace_eq_neg_charpoly_coeff (AEB c a)
+  rw [hspec'] at h2
+  linarith
+
+/-- The product of the `σᵢ²` is `det A`. -/
+theorem prod_sigma_sq (c a : Fin 3 → ℝ) (σ : Fin 4 → ℝ)
+    (hSVD : LorentzSVD 3 (WE 3 c (Matrix.diagonal a)) σ) :
+    ∏ i : Fin 4, σ i ^ 2 = (AEB c a).det := by
+  have hspec := (lorentzSingularValues_spec 3 hSVD).2
+  have hspec' : (AEB c a).charpoly
+      = ∏ i : Fin 4, (Polynomial.X - Polynomial.C (σ i ^ 2)) := hspec
+  have h1 := Matrix.det_eq_sign_charpoly_coeff
+    (Matrix.diagonal (fun i : Fin 4 => σ i ^ 2))
+  rw [Matrix.det_diagonal, Matrix.charpoly_diagonal] at h1
+  have h2 := Matrix.det_eq_sign_charpoly_coeff (AEB c a)
+  rw [hspec'] at h2
+  simp only [Fintype.card_fin] at h1 h2
+  norm_num at h1 h2
+  linarith
+
+/-- `σ₀σ₁σ₂σ₃ = a₁a₂a₃` (both sides nonnegative). -/
+theorem sigma_prod (c a : Fin 3 → ℝ) (ha : ∀ i, 0 ≤ a i) (σ : Fin 4 → ℝ)
+    (hSVD : LorentzSVD 3 (WE 3 c (Matrix.diagonal a)) σ) :
+    σ 0 * σ 1 * σ 2 * σ 3 = a 0 * a 1 * a 2 := by
+  obtain ⟨Λ, P, hΛ, hP, hWP, hσ0, hσ⟩ := hSVD
+  have hprod : (σ 0 * σ 1 * σ 2 * σ 3) ^ 2 = (a 0 * a 1 * a 2) ^ 2 := by
+    have h := prod_sigma_sq c a σ ⟨Λ, P, hΛ, hP, hWP, hσ0, hσ⟩
+    rw [det_AEB, Fin.prod_univ_four] at h
+    rw [← h]
+    ring
+  exact (sq_eq_sq₀
+    (mul_nonneg (mul_nonneg (mul_nonneg (hσ 0).1 (hσ 1).1) (hσ 2).1) (hσ 3).1)
+    (mul_nonneg (mul_nonneg (ha 0) (ha 1)) (ha 2))).mp hprod
+
+/-- `tr(A²) = ∑ σᵢ⁴`, from the similarity `A * P = P * diag(σ²)`. -/
+theorem trace_sq_sigma (c a : Fin 3 → ℝ) (σ : Fin 4 → ℝ)
+    (hSVD : LorentzSVD 3 (WE 3 c (Matrix.diagonal a)) σ) :
+    Matrix.trace (AEB c a ^ 2) = ∑ i : Fin 4, (σ i) ^ 4 := by
+  obtain ⟨Λ, P, hΛ, hP, hWP, hσ0, hσ⟩ := hSVD
+  have hkey := key_identity hΛ hP hWP
+  have hAP : AEB c a * P
+      = P * Matrix.diagonal (fun i => σ i ^ 2) := hkey
+  have hQP : (lorentzJ 3 * Pᵀ * lorentzJ 3) * P = 1 := lorentz_left_inv 3 hP.1
+  have hPQ : P * (lorentzJ 3 * Pᵀ * lorentzJ 3) = 1 := lorentz_right_inv 3 hP.1
+  have hA2P : AEB c a ^ 2 * P
+      = P * (Matrix.diagonal (fun i => σ i ^ 2)
+        * Matrix.diagonal (fun i => σ i ^ 2)) := by
+    calc AEB c a ^ 2 * P
+        = AEB c a * (AEB c a * P) := by rw [pow_two, Matrix.mul_assoc]
+      _ = AEB c a * (P * Matrix.diagonal (fun i => σ i ^ 2)) := by rw [hAP]
+      _ = (AEB c a * P) * Matrix.diagonal (fun i => σ i ^ 2) := by
+          rw [← Matrix.mul_assoc (AEB c a) P (Matrix.diagonal (fun i => σ i ^ 2))]
+      _ = (P * Matrix.diagonal (fun i => σ i ^ 2))
+          * Matrix.diagonal (fun i => σ i ^ 2) := by rw [hAP]
+      _ = P * (Matrix.diagonal (fun i => σ i ^ 2)
+          * Matrix.diagonal (fun i => σ i ^ 2)) := by
+          rw [← Matrix.mul_assoc P (Matrix.diagonal (fun i => σ i ^ 2))
+            (Matrix.diagonal (fun i => σ i ^ 2))]
+  have hA2 : AEB c a ^ 2
+      = P * (Matrix.diagonal (fun i => σ i ^ 2)
+          * Matrix.diagonal (fun i => σ i ^ 2))
+        * (lorentzJ 3 * Pᵀ * lorentzJ 3) := by
+    calc AEB c a ^ 2 = AEB c a ^ 2 * 1 := (Matrix.mul_one _).symm
+      _ = AEB c a ^ 2 * (P * (lorentzJ 3 * Pᵀ * lorentzJ 3)) := by rw [hPQ]
+      _ = (AEB c a ^ 2 * P) * (lorentzJ 3 * Pᵀ * lorentzJ 3) := by
+          rw [Matrix.mul_assoc (AEB c a ^ 2) P (lorentzJ 3 * Pᵀ * lorentzJ 3)]
+      _ = P * (Matrix.diagonal (fun i => σ i ^ 2)
+            * Matrix.diagonal (fun i => σ i ^ 2))
+          * (lorentzJ 3 * Pᵀ * lorentzJ 3) := by rw [hA2P]
+  calc Matrix.trace (AEB c a ^ 2)
+      = Matrix.trace (P * (Matrix.diagonal (fun i => σ i ^ 2)
+          * Matrix.diagonal (fun i => σ i ^ 2))
+        * (lorentzJ 3 * Pᵀ * lorentzJ 3)) := by rw [hA2]
+    _ = Matrix.trace ((lorentzJ 3 * Pᵀ * lorentzJ 3)
+          * (P * (Matrix.diagonal (fun i => σ i ^ 2)
+            * Matrix.diagonal (fun i => σ i ^ 2)))) :=
+        Matrix.trace_mul_comm _ _
+    _ = Matrix.trace (((lorentzJ 3 * Pᵀ * lorentzJ 3) * P)
+          * (Matrix.diagonal (fun i => σ i ^ 2)
+            * Matrix.diagonal (fun i => σ i ^ 2))) := by
+        rw [Matrix.mul_assoc (lorentzJ 3 * Pᵀ * lorentzJ 3) P
+          (Matrix.diagonal (fun i => σ i ^ 2) * Matrix.diagonal (fun i => σ i ^ 2))]
+    _ = Matrix.trace (Matrix.diagonal (fun i => σ i ^ 2)
+          * Matrix.diagonal (fun i => σ i ^ 2)) := by
+        rw [hQP, Matrix.one_mul]
+    _ = ∑ i : Fin 4, (σ i) ^ 4 := by
+        have hDD : Matrix.diagonal (fun i => σ i ^ 2)
+            * Matrix.diagonal (fun i => σ i ^ 2)
+            = Matrix.diagonal (fun i => (σ i) ^ 4) := by
+          rw [Matrix.diagonal_mul_diagonal]
+          congr 1
+          funext i
+          show (σ i ^ 2) * (σ i ^ 2) = (σ i) ^ 4
+          ring
+        rw [hDD, Matrix.trace_diagonal]
+
+/-- Pure ring identity: the four-factor product in terms of `e₁, e₂`
+and the product of the `sᵢ`. -/
+theorem prod_four_factors (s : Fin 4 → ℝ) :
+    (s 0 - s 1 - s 2 - s 3) * (s 0 - s 1 + s 2 + s 3) * (s 0 + s 1 - s 2 + s 3)
+        * (s 0 + s 1 + s 2 - s 3)
+      = (∑ i, s i ^ 2) ^ 2
+        - 4 * (s 0 ^ 2 * s 1 ^ 2 + s 0 ^ 2 * s 2 ^ 2 + s 0 ^ 2 * s 3 ^ 2
+          + s 1 ^ 2 * s 2 ^ 2 + s 1 ^ 2 * s 3 ^ 2 + s 2 ^ 2 * s 3 ^ 2)
+        - 8 * (s 0 * s 1 * s 2 * s 3) := by
+  simp only [Fin.sum_univ_four]
+  ring
+
+/-- Pure ring identity: `2e₂ = e₁² − ∑ sᵢ⁴`. -/
+theorem two_mul_pair_sum_sq (s : Fin 4 → ℝ) :
+    2 * (s 0 ^ 2 * s 1 ^ 2 + s 0 ^ 2 * s 2 ^ 2 + s 0 ^ 2 * s 3 ^ 2
+        + s 1 ^ 2 * s 2 ^ 2 + s 1 ^ 2 * s 3 ^ 2 + s 2 ^ 2 * s 3 ^ 2)
+      = (∑ i, s i ^ 2) ^ 2 - ∑ i, s i ^ 4 := by
+  simp only [Fin.sum_univ_four]
+  ring
+
+/-- **The (5)-half of Theorem 9.** Inequality (5) is equivalent to the
+Lorentz criterion `σ₁ + σ₂ + σ₃ ≤ σ₀` on its own: the LHS−RHS of (5)
+equals the four-factor product
+`(σ₀−σ₁−σ₂−σ₃)(σ₀−σ₁+σ₂+σ₃)(σ₀+σ₁−σ₂+σ₃)(σ₀+σ₁+σ₂−σ₃)`,
+whose last three factors are nonnegative (since `σ₀ ≥ σᵢ`) and vanish
+only when the criterion already holds. -/
+theorem ineq5_iff_lorentzCriterion (c a : Fin 3 → ℝ) (ha : ∀ i, 0 ≤ a i)
+    (σ : Fin 4 → ℝ)
+    (hSVD : LorentzSVD 3 (WE 3 c (Matrix.diagonal a)) σ) :
+    ineq5 c a ↔ lorentzCriterion 3 σ := by
+  obtain ⟨Λ, P, hΛ, hP, hWP, hσ0, hσ⟩ := hSVD
+  have hσge : ∀ i, 0 ≤ σ i := fun i => (hσ i).1
+  have hσle : ∀ i, σ i ≤ σ 0 := fun i => (hσ i).2
+  have hSVD' : LorentzSVD 3 (WE 3 c (Matrix.diagonal a)) σ :=
+    ⟨Λ, P, hΛ, hP, hWP, hσ0, hσ⟩
+  have he1 : (∑ i : Fin 4, σ i ^ 2) = 1 - ∑ i, (c i) ^ 2 + ∑ i, (a i) ^ 2 := by
+    rw [sum_sigma_sq c a σ hSVD', AEB_trace]
+  have hsum4 : (∑ i : Fin 4, (σ i) ^ 4)
+      = (1 - ∑ i, (c i) ^ 2) ^ 2 + ∑ i, (a i) ^ 4
+        - 2 * ∑ i, (a i) ^ 2 * (c i) ^ 2 := by
+    rw [← trace_sq_sigma c a σ hSVD', AEB_trace_sq]
+  have h2e2 : 2 * (σ 0 ^ 2 * σ 1 ^ 2 + σ 0 ^ 2 * σ 2 ^ 2 + σ 0 ^ 2 * σ 3 ^ 2
+        + σ 1 ^ 2 * σ 2 ^ 2 + σ 1 ^ 2 * σ 3 ^ 2 + σ 2 ^ 2 * σ 3 ^ 2)
+      = (1 - ∑ i, (c i) ^ 2 + ∑ i, (a i) ^ 2) ^ 2
+        - ((1 - ∑ i, (c i) ^ 2) ^ 2 + ∑ i, (a i) ^ 4
+          - 2 * ∑ i, (a i) ^ 2 * (c i) ^ 2) := by
+    rw [← he1, ← hsum4]
+    exact two_mul_pair_sum_sq σ
+  have hprod : σ 0 * σ 1 * σ 2 * σ 3 = a 0 * a 1 * a 2 :=
+    sigma_prod c a ha σ hSVD'
+  have hG5 : (1 - ∑ i, (c i) ^ 2 - ∑ i, (a i) ^ 2) ^ 2
+      - (4 * ((a 0) ^ 2 * (a 1) ^ 2 + (a 1) ^ 2 * (a 2) ^ 2
+          + (a 2) ^ 2 * (a 0) ^ 2)
+        + 4 * ∑ i, (a i) ^ 2 * (c i) ^ 2 + 8 * a 0 * a 1 * a 2)
+      = (σ 0 - σ 1 - σ 2 - σ 3) * (σ 0 - σ 1 + σ 2 + σ 3)
+        * (σ 0 + σ 1 - σ 2 + σ 3) * (σ 0 + σ 1 + σ 2 - σ 3) := by
+    rw [prod_four_factors σ, hprod, he1]
+    have h4e2 : 4 * (σ 0 ^ 2 * σ 1 ^ 2 + σ 0 ^ 2 * σ 2 ^ 2 + σ 0 ^ 2 * σ 3 ^ 2
+          + σ 1 ^ 2 * σ 2 ^ 2 + σ 1 ^ 2 * σ 3 ^ 2 + σ 2 ^ 2 * σ 3 ^ 2)
+        = 2 * ((1 - ∑ i, (c i) ^ 2 + ∑ i, (a i) ^ 2) ^ 2
+          - ((1 - ∑ i, (c i) ^ 2) ^ 2 + ∑ i, (a i) ^ 4
+            - 2 * ∑ i, (a i) ^ 2 * (c i) ^ 2)) := by
+      linarith [h2e2]
+    rw [h4e2]
+    simp only [Fin.sum_univ_three]
+    ring
+  have hsum3 : ∑ i : Fin 3, σ i.succ = σ 1 + σ 2 + σ 3 := by
+    rw [Fin.sum_univ_three]
+    have e0 : (0 : Fin 3).succ = 1 := Fin.succ_zero_eq_one
+    have e1 : (1 : Fin 3).succ = 2 := Fin.succ_one_eq_two
+    have e2 : (2 : Fin 3).succ = 3 := by decide
+    rw [e0, e1, e2]
+  have hF1 : 0 ≤ σ 0 - σ 1 + σ 2 + σ 3 := by linarith [hσle 1, hσge 2, hσge 3]
+  have hF2 : 0 ≤ σ 0 + σ 1 - σ 2 + σ 3 := by linarith [hσle 2, hσge 1, hσge 3]
+  have hF3 : 0 ≤ σ 0 + σ 1 + σ 2 - σ 3 := by linarith [hσle 3, hσge 1, hσge 2]
+  constructor
+  · intro h5
+    have hP : 0 ≤ (σ 0 - σ 1 - σ 2 - σ 3) * (σ 0 - σ 1 + σ 2 + σ 3)
+        * (σ 0 + σ 1 - σ 2 + σ 3) * (σ 0 + σ 1 + σ 2 - σ 3) := by
+      rw [← hG5]
+      unfold ineq5 at h5
+      linarith
+    by_contra hcon
+    have hlt : σ 0 < σ 1 + σ 2 + σ 3 := by
+      unfold lorentzCriterion at hcon
+      rw [hsum3] at hcon
+      exact lt_of_not_ge hcon
+    have hF1' : 0 < σ 0 - σ 1 + σ 2 + σ 3 := by
+      rcases eq_or_lt_of_le hF1 with h | h
+      · exfalso
+        have hle : σ 1 + σ 2 + σ 3 ≤ σ 0 := by
+          linarith [h, hσle 1, hσge 2, hσge 3]
+        linarith [hlt, hle]
+      · exact h
+    have hF2' : 0 < σ 0 + σ 1 - σ 2 + σ 3 := by
+      rcases eq_or_lt_of_le hF2 with h | h
+      · exfalso
+        have hle : σ 1 + σ 2 + σ 3 ≤ σ 0 := by
+          linarith [h, hσle 2, hσge 1, hσge 3]
+        linarith [hlt, hle]
+      · exact h
+    have hF3' : 0 < σ 0 + σ 1 + σ 2 - σ 3 := by
+      rcases eq_or_lt_of_le hF3 with h | h
+      · exfalso
+        have hle : σ 1 + σ 2 + σ 3 ≤ σ 0 := by
+          linarith [h, hσle 3, hσge 1, hσge 2]
+        linarith [hlt, hle]
+      · exact h
+    have hd : σ 0 - σ 1 - σ 2 - σ 3 < 0 := by linarith [hlt]
+    have hneg : (σ 0 - σ 1 - σ 2 - σ 3) * (σ 0 - σ 1 + σ 2 + σ 3)
+        * (σ 0 + σ 1 - σ 2 + σ 3) * (σ 0 + σ 1 + σ 2 - σ 3) < 0 := by
+      have h1 : (σ 0 - σ 1 - σ 2 - σ 3) * (σ 0 - σ 1 + σ 2 + σ 3) < 0 :=
+        mul_neg_of_neg_of_pos hd hF1'
+      have h2 : (σ 0 - σ 1 - σ 2 - σ 3) * (σ 0 - σ 1 + σ 2 + σ 3)
+          * (σ 0 + σ 1 - σ 2 + σ 3) < 0 := mul_neg_of_neg_of_pos h1 hF2'
+      exact mul_neg_of_neg_of_pos h2 hF3'
+    linarith [hP, hneg]
+  · intro hcrit
+    have hle : σ 1 + σ 2 + σ 3 ≤ σ 0 := by
+      unfold lorentzCriterion at hcrit
+      rw [hsum3] at hcrit
+      exact hcrit
+    have hP : 0 ≤ (σ 0 - σ 1 - σ 2 - σ 3) * (σ 0 - σ 1 + σ 2 + σ 3)
+        * (σ 0 + σ 1 - σ 2 + σ 3) * (σ 0 + σ 1 + σ 2 - σ 3) := by
+      have hd : 0 ≤ σ 0 - σ 1 - σ 2 - σ 3 := by linarith [hle]
+      exact mul_nonneg (mul_nonneg (mul_nonneg hd hF1) hF2) hF3
+    unfold ineq5
+    rw [← hG5] at hP
+    linarith [hP]
 
 /-- Theorem 9 (`n = 3`, Milne's theorem in matrix form): the Lorentz
 criterion `σ₁ + σ₂ + σ₃ ≤ σ₀` is equivalent to the explicit

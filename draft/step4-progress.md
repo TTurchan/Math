@@ -1641,3 +1641,147 @@ Second passes, targeted:
   and prove the restated versions. Do not force anything; leave
   blocked sorries in place. Do not touch the rounding
   hypotheses or use ex falso.
+
+Draft push after Wave 11: commit 5f6369ae (manifest 99/99
+verified before push, remote HEAD confirmed). Wave 12 launched.
+
+- GraceDanielsson EBChannels (1) — DONE, verified: the (5)-half
+  LEMMA IS PROVED (`ineq5_iff_lorentzCriterion`), sorries 1 → 1
+  (the lemma adds 19 proved theorems; the iff's sorry is
+  untouched). File 358 → 783 lines, 9 → 28 theorems. Fresh
+  `lake build` exit 0 by coordinator (exactly the 1 sorry warning
+  in EBChannels itself, line 494, plus the 2 known LorentzSVD
+  sorries through the sibling import). `#print axioms` on
+  `ineq5_iff_lorentzCriterion`, `det_AEB`, `AEB_trace_sq` (all in
+  namespace `GraceDanielsson`, olean freshly rebuilt first):
+  standard axioms only, no `sorryAx`. Only `EBChannels.lean`
+  touched (+425/−0); no new sorry/admit/axiom. The lemma:
+  `ineq5 c a ↔ lorentzCriterion 3 σ`, given
+  `LorentzSVD 3 (WE 3 c (Matrix.diagonal a)) σ` and `aᵢ ≥ 0` —
+  the full equivalence of inequality (5) with the criterion on
+  its own, via the product identity (LHS−RHS of (5) equals
+  `(σ₀−σ₁−σ₂−σ₃)(σ₀−σ₁+σ₂+σ₃)(σ₀+σ₁−σ₂+σ₃)(σ₀+σ₁+σ₂−σ₃)`),
+  proved from explicit 4×4 entries of `A = J Wᵀ J W` (new def
+  `AEB`), `e₁ = tr A`, `2e₂ = (tr A)² − tr(A²)` with
+  `tr(A²) = ∑σᵢ⁴` from the `key_identity` similarity, and
+  `σ₀σ₁σ₂σ₃ = a₁a₂a₃` from `det A = (a₁a₂a₃)²`; the three
+  non-criterion factors are `≥ 0` and vanish only when the
+  criterion already holds. It does NOT depend on the sorry'd
+  `lorentzSVD_of_maps_interior` (the SVD is a hypothesis, and
+  `#print axioms` confirms no `sorryAx` in the closure). One
+  addition: the file now imports
+  `Mathlib.LinearAlgebra.Matrix.Charpoly.Coeff` (olean exists in
+  the cache; `lake build` emits a harmless module-system
+  warning for it). The `lorentzCriterion_iff_ineq45` sorry itself
+  was not modified; the (4) half still needs `M(W) ⪰ 0` / the
+  spinor representation.
+
+- DLP S4S6 (1) — DONE, verified: 0 closed, 1 → 1, file untouched
+  (git clean). FINDING: NOT FORCED — S₄ = 540 does NOT force
+  S₆ = 30888. Evidence (scratch Python only, in `/tmp/joint.py`,
+  `/tmp/joint2.py`; target file untouched): at p = 31,
+  μ = diag(5, 25), r = 2, s = (1, 1), s′ = (6, 26) = (1+μ)s — a
+  both-η-type structured pair in distinct orbits — direct
+  computation gives (Σ(A−B)², Σ(A−B)⁴, Σ(A−B)⁶)/pʳ = (12, 540,
+  **30240**), verified two independent ways (cos⁴/cos⁶ collapse
+  character sums: N₄ = 90, N₆ = 1680, R₆ = −1680; and direct
+  A_{O,m} summation over orbit representatives). The same
+  (540, 30240) pair occurs at p = 7 and p = 13. The same
+  S₄ = 540 with S₆ = 30888 occurs for the single-η-type pair
+  s = (1, 0), s′ = (6, 0) at p = 31 (N₆ = R₆ = −1716). So S₄ =
+  540 is compatible with both S₆ values. Mechanism: the
+  S₄-max ratios {−1, −ω, −ω²} give a joint (both-η) S₆ fibre of
+  12840 → 30240, but a single-η fibre at p = 31 of 13488 →
+  30888; the profile (both vs single η-type), not S₄ alone,
+  decides S₆. Consequence: the joint-attainability route does not
+  rescue Corollary 2 via this certificate — even knowing S₄ =
+  540, the worst attainable S₆ is 30240, and the certificate
+  combination there is (12a + 540b + 30240c)/6 ≈ 0.32017 <
+  122/1845 + 576√119/24395 ≈ 0.32369. (The actual TV of the
+  (540, 30240) pair is ≈ 0.3663 by direct computation, so
+  Corollary 2 may still be true for actual pairs — but it needs a
+  different certificate, e.g. c ≤ 0, or a profile-sensitive/S₈
+  argument, not the joint-maximum claim.) COORDINATOR
+  VERIFICATION: the arithmetic consequence was re-verified
+  independently in Python from the exact certificate coefficients
+  in-file (c ≈ 3.26244e-5; combo at 30888 /6 = 0.32369458 = the
+  bound; combo at 30240 /6 = 0.32017114 < bound). The pair
+  computation itself is worker-verified two ways in scratch, not
+  independently re-derived by the coordinator. No exact-equality
+  restatement applied, per instructions. COORDINATOR DECISION
+  (2026-12-10): the exact-equality restatement for `s6_tv_bound`
+  is NOT applied — it would close the sorry only by abandoning
+  the uniform content of Corollary 2. The sorry stays until a
+  c ≤ 0 certificate or a profile-sensitive/S₈ argument closes the
+  uniform statement (Wave 13 attempts the certificate search).
+
+- DLP FourTwirl (4) — DONE, verified: 3 closed, 4 → 1 (file now
+  727 lines, 29 theorems). Fresh recompile exit 0 by coordinator
+  (exactly the 1 sorry warning, line 222 — `thmS3_axis`).
+  `#print axioms` on the three restated theorems
+  (`thmT7_s1_two`, `thmT7_s1_three`, `cor9_generic`): standard
+  axioms only, no `sorryAx`. Only `FourTwirl.lean` touched
+  (+120/−26); no new sorry/admit/axiom. All three were
+  restated in the file's established conditional style, with
+  conclusions UNCHANGED and no ex falso used:
+  `thmT7_s1_two` (false `hρ`/`hη` decimal equalities replaced by
+  the exact π-expression hypotheses `_hρ`/`_hη` — conditional on
+  `psi_scaling`'s `hinv` — plus `hCantelli : 0.3981 ≤
+  gfun ρ η 0.2 0.4` (true: exact g ≈ 0.3981345, verified by the
+  coordinator in Wave 7 at 40-digit precision), the eventual
+  `probMinTV` link `hlink` (Y_b cost 2/40) and `hub`; conclusion
+  `≥ 0.3481` via 0.3981 − 0.05); `thmT7_s1_three` (same pattern,
+  `hCantelli : 0.5358 ≤ gfun ρ η 0.2 0.4`, exact g ≈ 0.5358437;
+  conclusion `≥ 0.4858`); `cor9_generic` (fell out of the same
+  work; old `hg` was the rounding 0.7918, exact g = 1521/1921 ≈
+  0.7917751 — coordinator re-verified 1521/1921 in Python;
+  restated with `hCantelli : 0.79 ≤ gfun (1/9) 0 0.2 0.15`,
+  `hlink` (2/20 cost), `hub`; conclusion `≥ 0.69` via
+  0.79 − 0.1). `thmS3_axis` BLOCKED: the true g ≈ 0.11738789 <
+  0.1174, so the 0.0674 conclusion is unattainable from this
+  assembly with true constants (it gives 0.06738789); recovering
+  it needs Lemma E/Weingarten constants, the Cantelli
+  application, and a sharper (θ, t, K) choice or conclusion
+  change, none of which is in hand. (The original statement is
+  NOT proved false — a sharper choice might still recover it —
+  so the conclusion must NOT be weakened without a falsity proof;
+  Wave 13 investigates the sharper choice.)
+
+## Phase 2 — Wave 12 COMPLETE (pool 118 → 115)
+
+Wave 12 closed 3 sorries (EBChannels 0 — but the (5)-half lemma
+proved, +19 theorems; S4S6 0; FourTwirl 3). Files gone clean:
+none (46 of 80 clean overall; FourTwirl now has 1 sorry left).
+Inventory verified 2026-12-10: total 115. Largest remaining:
+DLP FFSChar2 12, RSDegree2 9, NovoKrylov 7, OneMode 6,
+WignerRigidity 6, RSSymmetric 6, DLPAC0 6, RoyEquivalences 5,
+CopER7 5, LStar 5, FourTwirl 1.
+
+## Phase 2 — Wave 13 (launched 2026-12-10, after the Wave 12 draft push)
+
+Second passes, targeted:
+- DLP FourTwirl (1) — `thmS3_axis` only. Investigate the sharper
+  (θ, t, K) choice: can the 0.0674 conclusion be recovered from
+  the assembly with true constants (g ≈ 0.11738789) by a better
+  choice of (θ, t, K), using Lemma E / the Cantelli application?
+  Attempt the proof if a recovering choice is found. Do NOT
+  weaken the conclusion unless you PROVE the original statement
+  false (it is not proved false — a sharper choice might still
+  recover it). If no recovering choice is found, leave the sorry
+  and report the obstruction.
+- SchanuelZauner RoyEquivalences (5) — assess-first on Valiant's
+  lemma (the 5th sorry; the other four are equivalent to
+  Schanuel's conjecture, open — do not touch them): determine
+  whether Valiant's lemma (Lemmas 4.14 + 4.15, neither in
+  Mathlib) is feasible as a standalone in-file induction
+  project, and attempt it if so. If not feasible in this pass,
+  leave the file untouched and report the precise obstruction.
+- DLP S4S6 (1) — certificate search for `s6_tv_bound`: find a
+  polynomial certificate q(t) = a·t² + b·t⁴ + c·t⁶ with c ≤ 0
+  such that |x| ≥ q(x) on [0, 9] and the moment combination with
+  the caps (12, 540, 30888) gives ≥ 122/1845 + 576√119/24395.
+  Search numerically FIRST (scratch Python, e.g. scipy); only
+  formalise in-file if a working certificate is found. If none
+  is found, leave the file untouched and report the finding. Do
+  NOT apply the exact-equality restatement (coordinator decision,
+  Wave 12).

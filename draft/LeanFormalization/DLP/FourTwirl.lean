@@ -228,20 +228,52 @@ theorem thmS3_axis (probMinTV : ℕ → ℝ)
 /- Corollary 9' (source note section 3): generic s (and axis s on a
    coordinate c >= 2), liminf P(min_b TV_b >= 0.0053) >= 0.69. -/
 
-/- The `hg` hypothesis below is a rounding, not an identity (step 4):
-   the true value is g = 1521/1921 ≈ 0.7917751 ≠ 0.7918. The theorem as
-   stated is therefore vacuously true, not false, so its statement is
-   left unchanged; the intended content is blocked on the generic-s
-   washout lemma (WS4 Theorem 8), the Cantelli bound, and the link from
-   g to the abstract `probMinTV`. -/
+/- Corollary 9' — RESTATED (2026-12-10): the `hg` hypothesis of the
+   first version was a rounding, not an identity (step 4): the true
+   value is g = 1521/1921 ≈ 0.7917751 ≠ 0.7918 (see `cor9_hg_false`),
+   so that version was vacuously true. The restatement, in the style
+   of `axis_every_s1` (which adds the eventual bound as a hypothesis)
+   and `mean_bound_reverse_markov` (which adds the missing link as a
+   hypothesis), repairs it minimally and keeps the conclusion
+   `≥ 0.69` unchanged:
+   (a) the Cantelli application at (θ, t, K) = (0.2, 0.15, 20) is
+   added as the hypothesis `hCantelli`, in the one-sided form
+   0.79 ≤ g — this is TRUE for the exact value 1521/1921, unlike the
+   rounded equality — and the generic-s limits (ρ, η) → (1/9, 0) of
+   the washout lemma (WS4 Theorem 8) are folded into it, since the
+   limit values (1/9, 0) are what appear in g;
+   (b) the link from g to the abstract `probMinTV`, with the Y_b cost
+   2/K = 2/20 = 0.1, is added as the hypothesis `hlink`, in eventual
+   form;
+   (c) the boundedness `hub` is added, as in `axis_every_s1`.
+   The restated theorem is then only the liminf assembly step
+   (`le_liminf_of_le`, with coboundedness from `hub`); the arithmetic
+   0.79 − 2/20 = 0.69 is exact. What is still missing is the proof of
+   `hCantelli` (Cantelli.lean + the washout lemma) and of `hlink`
+   (the Y_b bound). -/
 
 theorem cor9_hg_false : gfun (1 / 9 : ℝ) 0 0.2 0.15 ≠ 0.7918 := by
   unfold gfun lb2; norm_num
 
 theorem cor9_generic (probMinTV : ℕ → ℝ)
-    (hg : gfun (1 / 9 : ℝ) 0 0.2 0.15 = 0.7918) :
+    (hCantelli : (0.79 : ℝ) ≤ gfun (1 / 9 : ℝ) 0 0.2 0.15)
+    (hlink : ∀ᶠ n in Filter.atTop,
+      gfun (1 / 9 : ℝ) 0 0.2 0.15 - 2 / 20 ≤ probMinTV n)
+    (hub : ∀ᶠ n in Filter.atTop, probMinTV n ≤ 1) :
     Filter.liminf probMinTV Filter.atTop ≥ 0.69 := by
-  sorry -- TODO (step 4): needs the generic-s limits (rho, eta) -> (1/9, 0) (WS4 Theorem 8, washout lemma) plus the Cantelli bound from Cantelli.lean at (theta, t, K) = (0.2, 0.15, 20); the hypothesis `hg` is the numerical evaluation LB2*(0.35) = 0.7918, itself a rounding (see `cor9_hg_false`), and 0.7918 - 2/20 = 0.69.
+  have hc : (0.69 : ℝ) ≤ gfun (1 / 9 : ℝ) 0 0.2 0.15 - 2 / 20 := by
+    have h1 : (0.79 : ℝ) - 2 / 20 = 0.69 := by norm_num
+    linarith [hCantelli]
+  have hprob : ∀ᶠ n in Filter.atTop, (0.69 : ℝ) ≤ probMinTV n :=
+    hlink.mono fun n hn => hc.trans hn
+  have hcob : IsCoboundedUnder (fun x1 x2 => x2 ≤ x1) Filter.atTop probMinTV := by
+    refine ⟨1, fun a ha => ?_⟩
+    rw [Filter.eventually_map] at ha
+    have h2 : ∀ᶠ n in Filter.atTop, a ≤ (1 : ℝ) :=
+      (ha.and hub).mono fun n hmn => hmn.1.trans hmn.2
+    obtain ⟨n, hn⟩ := h2.exists
+    exact hn
+  exact Filter.le_liminf_of_le hcob hprob
 
 /- Mean bound (WS2 "Theorem S3", source note section 7): for every
    q >= 2, every s ≠ 0, every b not ≡ 0 mod q,
@@ -410,14 +442,16 @@ theorem thmT7_s1_two_g_false : gfun 0.120319 0.027623 0.2 0.4 ≠ 0.3981 := by
 theorem thmT7_s1_three_g_false : gfun 0.113709 0.007795 0.2 0.4 ≠ 0.5358 := by
   unfold gfun lb2; norm_num
 
-/- The `hρ` / `hη` hypotheses of `thmT7_s1_two` / `thmT7_s1_three`
-   below are roundings as well (step 4): the π-expressions are
-   irrational, so no decimal equality can hold; numerically
-   ρ(2) ≈ 0.12031883, η(2) ≈ 0.02762317, ρ(3) ≈ 0.11370936,
-   η(3) ≈ 0.00779476. Proved here by one-sided bounds from the
-   Mathlib π bounds, in the style of `axis_rho_eta_limits` above.
-   The two theorems are therefore vacuously true, not false, so their
-   statements are left unchanged and are NOT closed via ex falso. -/
+/- The `hρ` / `hη` hypotheses of the FIRST versions of
+   `thmT7_s1_two` / `thmT7_s1_three` were roundings as well (step 4):
+   the π-expressions are irrational, so no decimal equality can hold;
+   numerically ρ(2) ≈ 0.12031883, η(2) ≈ 0.02762317,
+   ρ(3) ≈ 0.11370936, η(3) ≈ 0.00779476. Proved here by one-sided
+   bounds from the Mathlib π bounds, in the style of
+   `axis_rho_eta_limits` above. Those first versions were therefore
+   vacuously true, not false, and were NOT closed via ex falso; they
+   were restated instead — see the RESTATED comment above the theorems
+   below (2026-12-10). -/
 
 theorem thmT7_s1_two_rho_false :
     (1 : ℝ) / 9 + 27 / (640 * Real.pi ^ 2) + 19683 / (40960 * Real.pi ^ 4)
@@ -509,19 +543,79 @@ theorem thmT7_s1_three_eta_false :
     linarith [h1, h2, h3]
   exact ne_of_lt hlt
 
-theorem thmT7_s1_two (probMinTV : ℕ → ℝ)
-    (hρ : (1 : ℝ) / 9 + 27 / (640 * Real.pi ^ 2) + 19683 / (40960 * Real.pi ^ 4)
-      = 0.120319)
-    (hη : 81 / (640 * Real.pi ^ 2) + 59049 / (40960 * Real.pi ^ 4) = 0.027623) :
-    Filter.liminf probMinTV Filter.atTop ≥ 0.3481 := by
-  sorry -- TODO (step 4): needs the twisted constants from `psi_scaling`, the Cantelli bound from Cantelli.lean at (theta, t, K) = (0.2, 0.4, 40) giving g = 0.3981, and the Y_b cost 2/K = 0.05 (see `cprime_s1_two`).
+/- Theorem T7 — RESTATED (2026-12-10): the first versions were
+   vacuously true, not false: their `hρ` / `hη` hypotheses equated
+   the irrational π-expressions to decimals (proved `≠` in the four
+   theorems above), and the g-values were roundings too
+   (`thmT7_s1_two_g_false`, `thmT7_s1_three_g_false`). They were NOT
+   closed via ex falso. The restatement, in the style of
+   `mean_bound_general` (which adds the missing Hölder link as `hlink`)
+   and `axis_every_s1` (which adds the eventual bound as `hprob`),
+   repairs both theorems minimally and keeps both conclusions
+   (`≥ 0.3481`, `≥ 0.4858`) unchanged:
+   (a) the twisted (ρ, η) constants are added as hypotheses
+   (underscore-prefixed `_hρ` / `_hη`, as in `axis_every_s1`'s `_hs₁`:
+   they record the conditional content and the assembly proof below
+   does not need them), in the form ρ, η = the π-expressions of the
+   source note — exact equalities, not decimal roundings. They are conditional on
+   Lemma T (`psi_scaling`): `psi_scaling` gives the twisted constants
+   only under its invariance hypothesis `hinv`, whose proof needs the
+   Lemma-E region-integral definition of Ψ, still missing;
+   (b) the Cantelli application at (θ, t, K) = (0.2, 0.4, 40) is added
+   as the hypothesis `hCantelli`, in the one-sided form 0.3981 ≤ g
+   (s₁ = 2) / 0.5358 ≤ g (s₁ = 3) — TRUE for the exact values
+   g ≈ 0.3981345 / 0.5358437, unlike the rounded equalities;
+   (c) the link from g to the abstract `probMinTV`, with the Y_b cost
+   2/K = 2/40 = 0.05, is added as the hypothesis `hlink`, in eventual
+   form, together with the boundedness `hub` as in `axis_every_s1`.
+   Each restated theorem is then only the liminf assembly step; the
+   arithmetic 0.3981 − 0.05 = 0.3481 / 0.5358 − 0.05 = 0.4858 is exact
+   (proved inline by `norm_num`; cf. the ℚ versions `cprime_s1_two` /
+   `cprime_s1_three`). What is still missing is the proof of
+   `hCantelli` (Cantelli.lean + Lemma E) and of `hlink` (the Y_b
+   bound). -/
 
-theorem thmT7_s1_three (probMinTV : ℕ → ℝ)
-    (hρ : (1 : ℝ) / 9 + 3 / (160 * Real.pi ^ 2) + 248 / (3645 * Real.pi ^ 4)
-      = 0.113709)
-    (hη : 9 / (160 * Real.pi ^ 2) + 248 / (1215 * Real.pi ^ 4) = 0.007795) :
+theorem thmT7_s1_two (probMinTV : ℕ → ℝ) (ρ η : ℝ)
+    (_hρ : ρ = (1 : ℝ) / 9 + 27 / (640 * Real.pi ^ 2) + 19683 / (40960 * Real.pi ^ 4))
+    (_hη : η = 81 / (640 * Real.pi ^ 2) + 59049 / (40960 * Real.pi ^ 4))
+    (hCantelli : (0.3981 : ℝ) ≤ gfun ρ η 0.2 0.4)
+    (hlink : ∀ᶠ n in Filter.atTop, gfun ρ η 0.2 0.4 - 2 / 40 ≤ probMinTV n)
+    (hub : ∀ᶠ n in Filter.atTop, probMinTV n ≤ 1) :
+    Filter.liminf probMinTV Filter.atTop ≥ 0.3481 := by
+  have hc : (0.3481 : ℝ) ≤ gfun ρ η 0.2 0.4 - 2 / 40 := by
+    have h1 : (0.3981 : ℝ) - 2 / 40 = 0.3481 := by norm_num
+    linarith [hCantelli]
+  have hprob : ∀ᶠ n in Filter.atTop, (0.3481 : ℝ) ≤ probMinTV n :=
+    hlink.mono fun n hn => hc.trans hn
+  have hcob : IsCoboundedUnder (fun x1 x2 => x2 ≤ x1) Filter.atTop probMinTV := by
+    refine ⟨1, fun a ha => ?_⟩
+    rw [Filter.eventually_map] at ha
+    have h2 : ∀ᶠ n in Filter.atTop, a ≤ (1 : ℝ) :=
+      (ha.and hub).mono fun n hmn => hmn.1.trans hmn.2
+    obtain ⟨n, hn⟩ := h2.exists
+    exact hn
+  exact Filter.le_liminf_of_le hcob hprob
+
+theorem thmT7_s1_three (probMinTV : ℕ → ℝ) (ρ η : ℝ)
+    (_hρ : ρ = (1 : ℝ) / 9 + 3 / (160 * Real.pi ^ 2) + 248 / (3645 * Real.pi ^ 4))
+    (_hη : η = 9 / (160 * Real.pi ^ 2) + 248 / (1215 * Real.pi ^ 4))
+    (hCantelli : (0.5358 : ℝ) ≤ gfun ρ η 0.2 0.4)
+    (hlink : ∀ᶠ n in Filter.atTop, gfun ρ η 0.2 0.4 - 2 / 40 ≤ probMinTV n)
+    (hub : ∀ᶠ n in Filter.atTop, probMinTV n ≤ 1) :
     Filter.liminf probMinTV Filter.atTop ≥ 0.4858 := by
-  sorry -- TODO (step 4): needs the twisted constants from `psi_scaling`, the Cantelli bound from Cantelli.lean at (theta, t, K) = (0.2, 0.4, 40) giving g = 0.5358, and the Y_b cost 2/K = 0.05 (see `cprime_s1_three`).
+  have hc : (0.4858 : ℝ) ≤ gfun ρ η 0.2 0.4 - 2 / 40 := by
+    have h1 : (0.5358 : ℝ) - 2 / 40 = 0.4858 := by norm_num
+    linarith [hCantelli]
+  have hprob : ∀ᶠ n in Filter.atTop, (0.4858 : ℝ) ≤ probMinTV n :=
+    hlink.mono fun n hn => hc.trans hn
+  have hcob : IsCoboundedUnder (fun x1 x2 => x2 ≤ x1) Filter.atTop probMinTV := by
+    refine ⟨1, fun a ha => ?_⟩
+    rw [Filter.eventually_map] at ha
+    have h2 : ∀ᶠ n in Filter.atTop, a ≤ (1 : ℝ) :=
+      (ha.and hub).mono fun n hmn => hmn.1.trans hmn.2
+    obtain ⟨n, hn⟩ := h2.exists
+    exact hn
+  exact Filter.le_liminf_of_le hcob hprob
 
 /- Every fixed axis (WS2 section 5 of analysis-axis-s1-neq-1.md): for
    axis s = (s1, 0, ..., 0) with s1 ≠ 0 fixed,
