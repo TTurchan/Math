@@ -554,12 +554,702 @@ theorem expansion_blowUpClique_counterexample :
   exact one_ne_zero h2
 
 /- β is invariant under independent blow-up (WS4 §3b: |B(S,1)| =
-   t|B_G(T,1)| − D₀, |S| = t|T| − D, D₀ ≤ D). -/
-theorem expansion_blowUpIndep (G : FinGraph) (t : ℕ) (ht : 1 ≤ t) :
+   t|B_G(T,1)| − D₀, |S| = t|T| − D, D₀ ≤ D).
+   REPAIRED (step 4): the claim as originally stated (only `1 ≤ t`) is
+   FALSE — see `expansion_blowUpIndep_counterexample` below (G = K₃,
+   t = 2: `expansion K₃ = 2` but `expansion (K₃[K̄₂]) = 1`). As in the
+   clique case, the repair is the parity hypothesis `Even (card G)`
+   (together with `2 ≤ card G`). -/
+
+theorem card_emptyGraph (t : ℕ) : card (emptyGraph t) = t := by
+  show Fintype.card (Fin t) = t
+  exact Fintype.card_fin t
+
+theorem card_blowUpIndep (G : FinGraph) (t : ℕ) :
+    card (blowUpIndep G t) = card G * t := by
+  rw [blowUpIndep, card_lexProd, card_emptyGraph]
+
+/- Adjacency in the independent blow-up: pairs are adjacent iff their
+   G-coordinates are adjacent (the fibre is independent, so the
+   same-coordinate case never contributes). -/
+theorem adj_blowUpIndep (G : FinGraph) (t : ℕ) (p q : (blowUpIndep G t).V) :
+    (blowUpIndep G t).Adj p q ↔ G.Adj p.1 q.1 := by
+  constructor
+  · intro h
+    rcases h with h | ⟨-, h⟩
+    · exact h
+    · exact h.elim
+  · intro h
+    exact Or.inl h
+
+/- Machine-checked counterexample to `expansion_blowUpIndep` as
+   originally stated: `expansion (K₃[K̄₂]) = 1` while `expansion K₃ = 2`
+   (`K₃[K̄₂] = K_{2,2,2}`; the 3-set with one vertex from each part has
+   1-ball the whole graph, ratio `6/3 − 1 = 1`, while in `K₃` only
+   singletons are admissible, ratio `3/1 − 1 = 2`). -/
+theorem expansion_blowUpIndep_counterexample :
+    ¬ ∀ (G : FinGraph.{0}) (t : ℕ), 1 ≤ t →
+      expansion (blowUpIndep G t) = expansion G := by
+  -- In `K₃`, every singleton's 1-ball is the whole graph.
+  have hball3 : ∀ x : (completeGraph 3).V,
+      ball (completeGraph 3) {x} = Finset.univ := by
+    intro x
+    ext v
+    simp only [Finset.mem_univ, iff_true]
+    rw [mem_ball]
+    by_cases h : v = x
+    · exact Or.inl (Finset.mem_singleton.mpr h)
+    · exact Or.inr ⟨x, Finset.mem_singleton_self x,
+        (show x ≠ v from fun hEq => h hEq.symm)⟩
+  have hcard3 : card (completeGraph 3) = 3 := Fintype.card_fin 3
+  have huc3 : (Finset.univ : Finset (completeGraph 3).V).card = 3 := by
+    rw [Finset.card_univ]; exact Fintype.card_fin 3
+  -- `expansion K₃ = 2`: the ratio set is `{2}`.
+  have hexp3 : expansion (completeGraph 3) = 2 := by
+    have hset : {r : ℝ | ∃ S : Finset (completeGraph 3).V, S.Nonempty ∧
+        S.card ≤ card (completeGraph 3) / 2 ∧
+        r = ((ball (completeGraph 3) S).card : ℝ) / S.card - 1} = {2} := by
+      ext r
+      constructor
+      · intro hr
+        obtain ⟨S, hSne, hScard, hrEq⟩ := hr
+        rw [hcard3] at hScard
+        have hS1 : S.card = 1 := by
+          have hpos : 0 < S.card := Finset.card_pos.mpr hSne
+          omega
+        obtain ⟨x, hx⟩ := Finset.card_eq_one.mp hS1
+        rw [hx, hball3, Finset.card_singleton, huc3] at hrEq
+        rw [Set.mem_singleton_iff, hrEq]
+        norm_num
+      · intro hr
+        rw [Set.mem_singleton_iff] at hr
+        subst hr
+        refine ⟨{⟨0, by norm_num⟩}, ⟨_, Finset.mem_singleton_self _⟩, ?_, ?_⟩
+        · rw [Finset.card_singleton, hcard3]
+        · rw [hball3, Finset.card_singleton, huc3]
+          norm_num
+    unfold expansion
+    rw [hset, csInf_singleton]
+  -- `1 ∈ ratioSet (K₃[K̄₂])`, witnessed by one copy of each vertex.
+  have hmem1 : (1 : ℝ) ∈ ratioSet (blowUpIndep (completeGraph 3) 2) := by
+    set f : Fin 3 → (blowUpIndep (completeGraph 3) 2).V :=
+      fun u => (u, (0 : Fin 2)) with hf
+    set S : Finset (blowUpIndep (completeGraph 3) 2).V :=
+      Finset.univ.image f with hS
+    have hf_inj : Function.Injective f := by
+      intro a b hab
+      exact congrArg Prod.fst hab
+    have hScard : S.card = 3 := by
+      rw [hS, Finset.card_image_of_injective _ hf_inj, Finset.card_univ,
+        Fintype.card_fin]
+    have hSne : S.Nonempty := by
+      rw [hS]
+      exact Finset.image_nonempty.mpr Finset.univ_nonempty
+    have hcardBU : card (blowUpIndep (completeGraph 3) 2) = 6 := by
+      rw [card_blowUpIndep, hcard3]
+    have hballS : ball (blowUpIndep (completeGraph 3) 2) S = Finset.univ := by
+      ext v
+      simp only [Finset.mem_univ, iff_true]
+      rw [mem_ball]
+      by_cases hi : v.2 = (0 : Fin 2)
+      · left
+        have hv : v = (v.1, (0 : Fin 2)) := by
+          rw [← hi]
+          exact (Prod.mk.eta).symm
+        rw [hv, hS]
+        exact Finset.mem_image.mpr ⟨v.1, Finset.mem_univ _, rfl⟩
+      · right
+        by_cases hv1 : v.1 = (0 : Fin 3)
+        · refine ⟨f 1, ?_, ?_⟩
+          · rw [hS]
+            exact Finset.mem_image.mpr ⟨1, Finset.mem_univ _, rfl⟩
+          · rw [adj_blowUpIndep]
+            show (completeGraph 3).Adj (1 : Fin 3) v.1
+            rw [hv1]
+            exact one_ne_zero
+        · refine ⟨f 0, ?_, ?_⟩
+          · rw [hS]
+            exact Finset.mem_image.mpr ⟨0, Finset.mem_univ _, rfl⟩
+          · rw [adj_blowUpIndep]
+            show (completeGraph 3).Adj (0 : Fin 3) v.1
+            exact Ne.symm hv1
+    refine ⟨S, hSne, ?_, ?_⟩
+    · rw [hScard, hcardBU]
+    · rw [hballS, hScard]
+      have huc : (Finset.univ : Finset (blowUpIndep (completeGraph 3) 2).V).card
+          = 6 := by
+        rw [Finset.card_univ]
+        exact hcardBU
+      rw [huc]
+      norm_num
+  intro h
+  have h2 := h (completeGraph 3) 2 (by norm_num)
+  rw [hexp3] at h2
+  have hle : expansion (blowUpIndep (completeGraph 3) 2) ≤ 1 := by
+    show sInf (ratioSet (blowUpIndep (completeGraph 3) 2)) ≤ 1
+    exact csInf_le (ratioSet_bddBelow_expansion _) hmem1
+  rw [h2] at hle
+  norm_num at hle
+
+/- Fibre-counting infrastructure for the independent blow-up. For `S`
+   in the blow-up with projection `T`, write `s_u` for the number of
+   copies of `u` in `S`; then `|S| = ∑_{u∈T} s_u`, and the defect
+   `D = ∑_{u∈T} (t − s_u)` satisfies `|S| + D = t|T|`. The 1-ball of
+   `S` is the full-fibre product of the 1-ball of `T`, except in the
+   fibres of vertices of `T` with no neighbour in `T`, where only the
+   copies present in `S` appear; so `|B(S)| + D₀ = t|B(T)|` with
+   `D₀ = ∑_{u∈N} (t − s_u) ≤ D`, where `N` is the set of vertices of
+   `T` with no neighbour in `T`. -/
+
+/-- Number of copies of `u` present in `S`. -/
+noncomputable def fibreCard (G : FinGraph) (t : ℕ) (S : Finset (blowUpIndep G t).V)
+    (u : G.V) : ℕ :=
+  (S.filter (fun p => p.1 = u)).card
+
+/-- Vertices of `T` with no neighbour in `T`. -/
+noncomputable def noNbrIn (G : FinGraph) (T : Finset G.V) : Finset G.V :=
+  T.filter (fun u => ∀ v ∈ T, ¬ G.Adj v u)
+
+theorem mem_noNbrIn {G : FinGraph} {T : Finset G.V} {u : G.V} :
+    u ∈ noNbrIn G T ↔ u ∈ T ∧ ∀ v ∈ T, ¬ G.Adj v u :=
+  Finset.mem_filter
+
+/-- The missing-copy count `∑_{u∈U} (t − s_u)`. -/
+noncomputable def defect (G : FinGraph) (t : ℕ) (S : Finset (blowUpIndep G t).V)
+    (U : Finset G.V) : ℕ :=
+  ∑ u ∈ U, (t - fibreCard G t S u)
+
+theorem fibreCard_le (G : FinGraph) (t : ℕ) (S : Finset (blowUpIndep G t).V)
+    (u : G.V) : fibreCard G t S u ≤ t := by
+  have hsub : S.filter (fun p => p.1 = u) ⊆
+      ({u} ×ˢ (Finset.univ : Finset (Fin t))) := by
+    intro p hp
+    rw [Finset.mem_filter] at hp
+    exact Finset.mem_product.mpr ⟨Finset.mem_singleton.mpr hp.2, Finset.mem_univ _⟩
+  calc fibreCard G t S u = (S.filter (fun p => p.1 = u)).card := rfl
+    _ ≤ (({u} : Finset G.V) ×ˢ (Finset.univ : Finset (Fin t))).card :=
+        Finset.card_le_card hsub
+    _ = t := by
+        rw [Finset.card_product, Finset.card_singleton, Finset.card_univ,
+          Fintype.card_fin, one_mul]
+
+theorem card_eq_sum_fibreCard (G : FinGraph) (t : ℕ)
+    (S : Finset (blowUpIndep G t).V) :
+    S.card = ∑ u ∈ S.image Prod.fst, fibreCard G t S u := by
+  show S.card = ∑ u ∈ S.image Prod.fst, (S.filter (fun p => p.1 = u)).card
+  rw [Finset.card_eq_sum_card_fiberwise
+    (fun x hx => Finset.mem_image_of_mem Prod.fst hx)]
+
+theorem card_add_defect (G : FinGraph) (t : ℕ)
+    (S : Finset (blowUpIndep G t).V) :
+    S.card + defect G t S (S.image Prod.fst) = t * (S.image Prod.fst).card := by
+  have hsum : ∑ u ∈ S.image Prod.fst,
+      (fibreCard G t S u + (t - fibreCard G t S u))
+      = t * (S.image Prod.fst).card := by
+    rw [Finset.sum_congr rfl
+      (fun u _ => Nat.add_sub_cancel' (fibreCard_le G t S u)),
+      Finset.sum_const, nsmul_eq_mul, Nat.cast_id, mul_comm]
+  rw [card_eq_sum_fibreCard, defect, ← Finset.sum_add_distrib]
+  exact hsum
+
+theorem defect_mono (G : FinGraph) (t : ℕ) (S : Finset (blowUpIndep G t).V)
+    {U V : Finset G.V} (hUV : U ⊆ V) :
+    defect G t S U ≤ defect G t S V :=
+  Finset.sum_le_sum_of_subset_of_nonneg hUV (fun _ _ _ => Nat.zero_le _)
+
+theorem card_filter_fst_mem (G : FinGraph) (t : ℕ)
+    (S : Finset (blowUpIndep G t).V) (U : Finset G.V)
+    (_hU : U ⊆ S.image Prod.fst) :
+    (S.filter (fun p => p.1 ∈ U)).card = ∑ u ∈ U, fibreCard G t S u := by
+  rw [Finset.card_eq_sum_card_fiberwise (f := Prod.fst)
+    (s := S.filter (fun p => p.1 ∈ U)) (t := U)
+    (fun x hx => (Finset.mem_filter.mp hx).2)]
+  apply Finset.sum_congr rfl
+  intro u hu
+  have hfil : (S.filter (fun p => p.1 ∈ U)).filter (fun p => p.1 = u)
+      = S.filter (fun p => p.1 = u) := by
+    ext p
+    simp only [Finset.mem_filter]
+    constructor
+    · rintro ⟨⟨hp, -⟩, hpu⟩
+      exact ⟨hp, hpu⟩
+    · rintro ⟨hp, hpu⟩
+      refine ⟨⟨hp, ?_⟩, hpu⟩
+      rw [hpu]
+      exact hu
+  rw [hfil]
+  rfl
+
+/- The 1-ball in the independent blow-up: full fibres over the ball of
+   the projection, except in the fibres of neighbourless vertices of
+   the projection, where only the copies present in `S` appear. -/
+theorem ball_blowUpIndep (G : FinGraph) (t : ℕ)
+    (S : Finset (blowUpIndep G t).V) :
+    ball (blowUpIndep G t) S =
+      ((ball G (S.image Prod.fst)) \ noNbrIn G (S.image Prod.fst)) ×ˢ
+          (Finset.univ : Finset (emptyGraph t).V)
+        ∪ S.filter (fun p => p.1 ∈ noNbrIn G (S.image Prod.fst)) := by
+  have hmem : ∀ v : (blowUpIndep G t).V,
+      v ∈ ball (blowUpIndep G t) S ↔ v ∈ S ∨ ∃ w ∈ S, G.Adj w.1 v.1 := by
+    intro v
+    rw [mem_ball]
+    constructor
+    · rintro (h | ⟨w, hw, hadj⟩)
+      · exact Or.inl h
+      · exact Or.inr ⟨w, hw, (adj_blowUpIndep G t w v).mp hadj⟩
+    · rintro (h | ⟨w, hw, hadj⟩)
+      · exact Or.inl h
+      · exact Or.inr ⟨w, hw, (adj_blowUpIndep G t w v).mpr hadj⟩
+  ext v
+  rw [hmem]
+  constructor
+  · rintro (h | ⟨w, hw, hadj⟩)
+    · by_cases hvN : v.1 ∈ noNbrIn G (S.image Prod.fst)
+      · exact Finset.mem_union_right _
+          (Finset.mem_filter.mpr ⟨h, hvN⟩)
+      · exact Finset.mem_union_left _
+          (Finset.mem_product.mpr ⟨Finset.mem_sdiff.mpr
+            ⟨by rw [mem_ball]; exact Or.inl (Finset.mem_image.mpr ⟨v, h, rfl⟩),
+              hvN⟩, Finset.mem_univ _⟩)
+    · by_cases hvN : v.1 ∈ noNbrIn G (S.image Prod.fst)
+      · exfalso
+        have hN := (mem_noNbrIn.mp hvN).2
+        exact hN w.1 (Finset.mem_image.mpr ⟨w, hw, rfl⟩) hadj
+      · exact Finset.mem_union_left _
+          (Finset.mem_product.mpr ⟨Finset.mem_sdiff.mpr
+            ⟨by rw [mem_ball]; exact Or.inr ⟨w.1, Finset.mem_image.mpr ⟨w, hw, rfl⟩,
+              hadj⟩, hvN⟩, Finset.mem_univ _⟩)
+  · intro h
+    rcases Finset.mem_union.mp h with h | h
+    · obtain ⟨hball, -⟩ := Finset.mem_product.mp h
+      have hball' : v.1 ∈ ball G (S.image Prod.fst) :=
+        (Finset.mem_sdiff.mp hball).1
+      have hvN : v.1 ∉ noNbrIn G (S.image Prod.fst) :=
+        (Finset.mem_sdiff.mp hball).2
+      rw [mem_ball] at hball'
+      rcases hball' with hT' | ⟨u, huT, hadj⟩
+      · have hex : ∃ w ∈ S.image Prod.fst, G.Adj w v.1 := by
+          by_contra hcon
+          push Not at hcon
+          exact hvN (Finset.mem_filter.mpr ⟨hT', hcon⟩)
+        obtain ⟨u, huT, hadj⟩ := hex
+        obtain ⟨w, hw, hwu⟩ := Finset.mem_image.mp huT
+        exact Or.inr ⟨w, hw, by rw [hwu]; exact hadj⟩
+      · obtain ⟨w, hw, hwu⟩ := Finset.mem_image.mp huT
+        exact Or.inr ⟨w, hw, by rw [hwu]; exact hadj⟩
+    · exact Or.inl (Finset.mem_filter.mp h).1
+
+theorem card_ball_blowUpIndep (G : FinGraph) (t : ℕ)
+    (S : Finset (blowUpIndep G t).V) :
+    (ball (blowUpIndep G t) S).card + defect G t S (noNbrIn G (S.image Prod.fst))
+      = t * (ball G (S.image Prod.fst)).card := by
+  have hNsub : noNbrIn G (S.image Prod.fst) ⊆ ball G (S.image Prod.fst) := by
+    intro u hu
+    exact self_subset_ball _ (mem_noNbrIn.mp hu).1
+  have hdisj : Disjoint
+      (((ball G (S.image Prod.fst)) \ noNbrIn G (S.image Prod.fst)) ×ˢ
+        (Finset.univ : Finset (emptyGraph t).V))
+      (S.filter (fun p => p.1 ∈ noNbrIn G (S.image Prod.fst))) := by
+    rw [Finset.disjoint_left]
+    intro p hp1 hp2
+    obtain ⟨hp1', -⟩ := Finset.mem_product.mp hp1
+    have hp1N : p.1 ∉ noNbrIn G (S.image Prod.fst) := (Finset.mem_sdiff.mp hp1').2
+    exact hp1N (Finset.mem_filter.mp hp2).2
+  have hcardB : (S.filter (fun p => p.1 ∈ noNbrIn G (S.image Prod.fst))).card
+      = ∑ u ∈ noNbrIn G (S.image Prod.fst), fibreCard G t S u :=
+    card_filter_fst_mem G t S _ (fun u hu => (mem_noNbrIn.mp hu).1)
+  have hcardE : Fintype.card (emptyGraph t).V = t := card_emptyGraph t
+  rw [ball_blowUpIndep, Finset.card_union_of_disjoint hdisj, Finset.card_product,
+    Finset.card_sdiff_of_subset hNsub, Finset.card_univ, hcardE, hcardB,
+    defect]
+  have hsum : ∑ u ∈ noNbrIn G (S.image Prod.fst), fibreCard G t S u
+      + ∑ u ∈ noNbrIn G (S.image Prod.fst), (t - fibreCard G t S u)
+      = (noNbrIn G (S.image Prod.fst)).card * t := by
+    rw [← Finset.sum_add_distrib]
+    rw [Finset.sum_congr rfl
+      (fun u _ => Nat.add_sub_cancel' (fibreCard_le G t S u)),
+      Finset.sum_const, nsmul_eq_mul, Nat.cast_id]
+  have hle : (noNbrIn G (S.image Prod.fst)).card
+      ≤ (ball G (S.image Prod.fst)).card :=
+    Finset.card_le_card hNsub
+  calc ((ball G (S.image Prod.fst)).card - (noNbrIn G (S.image Prod.fst)).card) * t
+        + ∑ u ∈ noNbrIn G (S.image Prod.fst), fibreCard G t S u
+        + ∑ u ∈ noNbrIn G (S.image Prod.fst), (t - fibreCard G t S u)
+      = ((ball G (S.image Prod.fst)).card - (noNbrIn G (S.image Prod.fst)).card) * t
+        + (noNbrIn G (S.image Prod.fst)).card * t := by
+        rw [add_assoc, hsum]
+    _ = t * (ball G (S.image Prod.fst)).card := by
+        rw [Nat.sub_mul,
+          Nat.sub_add_cancel (mul_le_mul_of_nonneg_right hle (Nat.zero_le t))]
+        exact mul_comm _ _
+
+/- Greedy removal: from a set `T` with `|T| ≥ m`, either some `m`-subset
+   already has its 1-ball shrunk by the full excess `|T| − m`, or we can
+   remove vertices one at a time (each removal shrinking the 1-ball by
+   at least one, since the removed vertex is isolated in the current
+   set) until the remaining set is neighbour-rich. -/
+theorem exists_subset_card_ball_le (G : FinGraph) (m : ℕ) (hm : 1 ≤ m)
+    (T : Finset G.V) :
+    m ≤ T.card →
+      (∃ T₀ ⊆ T, T₀.card = m ∧
+        (ball G T₀).card + (T.card - m) ≤ (ball G T).card) ∨
+      (∃ k < T.card - m, ∃ T' ⊆ T, T'.card = T.card - k ∧
+        (ball G T').card + k ≤ (ball G T).card ∧
+        ∀ v ∈ T', ∃ w ∈ T', G.Adj v w) := by
+  intro hmT
+  revert hmT
+  refine Finset.strongInductionOn T ?_
+  intro T ih hmT
+  by_cases hTm : T.card = m
+  · left
+    exact ⟨T, Finset.Subset.refl T, hTm, by omega⟩
+  · have hlt : m < T.card := by omega
+    by_cases hrich : ∀ v ∈ T, ∃ w ∈ T, G.Adj v w
+    · right
+      exact ⟨0, by omega, T, Finset.Subset.refl T, by simp, by simp, hrich⟩
+    · push Not at hrich
+      obtain ⟨v, hvT, hviso⟩ := hrich
+      set T₁ := T.erase v with hT₁
+      have hvT₁ : v ∉ T₁ := Finset.notMem_erase v T
+      have hT₁sub : T₁ ⊆ T := Finset.erase_subset v T
+      have hT₁card : T₁.card = T.card - 1 := Finset.card_erase_of_mem hvT
+      have hT₁ssub : T₁ ⊂ T := Finset.erase_ssubset hvT
+      have hmT₁ : m ≤ T₁.card := by omega
+      obtain hcase := ih T₁ hT₁ssub hmT₁
+      have hballv : v ∈ ball G T := self_subset_ball T hvT
+      have hballv1 : v ∉ ball G T₁ := by
+        rw [mem_ball]
+        rintro (h | ⟨u, hu, hadj⟩)
+        · exact hvT₁ h
+        · exact hviso u (hT₁sub hu) (G.symm hadj)
+      have hballsub : ball G T₁ ⊆ ball G T := ball_subset hT₁sub
+      have hballdrop : (ball G T₁).card + 1 ≤ (ball G T).card := by
+        have hlt2 : (ball G T₁).card < (ball G T).card :=
+          Finset.card_lt_card ⟨hballsub, fun h => hballv1 (h hballv)⟩
+        omega
+      rcases hcase with ⟨T₀, hT₀sub, hT₀card, hB⟩ | ⟨k, hk, T', hT'sub, hT'card, hB, hrich'⟩
+      · left
+        refine ⟨T₀, hT₀sub.trans hT₁sub, hT₀card, ?_⟩
+        omega
+      · right
+        refine ⟨k + 1, by omega, T', hT'sub.trans hT₁sub, by omega, by omega, hrich'⟩
+
+/- Pure real-arithmetic helpers for the ratio comparisons below. -/
+theorem div_ratio_le_indep {a b m t D D₀ B₀ : ℝ} (hTB : b ≤ a) (hD0 : D₀ ≤ D)
+    (hDet : t * (b - m) ≤ D) (hB0 : B₀ ≤ a - (b - m))
+    (hSnn : 0 ≤ t * b - D) (hm : 0 ≤ m) :
+    B₀ * (t * b - D) ≤ (t * a - D₀) * m := by
+  have hprod : (0 : ℝ) ≤ (a - b) * (D - t * (b - m)) :=
+    mul_nonneg (sub_nonneg.mpr hTB) (sub_nonneg.mpr hDet)
+  have step1 : B₀ * (t * b - D) ≤ (a - (b - m)) * (t * b - D) :=
+    mul_le_mul_of_nonneg_right hB0 hSnn
+  have step2 : (a - (b - m)) * (t * b - D) ≤ (t * a - D) * m := by
+    nlinarith [hprod]
+  have step3 : (t * a - D) * m ≤ (t * a - D₀) * m :=
+    mul_le_mul_of_nonneg_right (by linarith) hm
+  exact step1.trans (step2.trans step3)
+
+theorem div_ratio_le_indep_stuck {a b m t D D₀ B₀ k : ℝ} (hB0 : B₀ ≤ a - k)
+    (hak : 0 ≤ a - k) (hD0 : D₀ ≤ k * t) (hDet : t * (b - m) ≤ D)
+    (hSnn : 0 ≤ t * b - D) (hm : 0 ≤ m) :
+    B₀ * (t * b - D) ≤ (t * a - D₀) * m := by
+  have step1 : B₀ * (t * b - D) ≤ (a - k) * (t * b - D) :=
+    mul_le_mul_of_nonneg_right hB0 hSnn
+  have step2 : (a - k) * (t * b - D) ≤ (a - k) * (t * b - t * (b - m)) :=
+    mul_le_mul_of_nonneg_left (by linarith) hak
+  have step3 : (a - k) * (t * b - t * (b - m)) = (t * (a - k)) * m := by ring
+  have step4 : (t * (a - k)) * m ≤ (t * a - D₀) * m :=
+    mul_le_mul_of_nonneg_right (by
+      have h1 : t * (a - k) = t * a - k * t := by ring
+      linarith) hm
+  exact step1.trans (step2.trans (step3 ▸ step4))
+
+theorem expansion_blowUpIndep_subset (G : FinGraph) (t : ℕ) (ht : 1 ≤ t)
+    (h2 : 2 ≤ card G) (hEven : Even (card G)) :
+    ratioSet G ⊆ ratioSet (blowUpIndep G t) := by
+  intro r hr
+  obtain ⟨T, hTne, hTle, hrEq⟩ := hr
+  obtain ⟨m, hm⟩ := hEven
+  have hm1 : 1 ≤ m := by omega
+  have hdiv : card G / 2 = m := by omega
+  have hcard' : card (blowUpIndep G t) = t * card G := by
+    rw [card_blowUpIndep, mul_comm]
+  have hcard'div : card (blowUpIndep G t) / 2 = t * m := by
+    rw [hcard', hm, show t * (m + m) = (t * m) * 2 by ring]
+    exact Nat.mul_div_left (t * m) (by norm_num)
+  have hTm : T.card ≤ m := by rw [hdiv] at hTle; exact hTle
+  have hTpos : (T.card : ℝ) ≠ 0 := by
+    exact_mod_cast (Finset.card_pos.mpr hTne).ne'
+  have ht' : (t : ℝ) ≠ 0 := by
+    have h0 : (0 : ℝ) < t := by exact_mod_cast ht
+    exact ne_of_gt h0
+  have huniv : (Finset.univ : Finset (emptyGraph t).V).Nonempty :=
+    ⟨⟨0, ht⟩, Finset.mem_univ _⟩
+  have hcardS : (T ×ˢ (Finset.univ : Finset (emptyGraph t).V)).card = t * T.card := by
+    calc (T ×ˢ (Finset.univ : Finset (emptyGraph t).V)).card
+        = T.card * (Finset.univ : Finset (emptyGraph t).V).card :=
+          Finset.card_product _ _
+      _ = T.card * t :=
+        congrArg _ (by rw [Finset.card_univ]; exact card_emptyGraph t)
+      _ = t * T.card := mul_comm _ _
+  have himage : (T ×ˢ (Finset.univ : Finset (emptyGraph t).V)).image Prod.fst = T := by
+    ext u
+    constructor
+    · intro hu
+      obtain ⟨x, hx, hxu⟩ := Finset.mem_image.mp hu
+      obtain ⟨hxT, -⟩ := Finset.mem_product.mp hx
+      rw [← hxu]; exact hxT
+    · intro hu
+      exact Finset.mem_image.mpr ⟨(u, ⟨0, ht⟩), Finset.mem_product.mpr
+        ⟨hu, Finset.mem_univ _⟩, rfl⟩
+  have hdefect : defect G t (T ×ˢ Finset.univ) (noNbrIn G T) = 0 := by
+    apply Finset.sum_eq_zero
+    intro u hu
+    have huT : u ∈ T := (mem_noNbrIn.mp hu).1
+    have hfib : fibreCard G t (T ×ˢ (Finset.univ : Finset (emptyGraph t).V)) u = t := by
+      have hcardE : Fintype.card (emptyGraph t).V = t := card_emptyGraph t
+      have hfil : ((T ×ˢ (Finset.univ : Finset (emptyGraph t).V)).filter
+          (fun p => p.1 = u))
+          = ({u} ×ˢ (Finset.univ : Finset (emptyGraph t).V)) := by
+        ext p
+        constructor
+        · intro hp
+          rw [Finset.mem_filter] at hp
+          obtain ⟨hpprod, hpu⟩ := hp
+          exact Finset.mem_product.mpr
+            ⟨Finset.mem_singleton.mpr hpu, Finset.mem_univ _⟩
+        · intro hp
+          have hpu : p.1 = u := Finset.mem_singleton.mp (Finset.mem_product.mp hp).1
+          rw [Finset.mem_filter]
+          refine ⟨Finset.mem_product.mpr ⟨?_, Finset.mem_univ _⟩, hpu⟩
+          rw [hpu]; exact huT
+      show ((T ×ˢ (Finset.univ : Finset (emptyGraph t).V)).filter
+        (fun p => p.1 = u)).card = t
+      rw [hfil, Finset.card_product, Finset.card_singleton, Finset.card_univ,
+        hcardE, one_mul]
+    rw [hfib, Nat.sub_self]
+  have hballc : (ball (blowUpIndep G t) (T ×ˢ Finset.univ)).card
+      = t * (ball G T).card := by
+    have h := card_ball_blowUpIndep G t (T ×ˢ Finset.univ)
+    rw [himage, hdefect] at h
+    simpa using h
+  have hratio : ((ball (blowUpIndep G t) (T ×ˢ Finset.univ)).card : ℝ)
+      / (T ×ˢ (Finset.univ : Finset (emptyGraph t).V)).card - 1
+      = ((ball G T).card : ℝ) / T.card - 1 := by
+    have h1 : ((ball (blowUpIndep G t) (T ×ˢ Finset.univ)).card : ℝ)
+        = (t : ℝ) * ((ball G T).card : ℝ) := by exact_mod_cast hballc
+    have h2' : ((T ×ˢ (Finset.univ : Finset (emptyGraph t).V)).card : ℝ)
+        = (t : ℝ) * (T.card : ℝ) := by exact_mod_cast hcardS
+    rw [h1, h2', mul_div_mul_left _ _ ht']
+  refine ⟨T ×ˢ Finset.univ, ?_, ?_, ?_⟩
+  · obtain ⟨v, hv⟩ := hTne
+    exact ⟨(v, ⟨0, ht⟩), Finset.mk_mem_product hv (Finset.mem_univ _)⟩
+  · calc (T ×ˢ Finset.univ).card = t * T.card := hcardS
+      _ ≤ t * m := Nat.mul_le_mul_left t hTm
+      _ = card (blowUpIndep G t) / 2 := hcard'div.symm
+  · exact hrEq.trans hratio.symm
+
+theorem expansion_blowUpIndep_sInf_le (G : FinGraph) (t : ℕ)
+    (h2 : 2 ≤ card G) (hEven : Even (card G)) :
+    ∀ r ∈ ratioSet (blowUpIndep G t), sInf (ratioSet G) ≤ r := by
+  intro r hr
+  obtain ⟨S, hSne, hSle, hrEq⟩ := hr
+  obtain ⟨m, hm⟩ := hEven
+  have hm1 : 1 ≤ m := by omega
+  have hdiv : card G / 2 = m := by omega
+  have hcard'div : card (blowUpIndep G t) / 2 = t * m := by
+    have hcard' : card (blowUpIndep G t) = t * card G := by
+      rw [card_blowUpIndep, mul_comm]
+    rw [hcard', hm, show t * (m + m) = (t * m) * 2 by ring]
+    exact Nat.mul_div_left (t * m) (by norm_num)
+  have hTne : (S.image Prod.fst).Nonempty := hSne.image Prod.fst
+  have hSpos : 0 < S.card := Finset.card_pos.mpr hSne
+  have hTpos : 0 < (S.image Prod.fst).card := Finset.card_pos.mpr hTne
+  have hballc : (ball (blowUpIndep G t) S).card
+      + defect G t S (noNbrIn G (S.image Prod.fst))
+      = t * (ball G (S.image Prod.fst)).card :=
+    card_ball_blowUpIndep G t S
+  have hcardc : S.card + defect G t S (S.image Prod.fst)
+      = t * (S.image Prod.fst).card :=
+    card_add_defect G t S
+  have hD0le : defect G t S (noNbrIn G (S.image Prod.fst))
+      ≤ defect G t S (S.image Prod.fst) :=
+    defect_mono G t S (fun u hu => (mem_noNbrIn.mp hu).1)
+  have hSle' : S.card ≤ t * m := by
+    rw [hcard'div] at hSle; exact hSle
+  have hcast1 : ((ball (blowUpIndep G t) S).card : ℝ)
+      = (t : ℝ) * ((ball G (S.image Prod.fst)).card : ℝ)
+        - (defect G t S (noNbrIn G (S.image Prod.fst)) : ℝ) := by
+    have h' : ((ball (blowUpIndep G t) S).card : ℝ)
+        + (defect G t S (noNbrIn G (S.image Prod.fst)) : ℝ)
+        = (t : ℝ) * ((ball G (S.image Prod.fst)).card : ℝ) := by
+      exact_mod_cast hballc
+    linarith
+  have hcast2 : (S.card : ℝ)
+      = (t : ℝ) * ((S.image Prod.fst).card : ℝ)
+        - (defect G t S (S.image Prod.fst) : ℝ) := by
+    have h' : (S.card : ℝ) + (defect G t S (S.image Prod.fst) : ℝ)
+        = (t : ℝ) * ((S.image Prod.fst).card : ℝ) := by
+      exact_mod_cast hcardc
+    linarith
+  have hTB : ((S.image Prod.fst).card : ℝ)
+      ≤ ((ball G (S.image Prod.fst)).card : ℝ) := by
+    exact_mod_cast Finset.card_le_card (self_subset_ball _)
+  have hSnn : (0 : ℝ) ≤ (t : ℝ) * ((S.image Prod.fst).card : ℝ)
+      - (defect G t S (S.image Prod.fst) : ℝ) := by
+    rw [← hcast2]; exact_mod_cast Nat.zero_le S.card
+  have hD0 : (defect G t S (noNbrIn G (S.image Prod.fst)) : ℝ)
+      ≤ (defect G t S (S.image Prod.fst) : ℝ) := by exact_mod_cast hD0le
+  by_cases hTle : (S.image Prod.fst).card ≤ m
+  · have hTle' : (S.image Prod.fst).card ≤ card G / 2 := by omega
+    have hrT : ((ball G (S.image Prod.fst)).card : ℝ) / (S.image Prod.fst).card - 1
+        ∈ ratioSet G :=
+      ⟨S.image Prod.fst, hTne, hTle', rfl⟩
+    have hle1 : sInf (ratioSet G)
+        ≤ ((ball G (S.image Prod.fst)).card : ℝ) / (S.image Prod.fst).card - 1 :=
+      csInf_le (ratioSet_bddBelow_expansion G) hrT
+    have hle2 : ((ball G (S.image Prod.fst)).card : ℝ) / (S.image Prod.fst).card - 1
+        ≤ r := by
+      rw [hrEq, hcast1, hcast2]
+      have hdiv : ((ball G (S.image Prod.fst)).card : ℝ) / (S.image Prod.fst).card
+          ≤ ((t : ℝ) * ((ball G (S.image Prod.fst)).card : ℝ)
+              - (defect G t S (noNbrIn G (S.image Prod.fst)) : ℝ))
+            / ((t : ℝ) * ((S.image Prod.fst).card : ℝ)
+              - (defect G t S (S.image Prod.fst) : ℝ)) := by
+        rw [div_le_div_iff₀ (by exact_mod_cast hTpos)
+          (by rw [← hcast2]; exact_mod_cast hSpos)]
+        nlinarith [mul_le_mul hD0 hTB
+          (by exact_mod_cast Nat.zero_le (S.image Prod.fst).card)
+          (by exact_mod_cast Nat.zero_le (defect G t S (S.image Prod.fst)))]
+      exact sub_le_sub_right hdiv 1
+    exact hle1.trans hle2
+  · push Not at hTle
+    have hDge : t * ((S.image Prod.fst).card - m)
+        ≤ defect G t S (S.image Prod.fst) := by
+      have h2 : t * ((S.image Prod.fst).card - m) + S.card
+          ≤ t * (S.image Prod.fst).card := by
+        have h3 : t * ((S.image Prod.fst).card - m) + t * m
+            = t * (S.image Prod.fst).card := by
+          rw [← Nat.mul_add, Nat.sub_add_cancel (by omega : m ≤ (S.image Prod.fst).card)]
+        calc t * ((S.image Prod.fst).card - m) + S.card
+            ≤ t * ((S.image Prod.fst).card - m) + t * m :=
+              Nat.add_le_add_left hSle' _
+          _ = t * (S.image Prod.fst).card := h3
+      omega
+    have hDet : (t : ℝ) * (((S.image Prod.fst).card : ℝ) - m)
+        ≤ (defect G t S (S.image Prod.fst) : ℝ) := by
+      have hcast : ((t * ((S.image Prod.fst).card - m) : ℕ) : ℝ)
+          = (t : ℝ) * (((S.image Prod.fst).card : ℝ) - m) := by
+        rw [Nat.cast_mul, Nat.cast_sub (by omega : m ≤ (S.image Prod.fst).card)]
+      rw [← hcast]
+      exact_mod_cast hDge
+    obtain hgreedy := exists_subset_card_ball_le G m hm1 (S.image Prod.fst) (by omega)
+    rcases hgreedy with ⟨T₀, hT₀sub, hT₀card, hB⟩ | ⟨k, hk, T', hT'sub, hT'card, hB, hrich⟩
+    · have hT₀ne : T₀.Nonempty := by
+        rw [← Finset.card_pos, hT₀card]; omega
+      have hT₀le : T₀.card ≤ card G / 2 := by omega
+      have hrT₀ : ((ball G T₀).card : ℝ) / T₀.card - 1 ∈ ratioSet G :=
+        ⟨T₀, hT₀ne, hT₀le, rfl⟩
+      have hle1 : sInf (ratioSet G) ≤ ((ball G T₀).card : ℝ) / T₀.card - 1 :=
+        csInf_le (ratioSet_bddBelow_expansion G) hrT₀
+      have hle2 : ((ball G T₀).card : ℝ) / T₀.card - 1 ≤ r := by
+        rw [hrEq, hcast1, hcast2, hT₀card]
+        have hdiv : ((ball G T₀).card : ℝ) / (m : ℝ)
+            ≤ ((t : ℝ) * ((ball G (S.image Prod.fst)).card : ℝ)
+                - (defect G t S (noNbrIn G (S.image Prod.fst)) : ℝ))
+              / ((t : ℝ) * ((S.image Prod.fst).card : ℝ)
+                - (defect G t S (S.image Prod.fst) : ℝ)) := by
+          rw [div_le_div_iff₀ (by exact_mod_cast hm1)
+            (by rw [← hcast2]; exact_mod_cast hSpos)]
+          have hB0 : ((ball G T₀).card : ℝ)
+              ≤ ((ball G (S.image Prod.fst)).card : ℝ)
+                - (((S.image Prod.fst).card : ℝ) - m) := by
+            have h' : ((ball G T₀).card : ℝ)
+                + (((S.image Prod.fst).card - m : ℕ) : ℝ)
+                ≤ ((ball G (S.image Prod.fst)).card : ℝ) := by exact_mod_cast hB
+            have hcast : (((S.image Prod.fst).card - m : ℕ) : ℝ)
+                = ((S.image Prod.fst).card : ℝ) - m := by
+              rw [Nat.cast_sub (by omega : m ≤ (S.image Prod.fst).card)]
+            rw [hcast] at h'
+            linarith
+          exact div_ratio_le_indep hTB hD0 hDet hB0 hSnn
+            (by exact_mod_cast Nat.zero_le m)
+        exact sub_le_sub_right hdiv 1
+      exact hle1.trans hle2
+    · have hmT' : m ≤ T'.card := by omega
+      obtain ⟨T₀, hT₀sub, hT₀card⟩ := exists_subset_card_eq hmT'
+      have hD0k : defect G t S (noNbrIn G (S.image Prod.fst)) ≤ k * t := by
+        have hNsub : noNbrIn G (S.image Prod.fst) ⊆ (S.image Prod.fst) \ T' := by
+          intro u hu
+          rw [Finset.mem_sdiff]
+          refine ⟨(mem_noNbrIn.mp hu).1, ?_⟩
+          intro huT'
+          obtain ⟨w, hw, hadj⟩ := hrich u huT'
+          exact (mem_noNbrIn.mp hu).2 w (hT'sub hw) (G.symm hadj)
+        calc defect G t S (noNbrIn G (S.image Prod.fst))
+            ≤ defect G t S ((S.image Prod.fst) \ T') := defect_mono G t S hNsub
+          _ ≤ ((S.image Prod.fst) \ T').card * t := by
+              have hsum : ∑ u ∈ (S.image Prod.fst) \ T', (t - fibreCard G t S u)
+                  ≤ ∑ u ∈ (S.image Prod.fst) \ T', t :=
+                Finset.sum_le_sum (fun u _ => Nat.sub_le t _)
+              have hconst : ∑ u ∈ (S.image Prod.fst) \ T', t
+                  = ((S.image Prod.fst) \ T').card * t := by
+                rw [Finset.sum_const, nsmul_eq_mul, Nat.cast_id]
+              exact hsum.trans_eq hconst
+          _ = k * t := by
+              congr 1
+              rw [Finset.card_sdiff_of_subset hT'sub, hT'card]
+              omega
+      have hT₀ne : T₀.Nonempty := by
+        rw [← Finset.card_pos, hT₀card]; omega
+      have hT₀le : T₀.card ≤ card G / 2 := by omega
+      have hrT₀ : ((ball G T₀).card : ℝ) / T₀.card - 1 ∈ ratioSet G :=
+        ⟨T₀, hT₀ne, hT₀le, rfl⟩
+      have hle1 : sInf (ratioSet G) ≤ ((ball G T₀).card : ℝ) / T₀.card - 1 :=
+        csInf_le (ratioSet_bddBelow_expansion G) hrT₀
+      have hle2 : ((ball G T₀).card : ℝ) / T₀.card - 1 ≤ r := by
+        rw [hrEq, hcast1, hcast2, hT₀card]
+        have hdiv : ((ball G T₀).card : ℝ) / (m : ℝ)
+            ≤ ((t : ℝ) * ((ball G (S.image Prod.fst)).card : ℝ)
+                - (defect G t S (noNbrIn G (S.image Prod.fst)) : ℝ))
+              / ((t : ℝ) * ((S.image Prod.fst).card : ℝ)
+                - (defect G t S (S.image Prod.fst) : ℝ)) := by
+          rw [div_le_div_iff₀ (by exact_mod_cast hm1)
+            (by rw [← hcast2]; exact_mod_cast hSpos)]
+          have hB0 : ((ball G T₀).card : ℝ)
+              ≤ ((ball G (S.image Prod.fst)).card : ℝ) - k := by
+            have h1 : (ball G T₀).card ≤ (ball G T').card :=
+              Finset.card_le_card (ball_subset hT₀sub)
+            have h1' : ((ball G T₀).card : ℝ) ≤ ((ball G T').card : ℝ) := by
+              exact_mod_cast h1
+            have h2' : ((ball G T').card : ℝ) + k
+                ≤ ((ball G (S.image Prod.fst)).card : ℝ) := by exact_mod_cast hB
+            linarith
+          have hak : (0 : ℝ) ≤ ((ball G (S.image Prod.fst)).card : ℝ) - k := by
+            have h2' : ((ball G T').card : ℝ) + k
+                ≤ ((ball G (S.image Prod.fst)).card : ℝ) := by exact_mod_cast hB
+            have hnn : (0 : ℝ) ≤ ((ball G T').card : ℝ) := by
+              exact_mod_cast Nat.zero_le (ball G T').card
+            linarith
+          have hD0' : (defect G t S (noNbrIn G (S.image Prod.fst)) : ℝ) ≤ k * t := by
+            exact_mod_cast hD0k
+          exact div_ratio_le_indep_stuck hB0 hak hD0' hDet hSnn
+            (by exact_mod_cast Nat.zero_le m)
+        exact sub_le_sub_right hdiv 1
+      exact hle1.trans hle2
+
+theorem expansion_blowUpIndep (G : FinGraph) (t : ℕ) (ht : 1 ≤ t)
+    (h2 : 2 ≤ card G) (hEven : Even (card G)) :
     expansion (blowUpIndep G t) = expansion G := by
-  -- TODO (step 2): the note's proof with the missing-copy counts D, D₀;
-  -- needs the `ball` identities for the independent blow-up.
-  sorry
+  show sInf (ratioSet (blowUpIndep G t)) = sInf (ratioSet G)
+  apply le_antisymm
+  · exact csInf_le_csInf (ratioSet_bddBelow_expansion (blowUpIndep G t))
+      (ratioSet_nonempty_expansion G h2)
+      (expansion_blowUpIndep_subset G t ht h2 hEven)
+  · exact le_csInf
+      (Set.Nonempty.mono (expansion_blowUpIndep_subset G t ht h2 hEven)
+        (ratioSet_nonempty_expansion G h2))
+      (expansion_blowUpIndep_sInf_le G t h2 hEven)
 
 /- c is invariant under clique blow-up (WS2 §5.3). -/
 theorem copNumber_blowUpClique (G : FinGraph) (t : ℕ) (ht : 1 ≤ t) :

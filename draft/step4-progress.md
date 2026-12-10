@@ -1141,3 +1141,142 @@ LorentzSVD 2, DasguptaKakde 2.
   TheoremQ — build its olean first if needed, see the
   sibling-olean notes in the log header; do not touch the four
   placeholder axioms).
+
+Draft push after Wave 7: commit dfe0ff49 (manifest 99/99 verified
+before push). Wave 8 launched.
+
+- DLP R2Width (4) — DONE (assessment only), verified: 0 closed,
+  4 → 4, file untouched (coordinator fresh recompile exit 0,
+  exactly the 4 sorry warnings). No theorem was closable as stated,
+  and none admitted an honest minimal restatement — each formal
+  statement quantifies over an arbitrary function/proposition with
+  an opaque hypothesis carrying no content, so any "repair" would
+  just assume the conclusion. Blocked, one sentence each:
+  `r2_width_lower_bound` (`tw` is an arbitrary `ℕ → ℕ` and
+  `DeMesmayThm37` an opaque `Prop`, so the hypothesis cannot
+  constrain `tw`; needs the plat-diagram/treewidth framework plus
+  the Johnson–Moriah/Tomova/Bachman–Schleimer chain);
+  `r2_tensor_network_cost` (`cost` is an arbitrary `ℕ → ℕ` with no
+  lower-bound content; needs the tensor-network cost model on top
+  of the treewidth framework); `r2_bridge_open` (explicitly OPEN in
+  the source — no known route from treewidth to Π₅ ∉ P — and
+  `Pi5Hard` is an arbitrary `Prop`; the torus-knot falsifier
+  already proved in-file shows width alone cannot give it);
+  `r2_rank_width_open` (`rankWidth` is an arbitrary `ℕ → ℕ`, so
+  the disjunction is not even true as formalized — e.g. `g ↦ g/2`
+  refutes both sides; needs the rank-width framework for plat Tait
+  graphs plus small-`g` brute-force data). No counterexample
+  theorems added: the vacuity is a formalization gap (missing
+  framework), not a mathematical falsity of the underlying de
+  Mesmay results. Pool unchanged: 123.
+
+- SchanuelZauner ZaunerRouteANegatives (3) — DONE (assessment
+  only), verified: 0 closed, 3 → 3, file untouched (coordinator
+  fresh recompile exit 0, exactly the 3 sorry warnings). No
+  statements found false (all three believed true, numerically
+  supported). Blocked, one sentence each: `jennrich_setup_exists`
+  (requires constructing explicit lift points `w_E` and matrices
+  `Q_u` and computing two finite dimensions exactly — exact
+  cyclotomic-field linear algebra, which does not exist anywhere in
+  the project); `k_operator_identity_false` (needs an explicit exact
+  pentagon solution `E` for `N = 7` or `11` plus exact verification
+  that the claimed identity fails, and no explicit Zauner solution
+  is formalized anywhere in the project); `k_trace_fifth` (needs the
+  RW Thm 6 / R3 explicit formula and a pentagon-driven five-fold
+  trace expansion of `tr (K^5)`; the Fourier-orthogonality tools
+  now exist in `ZaunerLemma2` — `sum_b`,
+  `fourierMinus_apply_twice` — but the R3 formula and the
+  iterated-pentagon reduction are not built, making this a large
+  formalization project rather than a local fix). Flag for any
+  future attempt at `k_trace_fifth`: as stated it carries no
+  `‖λ‖ = 1` / `‖m u‖ = 1` hypotheses, so its truth rests only on the
+  numerical verification cited in the file — a repair may need
+  those hypotheses added (as was done for `fourier_crossCorr` in
+  step 3). Pool unchanged: 123.
+
+- Meyniel RobberBound (2) — DONE (assessment only), verified: 0
+  closed, 2 → 2, file untouched. Coordinator verification note:
+  `lake env lean` on this file fails (exit 1) because the `.lake`
+  TheoremQ.olean does not exist — the worker used the direct-lean
+  + LEAN_PATH route, and the coordinator re-verified the same way
+  after rebuilding TheoremQ.olean fresh into `.step3-oleans/`
+  (per the stale-olean lesson): exit 0, exactly the 2 sorry
+  warnings at lines 168, 185. Neither sorry is closable as stated,
+  and neither is provably false as stated with available means.
+  `hk_refuge` (Thm B3): its first conjunct (H_k nonempty for
+  k < B′(q)) is exactly the lower bound on cover numbers that was
+  Thm A — proved false as stated for the shadow
+  (`cover_numbers_counterexample`, q = 3). The second conjunct
+  (collapse to absolute points) additionally needs the
+  p-construction / nucleus domination. The worker checked by hand
+  that the q = 3 counterexample graph does NOT falsify `hk_refuge`
+  (vertex 1 has coverNumber 3 > 1; every vertex with coverNumber
+  > 2 is degree-3, i.e. absolute), so no in-file counterexample
+  exists here. `robber_bound` (c(ER(q)) ≥ B′(q)): blocked
+  transitively on `hk_refuge` plus the H_k robber-evasion strategy
+  in the `CopsWinFrom` inductive game framework (`copNumber` is
+  `sInf {k | CopsWin G k}` in TheoremQ). Falsifying it as stated
+  would require exhibiting a shadow graph with copNumber 1 — a
+  dismantlable 13-vertex graph with all degrees 3 or 4 — a search
+  problem, not a closable counterexample. Blocked, one sentence
+  each: `hk_refuge` (needs the true polarity-graph version of
+  Thm A — the ER(q) construction with u ~ v iff u·v = 0, which no
+  hypothesis pins down — plus the p-construction/nucleus domination
+  argument); `robber_bound` (needs `hk_refuge` plus an explicit
+  robber strategy showing ¬`CopsWin G k` for k < B′(q) in the
+  `CopsWinFrom` framework). Pool unchanged: 123.
+
+- Meyniel BlowUp (3) — DONE, verified: 1 closed, 3 → 2 (thm
+  25 → 42), fresh recompile exit 0 by coordinator (exactly the 2
+  sorry warnings, the two remaining copNumber sorries). `#print
+  axioms` on `expansion_blowUpIndep` and both counterexample
+  theorems (`expansion_blowUpIndep_counterexample`,
+  `expansion_blowUpClique_counterexample` — all in namespace
+  `Meyniel`; the first axiom-check attempt with unqualified names
+  failed on "unknown constant" and was redone qualified): standard
+  axioms only, no `sorryAx`. Only `BlowUp.lean` touched (+695/−5);
+  no new sorry/admit/axiom; the four placeholder axioms untouched.
+  Closed: `expansion_blowUpIndep`. It was FALSE as stated — proved
+  `expansion_blowUpIndep_counterexample` (G = K₃, t = 2: expansion
+  K₃ = 2 — only singletons admissible, ball = whole graph — but
+  K₃[K̄₂] = K_{2,2,2} has ratio 1 via one vertex per part, so
+  expansion ≤ 1 < 2; coordinator re-verified the numbers in
+  Python). Restated honestly with `2 ≤ card G` and
+  `Even (card G)` (the same odd-n parity gap as the clique case)
+  and proved in full: new fibre-counting infrastructure
+  (`fibreCard`, `noNbrIn`, `defect`; |B(S)| + D₀ = t·|B(T)|,
+  |S| + D = t·|T|, D₀ ≤ D), a greedy-removal lemma
+  (isolated-vertex deletion shrinks the ball by ≥ 1 until
+  neighbour-rich), and the two sInf directions mirroring the clique
+  proof. Coordinator fix: renamed one unused hypothesis `hU` →
+  `_hU` in the new `card_filter_fst_mem` (linter warning in the
+  worker's new code), recompiled exit 0 after; the other linter
+  warnings (lines 164, 1274, 1277) are pre-existing. Remaining:
+  `copNumber_blowUpClique` / `copNumber_blowUpIndep` (`copNumber`
+  is an opaque constant with no defining properties in this file —
+  needs the cops-and-robbers game definition plus strategy
+  transfer). Pool: 123 → 122.
+
+## Phase 2 — Wave 8 COMPLETE (pool 123 → 122)
+
+Wave 8 closed 1 sorry (R2Width 0, ZaunerRouteANegatives 0,
+RobberBound 0, BlowUp 1). Files gone clean: none (45 of 80 clean
+overall). Inventory verified 2026-12-10: total 122. Largest
+remaining: DLP FFSChar2 12, RSDegree2 9, OneMode 7, NovoKrylov 7,
+WignerRigidity 6, RSSymmetric 6, DLPAC0 6, RoyEquivalences 5,
+CopER7 5, LStar 5, FourTwirl 5.
+
+## Phase 2 — Wave 9 (launched 2026-12-10, after the Wave 8 draft push)
+
+- GraceDanielsson LorentzSVD (2) (second pass; remaining are
+  `projMap_ellipsoid` and `lorentzSVD_of_maps_interior` — see the
+  Wave 2 LorentzSVD entry for the recorded obstructions).
+- GraceDanielsson EBChannels (1) (`lorentzCriterion_iff_ineq45` —
+  needs the 4×4 charpoly/determinant computation; imports sibling
+  Corollaries — rebuild its olean first if needed, see the
+  sibling-olean notes in the log header).
+- NewFieldsQuantumDP OrthoSpacesBase (2) (second pass; remaining
+  are `hilbert_frames` / `hilbert_o7_o8` — see the Wave 3 Ortho
+  entry).
+- SchanuelZauner DasguptaKakde (2) (assess first; if it imports a
+  sibling, build that olean first per the sibling-olean notes).
