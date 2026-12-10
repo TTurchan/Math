@@ -2267,3 +2267,128 @@ proved). Draft push: (pending, see below).
   `S₀(w) = (E 0 ^ 2 - 1) + N * δ_{w,0}` (numerically observed,
   not proved here), then K⁴ and R3. The three sorries are
   untouched.
+
+Draft push after Wave 16: commit
+1bc2838a4946988f071c586433ac348e5041247a4341add7df6224d02415c9e1
+(manifest 99/99 verified before push, remote HEAD confirmed).
+Wave 17 launched.
+
+Wave 17 (2026-12-10) — partial: RSDegree2 assessment verified;
+S₀ and DasguptaKakde workers still running. Pool 112 (unchanged).
+
+- DLP RSDegree2 (9 → 9, assessment only, file untouched).
+  Fresh recompile exit 0 (exactly the 9 sorry warnings);
+  inventory confirms 9 sorries. **Both sampled-exponential
+  lemmas are misstated — the exponent lacks the `2πi` factor**
+  (contrast `lemmaW` in the same file, which has
+  `2 * Real.pi * Complex.I`). `lemmaF1` is FALSE as stated:
+  the exponent is a real exponential, so at ℓ = 101, j = 1,
+  K = 0 the LHS is ≈ 6.72×10⁴¹ against the bound
+  3 + ln 101 ≈ 7.62 (coordinator re-verified in Python —
+  matches the worker's 6.7×10⁴¹). `lemmaF2` is TRUE as
+  literally stated but WRONG for its intended use: literally
+  it is a decaying real geometric sum (full interval:
+  6.2618 vs 6.6151 at ℓ = 101, 8.5753 vs 8.9167 at ℓ = 1009,
+  coordinator re-verified — margin ≈ 0.35, constant 2
+  tight), and that literal version cannot feed `lemmaH`,
+  which needs the interval indicator's Fourier expansion.
+  With the intended phase `exp(2πi·u·(j/2^K − m/ℓ))` (F1)
+  / `exp(−2πi·m·u/ℓ)` (F2), both are true with slack
+  (F1 e.g. ≈ 4.11 vs ≈ 9.92 at ℓ = 1009; F2 worst interval
+  ≈ 2.81 vs 6.62 at ℓ = 101) and NEITHER needs Weil —
+  neither uses the character χ or any Weil input.
+  Proof route for an edit worker (recorded): shared
+  Dirichlet-kernel lemma `|(1/ℓ)∑ exp(2πiαu)| ≤
+  (1/ℓ)·min(ℓ, 1/(2‖α‖))` via `geom_sum_eq` plus
+  `|1−ζ| = 2|sin πα| ≥ 4‖α‖` (Jordan's inequality — the one
+  fresh sub-lemma); F1 by the 1/ℓ-grid annulus count
+  (≤ 2 + ln ℓ < 3 + ln ℓ); F2 by the same kernel with
+  length L = B−A. Estimated ~80–150 lines for the kernel
+  plus ~50 lines per counting step. `lemmaV_vanDerCorput`
+  (line 72) is confirmed MORE tractable than recorded: pure
+  Cauchy–Schwarz / shift-averaging
+  (`Finset.sum_mul_sq_le_sq_mul_sq`, already used in
+  `lemmaC2_carry`), no Weil at all, ~100–180 lines mostly
+  reindexing over `Finset.Icc`; closing it removes a sorry
+  but unblocks nothing downstream (C1/H still need lemmaW).
+  Next action (Wave 18 candidate): edit worker to restate
+  F1/F2 with the `2πi` phase (documenting the false
+  as-stated versions) and prove them via the kernel route,
+  and/or prove `lemmaV_vanDerCorput`.
+
+- SchanuelZauner ZaunerRouteANegatives (3 → 3, 0 sorries
+  closed — but the S₀ closed form is proved, +4 theorems).
+  Fresh recompile exit 0 (exactly the 3 sorry warnings);
+  `lake build` of the module exit 0; `#print axioms` on
+  `kCubeMoment_eq` and `k_sum_b`: standard axioms only.
+  Only this file touched (+246/−0, purely additive); no new
+  sorry/admit/axiom; no existing statement changed. New
+  theorem `kCubeMoment_eq`: for a pentagon solution E,
+  `kCubeMoment N m E w = (E 0 ^ 2 - 1) + (N : ℂ) *
+  (if w = 0 then 1 else 0)`. **Key finding: the bare
+  statement is NOT provable as stated** — it needs three
+  extra hypotheses, each documented load-bearing in the
+  lemma's doc comment: (1) `m 0 = 1` (fixes the `w = 0`
+  term); (2) `‖lam‖ = 1` (gives `λ ≠ 0`, needed to cancel
+  `λ` from `λ * S₀(w) = λ * (…)`); (3)
+  `IsUnit (a : ZMod N)` (bicharacter orthogonality
+  `∑ x, b x w = N * δ_{w,0}` — for non-coprime `a` the sum
+  is `N` at other `w` too; consistent with the Phase 1
+  ZaunerLemma2 finding that the orthogonality sum carries
+  a factor `d = gcd(a, N)`). All three hold in the intended
+  application (`a = 1`, the metric `m`, `|λ| = 1`). The
+  pentagon itself is NOT used: eigen-condition + pairing +
+  orthogonality. Orthogonality machinery duplicated from
+  `ZaunerLemma2.lean` under `k`-prefixed names
+  (`kBicharRoot`, `k_b_eq_pow`, `k_sum_val_pow`, `k_sum_b`),
+  matching this file's existing stand-alone duplication
+  pattern; one import added
+  (`Mathlib.Analysis.SpecialFunctions.Complex.Log`).
+  Formula verified numerically first (worker; max error
+  ≤ ~2e-12 over all solutions for N = 7, 9, 11, 13,
+  unitary and real). Follow-up: `k_trace_fifth`'s proof
+  will need to carry the same three hypotheses; next step
+  is K⁴/R3 under those assumptions.
+
+- SchanuelZauner DasguptaKakde (2 → 2, 0 sorries closed —
+  but the ℚ-basis decomposition is proved, +1 theorem).
+  Fresh `lake build` exit 0 (exactly the 6 sorry warnings:
+  the 2 in this file at lines 133, 196 plus the 4 known
+  RoyEquivalences sorries through the sibling import);
+  `#print axioms` on `matrix_decomp_logAlgebraic`: standard
+  axioms only. Only this file touched (+48/−0, purely
+  additive); no new sorry/admit/axiom; no existing
+  statement changed. New theorem
+  `matrix_decomp_logAlgebraic`: for any `n × n` complex
+  matrix `M` with all entries in `logAlgebraic`, there
+  exist an index type `ι`, a family `b : ι → ℂ` with
+  every `b k ∈ logAlgebraic` and ℚ-linearly independent,
+  plus a finite set `s` and rational matrices `Ms k`,
+  with `M i j = ∑ k ∈ s, (Ms k i j : ℂ) * b k` for all
+  `i j`. This is exactly the `M = Σ Mᵢ λᵢ` decomposition
+  the `src_implies_mcc` TODO calls for, with the ℚ-span
+  of the `Ms k` available as the subspace fed to the Roy
+  lemma. **Correction to the task premise (recorded
+  in-file): `logAlgebraic` is not a field extension of ℚ
+  — it is a ℚ-submodule of ℂ (a ℚ-vector space); the
+  decomposition goes through via a ℚ-basis from
+  `Module.Basis.ofVectorSpace` (one import added,
+  `Mathlib.LinearAlgebra.Basis.VectorSpace`). The index
+  set is the union of the finite supports of the basis
+  coordinates of the entries. Proof obstacles: `Basis.sum_repr`
+  needs a `Fintype` index type (used the Finsupp form
+  `Basis.linearCombination_repr` instead); ℚ-independence
+  in ℂ via the basis independence mapped through the
+  injective submodule coercion (`LinearIndependent.map'`
+  with `Submodule.ker_subtype`). Next-provable assessment
+  (worker): piece (c) — the Schur-complement /
+  characteristic-polynomial root-avoidance step showing
+  every `B ∈ E` has singular complementary block — looks
+  next, since the Schur infrastructure is already in the
+  file and the argument is a polynomial-vanishing (infinite
+  field) step rather than the hard diagonalisation in
+  (a)/(b). (Wave 19 candidate.)
+
+Wave 17 (2026-12-10) — COMPLETE. Pool 112 (unchanged:
+all three items were infrastructure/assessment, no sorry
+closed). Draft push: (pending, see below).

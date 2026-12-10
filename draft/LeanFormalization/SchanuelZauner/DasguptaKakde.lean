@@ -3,6 +3,7 @@ import Mathlib.LinearAlgebra.Matrix.SchurComplement
 import Mathlib.Data.Fin.VecNotation
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.LinearAlgebra.FiniteDimensional.Defs
+import Mathlib.LinearAlgebra.Basis.VectorSpace
 import Mathlib.LinearAlgebra.Dual.Defs
 import Mathlib.Algebra.Module.Submodule.Lattice
 import Mathlib.Data.Nat.Notation
@@ -142,6 +143,53 @@ theorem roy_linear_algebra_lemma
   -- The diagonalisation step is the hard part in Lean (it passes through
   -- an eigenvalue over an extension / the algebraic closure).
   sorry
+
+/-- ℚ-basis decomposition of a matrix over `logAlgebraic` (step (d) of the
+Roy-lemma programme, and the first step of the proof of Thm 2.1): every
+`M ∈ Mₙ(ℒ)` is a finite sum `M = Σ_{k ∈ s} (Ms k) • λₖ`, where the `λₖ`
+are ℚ-linearly independent elements of `logAlgebraic` and each `Ms k` is a
+rational matrix. The index set is the union of the finite supports of the
+basis coordinates of the entries of `M`, for a ℚ-basis of `logAlgebraic`
+(`logAlgebraic` is a ℚ-vector space, not a field, so the basis is
+`Module.Basis.ofVectorSpace`, not a field basis). -/
+theorem matrix_decomp_logAlgebraic {n : ℕ} (M : Matrix (Fin n) (Fin n) ℂ)
+    (hM : ∀ i j, M i j ∈ logAlgebraic) :
+    ∃ (ι : Type) (b : ι → ℂ),
+      (∀ k, b k ∈ logAlgebraic) ∧ LinearIndependent ℚ b ∧
+      ∃ (s : Finset ι) (Ms : ι → Matrix (Fin n) (Fin n) ℚ),
+        ∀ i j, M i j = ∑ k ∈ s, (Ms k i j : ℂ) * b k := by
+  classical
+  let b₀ := Module.Basis.ofVectorSpace ℚ ↥logAlgebraic
+  let idx : Finset (Module.Basis.ofVectorSpaceIndex ℚ ↥logAlgebraic) :=
+    Finset.univ.biUnion (fun p : Fin n × Fin n =>
+      (b₀.repr ⟨M p.1 p.2, hM p.1 p.2⟩).support)
+  refine ⟨↥(Module.Basis.ofVectorSpaceIndex ℚ ↥logAlgebraic),
+    fun k => ((b₀ k : ↥logAlgebraic) : ℂ), ?_, ?_, idx,
+    fun k i j => (b₀.repr ⟨M i j, hM i j⟩) k, ?_⟩
+  · intro k
+    exact (b₀ k).2
+  · exact b₀.linearIndependent.map' (Submodule.subtype logAlgebraic)
+      (Submodule.ker_subtype logAlgebraic)
+  · intro i j
+    have hsupp : (b₀.repr ⟨M i j, hM i j⟩).support ⊆ idx := by
+      show (b₀.repr ⟨M i j, hM i j⟩).support ⊆
+        Finset.univ.biUnion (fun p : Fin n × Fin n =>
+          (b₀.repr ⟨M p.1 p.2, hM p.1 p.2⟩).support)
+      exact Finset.subset_biUnion_of_mem (fun p : Fin n × Fin n =>
+        (b₀.repr ⟨M p.1 p.2, hM p.1 p.2⟩).support) (Finset.mem_univ (i, j))
+    have hrepr : (⟨M i j, hM i j⟩ : ↥logAlgebraic)
+        = ∑ k ∈ idx, (b₀.repr ⟨M i j, hM i j⟩) k • b₀ k := by
+      have h1 := b₀.linearCombination_repr (⟨M i j, hM i j⟩ : ↥logAlgebraic)
+      rw [Finsupp.linearCombination_apply] at h1
+      conv_lhs => rw [← h1]
+      show (b₀.repr ⟨M i j, hM i j⟩).sum (fun k q => q • b₀ k)
+        = ∑ k ∈ idx, (b₀.repr ⟨M i j, hM i j⟩) k • b₀ k
+      rw [Finsupp.sum]
+      exact Finset.sum_subset hsupp (fun k _ hk => by
+        rw [Finsupp.notMem_support_iff.mp hk, zero_smul])
+    have h2 := congrArg (fun x : ↥logAlgebraic => (x : ℂ)) hrepr
+    simp only [Submodule.coe_sum, Submodule.coe_smul, Algebra.smul_def] at h2
+    exact h2
 
 /-- Theorem 2.1 (Dasgupta–Kakde 2024): the Structural Rank Conjecture
 implies the Matrix Coefficient Conjecture. -/
