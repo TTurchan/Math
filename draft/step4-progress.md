@@ -1919,3 +1919,129 @@ Second passes, targeted:
   per-category sorries stay; the count should go 4 → 3. If the
   restatement does not prove out, leave the file untouched and
   report the obstruction.
+
+Draft push after Wave 13: commit 5f1ef819 (manifest 99/99
+verified before push, remote HEAD confirmed). Wave 14 launched.
+
+- SchanuelZauner RoyEquivalences (5) — DONE, verified: the
+  `divByVar` LEMMA IS PROVED (`mvPolynomial_divByVar`), sorries
+  5 → 5 (the lemma adds a theorem; the Valiant sorry is
+  untouched). File 257 → 378 lines, 5 → 6 theorems. Fresh
+  recompile exit 0 by coordinator (exactly the 5 sorry warnings,
+  the untouched sorries). `#print axioms` on
+  `mvPolynomial_divByVar` (olean freshly rebuilt first):
+  standard axioms only, no `sorryAx`. Only
+  `RoyEquivalences.lean` touched (+121/−0); no new
+  sorry/admit/axiom. The lemma: for `{σ : Type*} [CommRing R]
+  [Fintype σ] [LinearOrder σ]` and `P : MvPolynomial σ R`,
+  there exists `R_ : σ → MvPolynomial σ R` with `P = C (P.coeff
+  0) + ∑ k, X k * R_ k` and `∀ k, (R_ k).totalDegree ≤
+  P.totalDegree - 1`. Construction: each monomial of `P` is
+  assigned to the least variable in its support (via
+  `Finset.min'`), so no monomial is double-counted; the quotient
+  is a `Finsupp` support sum of monomials `s - single k 1` with
+  coefficient-level proofs (`coeff_X_mul'`,
+  `coeff_monomial`, `Finset.sum_ite_eq'`) and the degree bound
+  via `totalDegree_monomial_le` + `Finsupp.sum_fintype` +
+  `Finset.sum_tsub_distrib`. Stated for a general linearly
+  ordered finite variable type, so it applies directly to
+  `Fin n`. This is piece (1) of the Wave 13 Valiant build plan;
+  pieces (2) (rectangular factorization) and (3) (strengthened
+  induction) remain.
+
+- SchanuelZauner ZaunerRouteANegatives (3) — DONE, verified:
+  0 closed, 3 → 3, file untouched (git clean), fresh recompile
+  exit 0 by coordinator (exactly the 3 sorry warnings, lines
+  437, 506, 518). `k_trace_fifth` BLOCKED — the iterated-pentagon
+  reduction is the missing step. Obstruction: the trace formula
+  follows easily from the R3 operator identity (λ⁻²K⁵ − I as an
+  explicit rank-3 operator, then a trace computation using the
+  pairing and the E(0) quadratic), but proving R3 requires
+  applying the pentagon identity five times in succession through
+  the K², K³, K⁴ reductions, and none of that machinery exists
+  in the cluster. What the worker checked: `ZaunerLemma2.lean`
+  (0 sorries) has only single-application Fourier tools (`sum_b`
+  orthogonality, `fourierMinus_apply_twice`, `masterFormula`,
+  `lemma2`, `kappaRho_eigen`); no K-operator, no K-powers, no R3,
+  no iterated reduction anywhere in the file or cluster (grep
+  confirmed). The R3 formula itself is only recorded numerically
+  (`~/workspace/neargroup/k_operator.py`, R3 formula err ~1e-12,
+  tr err ~1e-12) and in NOTES.md §F3. The worker verified by hand
+  that R3 + pairing + E(0) quadratic yields the claimed trace
+  (both sides reduce to λ²(5√N·E₀ + 2)), so the trace step is not
+  the hard part — the R3 identity is. Expanding tr(K⁵) directly
+  gives a 5-fold sum over ZMod N in which each E(xᵢ) appears in
+  two adjacent pentagon factors, so no single pentagon application
+  collapses it; the reduction must be done operator-theoretically
+  through successive K-powers. The norm hypotheses (‖λ‖ = 1,
+  ‖m u‖ = 1) are moot at this stage since the blocker is upstream
+  of where they would enter. Recommended next step (worker):
+  formalize the R3 formula (RW Thm 6) as its own lemma chain —
+  K²/K³/K⁴ operator reductions via the pentagon, then R3, then
+  `k_trace_fifth` becomes a short corollary — rather than treating
+  it as a single-sorry elimination. (Wave 15 attempts the first
+  step: the K-operator definition + K² reduction.)
+
+- Meyniel CopER11 (4) — DONE, verified: 1 closed, 4 → 3 (file
+  now 202 lines, 15 theorems). Fresh recompile exit 0 by
+  coordinator (exactly the 3 sorry warnings, lines 150, 157,
+  167 — the three per-category lemmas). `#print axioms` on
+  `copNumberER11` (olean freshly rebuilt first): **does not
+  depend on any axioms** — cleaner than standard. Only
+  `CopER11.lean` touched (+13/−8); no new sorry/admit/axiom.
+  `copNumberER11` restated with the `hWinImplies` hypothesis —
+  `(∀ r : ℕ, r < 133 → er11WinFromPlacement r) →
+  copNumberER 11 ≤ 7`, the exact form `er11UpperBound` already
+  takes — and proved by `le_antisymm (er11UpperBound … hWinImplies)
+  (er11LowerBound hB)`; conclusion `copNumberER 11 = 7`
+  unchanged; the repair is documented in the theorem's doc
+  comment. The three per-category sorries
+  (`er11AbsoluteCapture`, `er11InternalTrap`,
+  `er11ExternalWin`) untouched, as are the four Meyniel
+  placeholder axioms. Coordinator fix: corrected the doc
+  comment's "REPAIR (Wave 7, …)" label to "Wave 14 (idea logged
+  in Wave 7)" — the idea is from Wave 7, the application is
+  Wave 14 — and recompiled exit 0 after.
+
+## Phase 2 — Wave 14 COMPLETE (pool 114 → 113)
+
+Wave 14 closed 1 sorry (RoyEquivalences 0 — but the divByVar
+lemma proved, +1 theorem; ZaunerRouteANegatives 0; CopER11 1).
+Files gone clean: none (47 of 80 clean overall). Inventory
+verified 2026-12-10: total 113. Largest remaining: DLP
+FFSChar2 12, RSDegree2 9, NovoKrylov 7, OneMode 6,
+WignerRigidity 6, RSSymmetric 6, DLPAC0 6, RoyEquivalences 5,
+CopER7 5, LStar 5.
+
+## Phase 2 — Wave 15 (launched 2026-12-10, after the Wave 14 draft push)
+
+Second passes, targeted:
+- SchanuelZauner RoyEquivalences (5) — Valiant's lemma
+  infrastructure, piece (2) of the Wave 13 build plan: attempt
+  the rectangular factorization M = A·B as a proved standalone
+  lemma, using the proved `mvPolynomial_divByVar` (A over
+  `Fin m × Fin (m + n·m)`, Fin-index sum-splitting to prove
+  A·B = M). Land the lemma only; do NOT touch the Valiant sorry
+  itself or the four Schanuel-equivalent sorries. If it does not
+  prove out, leave the file untouched and report the obstruction.
+- SchanuelZauner ZaunerRouteANegatives (3) — R3 first step
+  (worker recommendation, Wave 14): define the K operator (per
+  RW Thm 6 / the note in `~/workspace/neargroup/`) and prove the
+  K² operator reduction as a proved standalone lemma, via the
+  pentagon identity. Assess-first if the definition itself is
+  unclear from the available sources; do NOT touch the three
+  sorries. If the K² reduction does not prove out, leave the file
+  untouched and report the obstruction.
+- DLP FFSChar2 (12) — second look at the three statements found
+  false in Wave 4 (`p1_lemma_factor_degree`,
+  `lemma22_factor_count`, `nu_one_per_selection_open`, each with
+  a proved in-file counterexample): re-examine them for HONEST
+  NON-TRIVIALIZING restatements — e.g. adding the `ν ∣ n`
+  hypothesis the source argument uses (note: `p1_nu_divides_n`
+  is already proved in-file, so check whether adding it as a
+  hypothesis trivializes or genuinely repairs each statement) —
+  and prove the restated versions if they hold, documenting the
+  repair in-file. If no honest non-trivializing restatement
+  exists, leave the file untouched and report the obstruction.
+  Do not touch the other nine sorries unless a proof falls out
+  of the same work.

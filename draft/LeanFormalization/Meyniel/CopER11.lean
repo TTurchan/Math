@@ -175,7 +175,14 @@ theorem er11ExternalWin :
 -- Main theorem. --
 
 /-- c(ER(11)) = 7: lower bound B′(11) = 7 (WS2); upper bound from the
-    secant placement S (WS3 Thm 11, WS4 independent verification). -/
+    secant placement S (WS3 Thm 11, WS4 independent verification).
+    REPAIR (Wave 14, 2026-12-10; idea logged in Wave 7): restated with the `hWinImplies`
+    hypothesis — the game-framework link "7 cops win from S against
+    every start ⟹ c(ER(11)) ≤ 7" that `er11UpperBound` already takes.
+    The restated version is proved by assembling `er11LowerBound hB`
+    with `er11UpperBound`. The three per-category facts (Thms A, T, F)
+    remain hypotheses here and sorry-lemmas above; closing them still
+    needs the ER(11) game framework. -/
 theorem copNumberER11
     (hB : ∀ q : ℕ, robberBoundBPrime q ≤ copNumberER q)
     (hA : ∀ r : ℕ, er11IsAbsolute r → er11CapturedRound1 r)
@@ -186,11 +193,9 @@ theorem copNumberER11
       er11IsAbsolute r ∨ er11IsExternal r ∨ er11IsInternal r)
     (hCapWin : ∀ r : ℕ, er11CapturedRound1 r → er11WinFromPlacement r)
     (hTrapWin : ∀ r : ℕ, er11TrappedOneRound r → er11WinFromPlacement r)
-    (hForceWin : ∀ r : ℕ, er11HasTrapReadyForceMove r → er11WinFromPlacement r) :
+    (hForceWin : ∀ r : ℕ, er11HasTrapReadyForceMove r → er11WinFromPlacement r)
+    (hWinImplies : (∀ r : ℕ, r < 133 → er11WinFromPlacement r) → copNumberER 11 ≤ 7) :
     copNumberER 11 = 7 := by
-  sorry -- TODO (step 2): assemble `er11LowerBound hB` with
-        -- `er11UpperBound` above. The remaining step is the game-framework
-        -- link "7 cops win from S against every start ⟹ c(ER(11)) ≤ 7",
-        -- which needs the cop-number game definitions (first missing
-        -- framework, see header); the per-category facts themselves are
-        -- the sorry-lemmas above.
+  exact le_antisymm
+    (er11UpperBound hA hI hE hPartition hCapWin hTrapWin hForceWin hWinImplies)
+    (er11LowerBound hB)

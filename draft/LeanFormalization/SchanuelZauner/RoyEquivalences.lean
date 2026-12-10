@@ -187,6 +187,127 @@ def GeometricWeakSchanuel : Prop :=
     ∀ x ∈ V, (∀ i, x i ∈ logAlgebraic) →
       ∃ E : Submodule ℚ (Fin n → ℂ), x ∈ E ∧ ∀ y ∈ E, y ∈ V
 
+/-- `divByVar` (piece (1) of the Valiant-lemma build): every multivariate
+polynomial is its constant term plus a sum of `X k` times a polynomial of
+total degree at most `deg P - 1`. Each monomial of `P` is assigned to the
+least variable occurring in it, so no monomial is counted twice. -/
+theorem mvPolynomial_divByVar {σ : Type*} [CommRing R] [Fintype σ] [LinearOrder σ]
+    (P : MvPolynomial σ R) :
+    ∃ R_ : σ → MvPolynomial σ R,
+      P = MvPolynomial.C (P.coeff 0) +
+          ∑ k, MvPolynomial.X k * R_ k ∧
+        ∀ k, (R_ k).totalDegree ≤ P.totalDegree - 1 := by
+  classical
+  refine ⟨fun k => ∑ s ∈ P.support.filter
+      (fun s => s ≠ 0 ∧ k ∈ s.support ∧ ∀ j < k, j ∉ s.support),
+      MvPolynomial.monomial (s - Finsupp.single k 1) (P.coeff s), ?_, ?_⟩
+  · -- Equality, by comparing coefficients.
+    ext t
+    have hsub : ∀ (k : σ) {s : σ →₀ ℕ}, k ∈ s.support → k ∈ t.support →
+        s - Finsupp.single k 1 = t - Finsupp.single k 1 → s = t := by
+      intro k s hs ht h
+      have hs' : Finsupp.single k 1 ≤ s := by
+        rw [Finsupp.single_le_iff]
+        exact Nat.one_le_iff_ne_zero.mpr (Finsupp.mem_support_iff.mp hs)
+      have ht' : Finsupp.single k 1 ≤ t := by
+        rw [Finsupp.single_le_iff]
+        exact Nat.one_le_iff_ne_zero.mpr (Finsupp.mem_support_iff.mp ht)
+      calc s = s - Finsupp.single k 1 + Finsupp.single k 1 :=
+            (tsub_add_cancel_of_le hs').symm
+        _ = t - Finsupp.single k 1 + Finsupp.single k 1 := by rw [h]
+        _ = t := tsub_add_cancel_of_le ht'
+    have hcoeff : ∀ k : σ, (MvPolynomial.X k *
+        (∑ s ∈ P.support.filter
+          (fun s : σ →₀ ℕ => s ≠ 0 ∧ k ∈ s.support ∧ ∀ j < k, j ∉ s.support),
+          MvPolynomial.monomial (s - Finsupp.single k 1) (P.coeff s))).coeff t =
+        if t ≠ 0 ∧ k ∈ t.support ∧ ∀ j < k, j ∉ t.support then P.coeff t else 0 := by
+      intro k
+      rw [MvPolynomial.coeff_X_mul']
+      by_cases hkt : k ∈ t.support
+      · rw [ite_eq_left hkt, MvPolynomial.coeff_sum]
+        have hsum : (∑ s ∈ P.support.filter
+            (fun s : σ →₀ ℕ => s ≠ 0 ∧ k ∈ s.support ∧ ∀ j < k, j ∉ s.support),
+            (MvPolynomial.monomial (s - Finsupp.single k 1) (P.coeff s)).coeff
+              (t - Finsupp.single k 1))
+            = ∑ s ∈ P.support.filter
+            (fun s : σ →₀ ℕ => s ≠ 0 ∧ k ∈ s.support ∧ ∀ j < k, j ∉ s.support),
+            (if s = t then P.coeff s else 0) := by
+          apply Finset.sum_congr rfl
+          intro s hs
+          rw [MvPolynomial.coeff_monomial]
+          have hs' := (Finset.mem_filter.mp hs).2
+          by_cases hst : s = t
+          · subst hst; simp
+          · have hne : s - Finsupp.single k 1 ≠ t - Finsupp.single k 1 :=
+              fun he => hst (hsub k hs'.2.1 hkt he)
+            rw [ite_eq_right hne, ite_eq_right hst]
+        rw [hsum, Finset.sum_ite_eq']
+        by_cases hc : P.coeff t = 0
+        · simp [hc]
+        · simp only [Finset.mem_filter, MvPolynomial.mem_support_iff, ne_eq, hc,
+          not_false_eq_true, true_and]
+      · rw [ite_eq_right hkt]
+        simp [hkt]
+    simp only [AddMonoidAlgebra.coeff_add, Finsupp.add_apply, MvPolynomial.coeff_sum,
+      MvPolynomial.coeff_C, hcoeff]
+    by_cases ht0 : t = 0
+    · subst ht0
+      simp
+    · rw [ite_eq_right (fun h => ht0 h.symm)]
+      have hne : t.support.Nonempty := Finsupp.support_nonempty_iff.mpr ht0
+      have hk0mem : t.support.min' hne ∈ t.support := Finset.min'_mem _ _
+      have hk0min : ∀ j < t.support.min' hne, j ∉ t.support := by
+        intro j hj hjmem
+        exact absurd (Finset.min'_le _ _ hjmem) (not_le_of_gt hj)
+      have hiff : ∀ k : σ, (t ≠ 0 ∧ k ∈ t.support ∧ ∀ j < k, j ∉ t.support) ↔
+          k = t.support.min' hne := by
+        intro k
+        constructor
+        · rintro ⟨-, hkmem, hkmin⟩
+          by_contra hne'
+          have hle : t.support.min' hne ≤ k := Finset.min'_le _ _ hkmem
+          have hlt : t.support.min' hne < k := lt_of_le_of_ne hle (Ne.symm hne')
+          exact hkmin _ hlt hk0mem
+        · rintro rfl
+          exact ⟨ht0, hk0mem, hk0min⟩
+      have hsum2 : (∑ k, if t ≠ 0 ∧ k ∈ t.support ∧ ∀ j < k, j ∉ t.support
+          then P.coeff t else 0)
+          = ∑ k, if k = t.support.min' hne then P.coeff t else 0 := by
+        apply Finset.sum_congr rfl
+        intro k _
+        simp only [hiff k]
+      rw [hsum2, Finset.sum_ite_eq', ite_eq_left (Finset.mem_univ _), zero_add]
+  · -- Degree bound.
+    intro k
+    apply MvPolynomial.totalDegree_finsetSum_le
+    intro s hs
+    have hs' := (Finset.mem_filter.mp hs).2
+    have hsP := (Finset.mem_filter.mp hs).1
+    have hsk : 1 ≤ s k :=
+      Nat.one_le_iff_ne_zero.mpr (Finsupp.mem_support_iff.mp hs'.2.1)
+    calc (MvPolynomial.monomial (s - Finsupp.single k 1) (P.coeff s)).totalDegree
+        ≤ (s - Finsupp.single k 1).sum (fun _ e => e) :=
+          MvPolynomial.totalDegree_monomial_le _ _
+      _ = s.sum (fun _ e => e) - 1 := by
+          rw [Finsupp.sum_fintype _ _ (fun _ => rfl),
+            Finsupp.sum_fintype _ _ (fun _ => rfl)]
+          rw [Finset.sum_congr rfl (g := fun i => s i - Finsupp.single k 1 i)
+            (fun i _ => Finsupp.tsub_apply s (Finsupp.single k 1) i)]
+          simp only [Finsupp.single_apply]
+          rw [Finset.sum_tsub_distrib]
+          · have h1 : (∑ i, (if k = i then (1 : ℕ) else 0)) = 1 := by
+              rw [Finset.sum_ite_eq]
+              simp
+            rw [h1]
+          · intro i _
+            by_cases hik : i = k
+            · subst hik
+              simpa using hsk
+            · rw [ite_eq_right (fun h : k = i => hik h.symm)]
+              exact Nat.zero_le _
+      _ ≤ P.totalDegree - 1 :=
+          Nat.sub_le_sub_right (MvPolynomial.le_totalDegree hsP) 1
+
 /-- Lemma 4.13 (Roy; cf. Valiant 1979): every polynomial is the determinant
 of a square matrix whose entries are linear forms (total degree `≤ 1`).
 This is the engine of the hard direction of Roy 1995: a polynomial relation
