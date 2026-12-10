@@ -1416,3 +1416,94 @@ before wiping the staging dir.
   not yet assessed in step 4).
 - BusyBeaverSorting BracketLockstep (1) (255 lines, no Mathlib
   imports — not yet assessed in step 4).
+
+Draft push after Wave 9: commit a53cf2f2 (manifest 99/99 verified
+before push, remote HEAD confirmed). Wave 10 launched.
+
+- Meyniel Rank69Shadows (4) — DONE, verified: 0 closed, 4 → 4,
+  file untouched (git clean), fresh recompile exit 0 by
+  coordinator (exactly the 4 sorry warnings). All four blocked on
+  the same obstruction: `copNumberER` / `copNumberU` are opaque
+  placeholder axioms with no defining facts, so neither the
+  claimed equalities/intervals nor their negations are provable in
+  core Lean; closing them requires the ER/U(2) graph definitions,
+  the cop-number game, and kernel-feasible replays of solver runs
+  up to 187,314,350 states, which the file header states is not
+  kernel-feasible. (`copNumber_ER5`, `copNumber_U2`,
+  `copNumber_ER8_interval`, `copNumber_ER9_interval`.) No
+  statements changed; placeholder axioms untouched, per the hard
+  rule.
+
+- Meyniel Rank71Triangles (2) — DONE, verified: 0 closed, 2 → 2,
+  file untouched (git clean), fresh recompile exit 0 by
+  coordinator (exactly the 2 sorry warnings, lines 149, 154). Both
+  blocked on the opaque placeholder axioms: `triangles_ER_general`
+  needs `triangleCountER` (an opaque `Nat → Nat` axiom, no
+  defining properties — the identity is independent of everything
+  in the file, neither provable nor refutable as stated);
+  `girth_ER` needs `girthER` the same way. Closing either honestly
+  requires defining the ER(q) graph/polarity and proving the §7
+  counting argument / a girth definition first. Note the contrast:
+  the pure-combinatorics half (`triangles_general`,
+  `binom_three_mul`) is already proved in-file; only the geometric
+  half linking `binom` to the axiomatized ER(q) counts is missing,
+  and no counterexample theorem is provable either since the axioms
+  are consistent with the statements being true. Placeholder axioms
+  untouched, per the hard rule.
+
+- BusyBeaverSorting BracketLockstep (1) — DONE, verified by the
+  coordinator directly: 0 closed, 1 → 1, file untouched (git
+  clean), fresh recompile exit 0 (exactly the 1 sorry warning,
+  line 207). NOTE: the dispatched worker ended with status
+  completed but no final answer, so it has no report to pass on;
+  the coordinator verified the file unchanged and assessed the
+  sorry from the in-file note rather than re-dispatching.
+  `lockstepAllTreesUpTo7` is documented in-file (step 3,
+  2026-12-09) as UNCLOSABLE IN THIS PASS: (1) computation —
+  `decide` over 197 trees × 300 steps is infeasible (bracket
+  words explode; max word length 128,171 already at 30 steps in
+  the Python replication, and 5 of the 197 trees do not halt
+  within 300 steps); `native_decide` faces the same blowup;
+  (2) proof — the one-step lockstep lemma needs validity (it
+  FAILS for invalid ds, e.g. ds = [0,5], because `dyckOfDepths`
+  uses truncated subtraction), so a real proof needs ~1000 lines
+  of new formalization (validity-preservation machinery ported in,
+  Dyck-word bracket-matching lemmas, one-step assembly plus
+  induction over the capped iteration). Statement believed true
+  (validated in Python on all 197 trees, no mismatch).
+
+## Phase 2 — Wave 10 COMPLETE (pool 120 → 120)
+
+Wave 10 closed 0 sorries (Rank69Shadows 0, Rank71Triangles 0,
+BracketLockstep 0). Files gone clean: none (46 of 80 clean
+overall). Inventory verified 2026-12-10: total 120. Every file
+in the remaining pool has now been assessed at least once in
+step 4; further waves are second passes on the most promising
+restatement targets. Largest remaining: DLP FFSChar2 12,
+RSDegree2 9, OneMode 7, NovoKrylov 7, WignerRigidity 6,
+RSSymmetric 6, DLPAC0 6, RoyEquivalences 5, CopER7 5, LStar 5,
+FourTwirl 5.
+
+## Phase 2 — Wave 11 (launched 2026-12-10, after the Wave 10 draft push)
+
+Second passes, restatement-focused:
+- DLP OneMode (7) — restate the two statements found false in
+  Wave 5 (`one_mode_super_eigenfunction`: restrict α to
+  (π/q)ℤ_q; `theorem3_q_uniform_rate`: add a hypothesis bounding
+  E) and prove the restated versions; counterexamples already
+  proved in-file. The three `True` placeholders stay, per the
+  hard rule; `barabanov_switched` / `barabanov_certified_min`
+  still need the grid + Lipschitz-bridge certificate framework.
+- DLP FourTwirl (5) — `mean_bound_general` is false as stated
+  (Wave 4); attempt an honest restatement and proof; re-examine
+  `thmT7_s1_two` / `thmT7_s1_three` (twisted (ρ, η) constants,
+  Cantelli at (0.2, 0.4, 40)) and `thmS3_axis` /
+  `cor9_generic` for any newly closable step. Do not force
+  anything; leave blocked sorries in place.
+- NewFieldsQuantumDP OrthoInfinite (4) — narrow: investigate the
+  `e ≠ 0` repair of `coord_principle_iff_so` (false as stated,
+  Wave 3; truth of the repair unclear): determine whether the
+  repaired statement is true, and prove it if it is, or prove a
+  counterexample if it is false. Leave the other three sorries
+  (`o7infrel_iff_o7`, `c00_fails_o7`, `c00_fails_o7inf_top`)
+  alone unless a proof falls out of the same work.
