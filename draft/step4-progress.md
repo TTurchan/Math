@@ -3294,3 +3294,172 @@ Inventory verified 2026-12-10: total **94** (unchanged). Largest remaining:
 DLP FFSChar2 12, RSDegree2 6, WignerRigidity 6, RSSymmetric 6, DLPAC0 5,
 LStar 5, OneMode 5, RoyEquivalences 4, CopER7 4, R2Width 4, RSDegree3 4,
 OrthoInfinite 3, CopER11 3, TorusL2 3, FPPR 3.
+
+Draft push after Wave 25: commit `2960349a` ("draft: Wave 25 complete
+(TorusL2/FPPR false as stated, Barabanov apparatus + chi helpers proved;
+pool 94)", 109 blobs, manifest 108/108 verified before push, remote HEAD
+confirmed).
+
+---
+
+# Framework-building — Project 1: ER(q) polarity-graph + copNumber bridge (DESIGN)
+
+Trevor chose the framework-building pivot 2026-12-10 (step-4 waves had hit the
+framework wall at pool 94). First project: the ER(q) polarity graph and its
+bridge to the framework cop number. Coordinator log starts here.
+
+## Design (assess before building)
+
+### The hard constraint, and the honest form of the bridge
+
+`copNumberER` is a placeholder axiom (`Rank69Shadows.lean:28`: `axiom
+copNumberER : Nat → Nat`, one of the four Meyniel placeholder axioms) and is
+additionally re-declared `opaque` per file in `CopER7.lean`, `CopER11.lean`,
+`CopER13.lean`. Its declaration must NOT be modified. Therefore
+`copNumberER q = copNumber (erGraph q)` cannot be established by redefinition,
+and nothing about `copNumberER` can be proved except by unfolding nothing
+(it has no definition) — every `copNumberER` statement in the CopER files is
+conditional on hypotheses for exactly this reason.
+
+The bridge is therefore honestly statable in three parts:
+1. **Framework theorems** about `copNumber (erGraph q)` (the `copNumber` of
+   `TheoremQ.lean`, `sInf {k | CopsWin G k}`), proved unconditionally where
+   the mathematics supports it.
+2. **Transport lemmas** of the form
+   `(copNumberER q = copNumber (erGraph q)) → <the CopER statement>`,
+   isolating the unprovable identification as exactly one hypothesis per q.
+   The `hWinImplies` links in `CopER7.lean`/`CopER11.lean` fall in this
+   class: their antecedents (the strategy wins from every start) ARE
+   provable in the framework; the implication to `copNumberER q ≤ k` is
+   not, without the identification hypothesis.
+3. **No silent redefinition.** The `IsERGraph` shadow (`RobberBound.lean`)
+   stays as the shadow; the true theorems are stated for `erGraph` itself.
+
+If this design is wrong anywhere — e.g. if some CopER leaf turns out to be
+provable without the identification — the worker reports it with the proof.
+
+### Representation (chosen, verified against data)
+
+Points of PG(2,F) = canonical representatives
+`{v : Fin 3 → F // v ≠ 0 ∧ first-nonzero-coordinate = 1}` over a finite
+field F (prime q first, `F = ZMod q`; prime powers q = 8, 9 need a GF(q)
+type and come later). Adjacency `u ~ v` iff `u ≠ v ∧ u·v = 0` (dot
+product), as a `SimpleGraph`. This is well-defined on the quotient because
+`(c·u)·(d·v) = c·d·(u·v)` and `c·d ≠ 0`.
+
+Enumeration convention (verified against `~/workspace/meyniel/polarity_ws3/graphs/er7.graph`):
+canonical reps in lex order of `product(range(q), repeat=3)` — the
+`polarity_prime` convention in `expander_ws3/build_expander_ws3.py`.
+Confirmed by hand: vertex 0 = (0,0,1), N(0) = {1,8,15,22,29,36,43,50}
+(=`(0,1,0)` and `(1,y,0)`, y = 0..6) matches the graph file exactly; vertex
+8 = (1,0,0), N(8) = {0,..,7} matches. The `Fin 57 ≃ PGPoint (ZMod 7)`
+enumeration must reproduce this order.
+
+### What the bridge needs (in order)
+
+1. **Core graph** (`ERGraph.lean`): `PGPoint F`, `erGraph F`, Fintype,
+   order `q^2+q+1`, degree `q+1` (non-absolute) / `q` (absolute),
+   `IsERGraph (erGraph F) q` (so `SecantBounds` applies), `IsAbsolute`
+   iff `u·u = 0`, polar lines as finsets.
+2. **Corrected cover number**: `blockNumber G v` = fewest cops `≠ v`
+   whose closed neighbourhoods cover `N[v]` (the source's `b(r)`; the old
+   `coverNumber` is degenerate, `coverNumber_le_one`, singleton `{v}`).
+   True Thm A (cover/block ≥ (q+1)/2) via the ψ-pairing `t ↦ −d/t` and
+   the character-sum identity `∑ χ(t²+d) = −1` (d ≠ 0); Thm B1
+   `b(r) = cover(r)`; the H_k refuge (START/STEP) as real open statements
+   if unproved.
+3. **ER(7) upper bound**: concrete graph from `er7.graph` (57 vertices),
+   `CopsWin` from `er7_k5_strategy.json` (5-cop placement [4,28,31,41,44],
+   52 recorded replies, each legal with `N[r] ⊆ ⋃ N[P'(r)]`), hence
+   `copNumber ≤ 5` in the framework; transport to the CopER7 leaves via
+   the identification-hypothesis form.
+4. **ER(11) analogue**: data exists (`secant_ws4/graphs/er11.graph`,
+   `er11.types`, placement + 10 failing starts); assess in this round,
+   build if the q = 7 pattern transfers.
+
+### What stays open by design
+
+- The retrograde-solver lower bound (55,590,390 states, k = 4 LOSE) is
+  NOT kernel-feasible and stays a hypothesis (`er7SolverK4Lose`).
+- The character-sum identity is attempted; if it does not close it stays
+  a precisely-located open lemma, not a forced proof.
+- The H_k refuge full proof (START/STEP over all 4-subsets) and the true
+  `robber_bound` (B′(q) ≤ copNumber (erGraph q)) are the deep targets;
+  partial progress is banked as conditional theorems with the
+  character-sum / refuge hypotheses as premises.
+- The identification hypothesis `copNumberER q = copNumber (erGraph q)`
+  is unprovable by the placeholder rule — this is the honest boundary,
+  not a gap to route around.
+
+### Work split
+
+- Worker A (core): `ERGraph.lean` — points, graph, order, degree,
+  `IsERGraph`, absolute points, polar lines, `Fin 57` enumeration + Python
+  verification against `er7.graph`.
+- Worker B (cover/block + character sums): `blockNumber`, basic facts,
+  `∑ χ(t²+d) = −1` attempt, true Thm A / refuge statements.
+- Worker C (ER(7) concrete win): concrete graph from `er7.graph` data,
+  `CopsWin` from the strategy JSON (generated Lean), `copNumber ≤ 5`,
+  bridge/transport lemmas in identification-hypothesis form; ER(11)
+  data assessment.
+
+## SRC restatement (Trevor's decision 2026-12-10; coordinator 2026-12-10)
+
+Trevor tapped "Restate SRC with the generic-matrix definition". Separate
+coordinator (not a numbered wave); `RoyEquivalences.lean` / SRC excluded
+from waves 19–25 pending this decision.
+
+- Source verified against the primary literature (coordinator, before
+  delegating): Dasgupta 2023, "Ranks of matrices of logarithms of algebraic
+  numbers, I" (arXiv:2303.02037), Introduction — structural rank is the
+  rank of the generic matrix M_x = Σᵢ Mᵢxᵢ over ℚ(x₁,…,xᵣ); Conj. 1.3.
+  Dasgupta–Kakde 2024 (arXiv:2408.08178), Conj. 1.1 — same, stated with
+  ℚ-linearly independent λᵢ (the decomposition-quantified form); Conj. 1.2
+  (MCC); Roy Thm 1.5 (SRC ⟺ weak Schanuel). Independent source-verification
+  worker confirmed: the workspace note (`analysis-roy-matrix.md` line 43)
+  matches Dasgupta 2023 exactly; the note never states DK Conj. 1.1 (cite
+  it from the paper, not the note); the note never mentions a matching
+  formulation (zero hits) — the false matching-equivalence claim lived only
+  in `RoyEquivalences.lean` lines 48–52 and 88–89. Correction caught by
+  that worker: the "b's form a basis of the entry span" justification is
+  FALSE (counterexample M = [λ₁+λ₂]); the restatement uses the
+  coefficient-matrix-span argument instead.
+- Worker 1 (`RoyEquivalences.lean`): new `genericMatrix` / `genericRank`
+  (rank over `FractionRing (MvPolynomial ↥s ℚ)`), new `StructuralRankConjecture`
+  in the DK 2024 Conj. 1.1 decomposition-quantified form (both Conj. numbers
+  cited); old `structuralRank` → `matchingStructuralRank`,
+  `StructuralRankConjecture` → `MatchingStructuralRankConjecture`, kept
+  intact and proved-false; header fixed (stale "DRAFT — not compiled" line
+  and false equivalence claim removed); sanity check
+  `genericRank_counterexample` PROVED (= 1 for the all-ones coefficient
+  matrix). `roy_1995_thm_1_5` restated to the new SRC; easy direction did
+  NOT close — real obstruction (basis-form reduction: ℚ-independent
+  λᵢ in ℒ+ℚ need not be algebraically independent, e.g. λ₁ = ℓ+1,
+  λ₂ = 2ℓ+1 satisfy λ₂ − 2λ₁ + 1 = 0; needs a reduction to at most one
+  rational coefficient or a homogeneity argument, plus minor-transfer API).
+  File compiles exit 0, 4 sorries unchanged.
+- Worker 2 (`DasguptaKakde.lean`): old references renamed
+  (`matchingStructuralRankConjecture_false`, proof untouched); **`src_implies_mcc`
+  (Thm 2.1, SRC ⟹ MCC) PROVED GENUINELY** — no sorry, no fallback.
+  New helpers: `rank_lt_of_det_eq_zero`, `det_eq_zero_of_rank_lt`,
+  `genericRank_lt_det_zero` (generic rank < n ⟹ every rational
+  specialisation has det 0, via det over the fraction field → zero
+  polynomial → evaluate), `toLin'_not_isUnit_of_det_eq_zero`. Proof follows
+  note §5.1: decomposition (`matrix_decomp_logAlgebraic`, ULift-reindexed
+  to the SRC universe), rank < n from det = 0, SRC gives generic rank < n,
+  every element of E = span ℚ (toLin' (Ms k)) singular, `roy_linear_algebra_lemma`
+  gives nonzero v, w, dual converted to a rational vector, wᵀMv = 0 by
+  triple-sum swap + ℚ→ℂ cast. File compiles exit 0, 0 sorries; `#print axioms`
+  on `src_implies_mcc`, `matchingStructuralRankConjecture_false`,
+  `genericRank_lt_det_zero`, `genericRank_counterexample`,
+  `roy_linear_algebra_lemma`: standard axioms only, no `sorryAx`.
+  Stale header prose ("every sorry below…") fixed to record 0 sorries.
+- Coordinator verification: both files fresh-recompiled (exit 0; 4 and 0
+  sorry warnings); inventory total 94, unchanged (no sorries closed or
+  added — this was a restatement, not a closure); `genericRank_counterexample`
+  and the full `src_implies_mcc` proof read by hand; LStar-style numeric
+  checks N/A. Commits: (this coordinator) SRC restatement work + log.
+- Remaining: `roy_1995_thm_1_5` (both directions open; easy direction needs
+  the basis-form reduction + minor-transfer API; hard direction needs the
+  Valiant engine, recorded out of scope); `WeakSchanuel` / `FullSchanuel` /
+  `SmallValueConjecture` / `GeometricWeakSchanuel` open as statements.

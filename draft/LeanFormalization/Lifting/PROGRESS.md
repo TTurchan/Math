@@ -86,6 +86,78 @@ Theorem numbering differs between the paper's introduction and body: intro Thm 1
 
 Mathlib has no von Neumann entropy, density operator, partial trace, quantum/classical mutual information, QIC/HQIC, Holevo/Klauck bounds, or strong subadditivity — only `Real.binEntropy` (nats), classical KL divergence (chain rule + data processing), Hoeffding's inequality, `Matrix.trace`/`PosSemidef`/`kronecker`, and a spectral theorem. **Single biggest blocker: strong subadditivity (Lieb–Ruskai)** — it underwrites nonnegativity of every QIC/HQIC term and the data-processing steps; formalizing it is a research-level project. The assembly itself needs no SSA; Hoeffding is the one step Mathlib already supplies. [LT17] and [BGK+18] both verified as proved, peer-reviewed theorems. QICZ(G) > 0 and full Adv lifting remain open mathematics.
 
+## Status 2026-12-10 (approximate-degree core): literature pin-down done from primary sources; FourierCube worker launched
+
+Direction picked by Trevor 2026-12-10 08:35:53 PST: Lee–Zhang/Sherstov
+approximate-degree core. Pin-down verified against the primary sources
+(coordinator, this turn):
+
+- **Sherstov, "The Pattern Matrix Method", ECCC TR07-100 (2007)**
+  (read from `https://eccc.weizmann.ac.il/report/2007/100/download/`):
+  Thm 5.1/1.2 — pattern matrix F for f: {0,1}^t → {0,1} with
+  d = deg_{1/3}(f): Q_{1/5}(F) ≥ Q*(F) ≥ (d/4)·log₂(n/t) − 2.
+  Thm 2.4 — discrepancy method (Razborov): Q*_{1/2−ε} ≥
+  (1/2)·log₂((⟨K,M⟩ − 2ε)/(‖K‖·√{|X||Y|})) − O(1) for ‖K‖₁ = 1.
+  Thm 3.3 (Approximation/Orthogonality Principle) — best uniform error
+  ε*(f,Φ) = modulus of orthogonality γ*(f,Φ), by LP duality.
+  Cor 3.3.1 (dual polynomial) — deg_ε(f) = d implies ∃ ψ with
+  ψ̂(S) = 0 for |S| < d, Σ|ψ| = 1, Σ ψ(z)f(z) > ε.
+  Thm 4.3 — pattern-matrix singular values:
+  2^{(n+t)/2}·(n/t)^{(t−|S|)/2}·|φ̂(S)|, multiplicity (n/t)^{|S|}.
+  Def 2.6 — deg_ε(f) via span{χ_S : |S| ≤ d}; Thm 2.8 (Paturi) —
+  symmetric f has deg_{1/3}(f) = Θ(√{n(ℓ₀+ℓ₁)}).
+- **Lee–Zhang, arXiv:1003.1443 (2010)** (read from arXiv PDF):
+  Lemma 1 (dual polynomial, Sherstov/Shi–Zhu) — d = deg_ε(f) implies
+  ∃ v with ⟨v,χ_T⟩ = 0 (|T| < d), ‖v‖₁ = 1, ⟨v,f⟩ ≥ ε.
+  Thm 7 (rank formula) — rk(M_{f∘g^n}) =
+  Σ_{T : f̂_T ≠ 0} rk(M_g)^{|T|} for strongly balanced g.
+  Thm 8 (main, generalizes Sherstov Thm 5.1) — for strongly balanced
+  g (every row and column of the sign matrix M_g sums to zero):
+  Q*_ε(f∘g^n) ≥ deg_{ε₀}(f)·log₂(√{|X||Y|}/‖M_g‖) − O(1),
+  any ε > 0, ε₀ > 2ε. Cor 3 — same with log(1/disc_U(M_g)).
+  Thm 9 (Shi–Zhu) — Q_ε(f∘g^n) ≥ Ω(deg_{ε₀}(f)) provided
+  spectral discrepancy ρ(M_g) ≤ deg_{ε₀}(f)/(2en).
+  Thm 10 — Q*_ε(f∘g^n) ≥ deg_{ε₀}(f) − O(1) provided a balanced μ
+  with γ₂*(M_g • μ) ≤ deg_{ε₀}(f)/(2en).
+  Key lemma (Thm 7/8 proofs): strongly balanced ⟹
+  M_{χ_T∘g^n}·M_{χ_S∘g^n}† = 0 for S ≠ T, so by Fact 1
+  ‖Σ B_i‖ = max_i ‖B_i‖ (orthogonality, not triangle inequality).
+- **Mathlib availability (coordinator, this turn):** no Farkas lemma
+  found. Separation theorems exist in
+  `Mathlib/Analysis/LocallyConvex/Separation.lean`:
+  `geometric_hahn_banach_point_closed`, `..._closed_point`,
+  `..._compact_closed`, `..._open`, `..._of_nonempty_interior`,
+  `..._point_point`. `Metric.isCompact_of_isClosed_isBounded` exists
+  (proper spaces). `Finset.sum_univ_pi` exists
+  (`Mathlib/Algebra/BigOperators/Ring/Finset.lean`).
+  So the hard direction of Sherstov Thm 3.3 is attackable via strict
+  separation of f from W + B (W = span{χ_S : |S| < d} finite-dim hence
+  closed; B = closed L∞ ball radius ε, compact in finite dimensions;
+  W + B closed as closed + compact), with Riesz representation via
+  `InnerProductSpace.toDual` on EuclideanSpace ℝ X. If separation
+  proves unusable, that is the precisely-named gap (finite-dimensional
+  separation / Farkas), not a routing-around.
+
+### Formalization plan (this rung)
+
+Coordinates avoiding Finset-subset pain: n = t·m (t blocks of size m).
+Rows x: Fin t → Fin m → Bool; columns (V, w), V: Fin t → Fin m,
+w: Fin t → Bool; entry φ(x|_V ⊕ w).
+
+- `FourierCube.lean` (worker launched 2026-12-10): characters,
+  orthogonality, Fourier coefficients, inversion, Parseval, degree,
+  approximate degree.
+- `DualPolynomial.lean` (next): dual polynomial; easy direction of
+  Thm 3.3 proved; hard direction via Hahn–Banach separation.
+- `PatternMatrix.lean` (next): pattern matrix as a plain function;
+  spectral-norm lemma via A_S^T A_T = 0 for S ≠ T.
+- `ApproxDegreeLifting.lean` (last): assembly — dual ψ + spectral
+  bound ⟹ ‖K‖₁ = 1, ⟨K,M⟩ > 2/3, ‖K‖ ≤ 2^{−(n+t)/2}m^{−(t+d)/2};
+  discrepancy bound for rectangles; final disc→QCC step (Thm 2.4) as
+  a hypothesis, rung-3 style: a protocol of cost C computing F with
+  error ≤ 1/5 gives C ≥ (d/4)log₂ m − 2, taking the factorization
+  bound (Thm 2.3's conclusion) as hypothesis.
+
 ### Still open after rung 3
 
 - The QIC instantiation: (hsum) and (hfeas) as theorems about actual quantum information cost — blocked on the entropy stack + SSA, then the LT17 and BGK+18 formalizations.

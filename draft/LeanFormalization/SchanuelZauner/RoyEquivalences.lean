@@ -1,3 +1,4 @@
+import Mathlib.RingTheory.Localization.FractionRing
 import Mathlib.RingTheory.Algebraic.Defs
 import Mathlib.RingTheory.AlgebraicIndependent.Basic
 import Mathlib.RingTheory.Adjoin.Basic
@@ -23,21 +24,29 @@ import Mathlib.Tactic.NormNum
 /-!
 # Roy's equivalences: weak Schanuel ⟺ Structural Rank, full Schanuel ⟺ small-value
 
-DRAFT — not compiled, not imported by the project root. Do NOT build or load
-this file until approval is given for processing the Mathlib snapshot
-(see `~/workspace/lean-formalization/STATUS.md`). It is a text draft only:
-no Lean process has touched it.
-
 Source (taken as given; the primary literature was NOT re-read for this file):
 `~/workspace/transcendence/analysis-roy-matrix.md` (2026-11-13), §§0–1, 4.
 Backlog: `~/workspace/lean-formalization/BACKLOG.md` §1F, rank 15 (column (b)).
 
+Structural rank is defined here by the generic matrix (Dasgupta 2023,
+Introduction, Conj. 1.3; restated as Conj. 1.1 in Dasgupta–Kakde 2024,
+arXiv:2408.08178). An earlier version of this file used a matching /
+permutation formulation (`matchingStructuralRank`); that formulation is
+NOT equivalent to the generic-matrix definition, and the Structural Rank
+Conjecture stated with it is FALSE — proved in `DasguptaKakde.lean`
+(`matchingStructuralRankConjecture_false`, wave 19). The old definitions
+are kept below, renamed, as a record of the falsity.
+
 ## Contents
 
 * `logAlgebraic` (ℒ): the ℚ-vector space of logarithms of algebraic numbers.
-* `structuralRank`: the matching/permutation formulation of structural rank.
-* `StructuralRankConjecture` (SRC), `WeakSchanuel`, `FullSchanuel`,
-  `SmallValueConjecture`, `GeometricWeakSchanuel` — all OPEN as statements.
+* `genericMatrix`, `genericRank`: the generic matrix `M_x = Σ Mᵢ xᵢ` and its
+  rank over `ℚ(x₁,…,xᵣ)`; `StructuralRankConjecture` (SRC) in the
+  decomposition-quantified form of Dasgupta–Kakde 2024, Conj. 1.1.
+* `matchingStructuralRank`, `MatchingStructuralRankConjecture`: the OLD
+  matching/permutation formulation — recorded as FALSE, see above.
+* `WeakSchanuel`, `FullSchanuel`, `SmallValueConjecture`,
+  `GeometricWeakSchanuel` — all OPEN as statements.
 * Proved equivalences (statements only; proofs need Roy's papers):
   Roy 1995 Thm 1.5 (SRC ⟺ weak Schanuel), Roy 2001 (small-value ⟺ full
   Schanuel), the geometric form (Conj 5.7) ⟺ weak Schanuel, and the one-pair
@@ -45,11 +54,13 @@ Backlog: `~/workspace/lean-formalization/BACKLOG.md` §1F, rank 15 (column (b)).
 
 ## Caveats carried over from the note (recorded, not re-verified)
 
-* The note defines structural rank as the rank of the generic matrix
-  `M_x = Σ Mᵢ xᵢ` over `ℚ(x₁,…,xᵣ)`. Here it is defined instead by the
-  equivalent matching formulation (size of a largest set of nonzero entries
-  with distinct rows and columns); the equivalence of the two definitions is
-  a step-2 TODO (it is the generic-rank / König argument, not attempted here).
+* The matching formulation of structural rank (size of a largest set of
+  nonzero entries with distinct rows and columns) is NOT equivalent to the
+  generic-matrix definition: the note's own skew-symmetric example
+  (`analysis-roy-matrix.md`, §1.1) refutes the equality, and the SRC stated
+  with the matching formulation is proved false in `DasguptaKakde.lean`
+  (`matchingStructuralRankConjecture_false`). The matching definitions are
+  kept below, renamed, only as a record of the falsity.
 * The small-value parameter window uses powers of `N` (`N^{t₀}`, `N^{s₀}`,
   `e^{-N^u}`) and the ceiling `u < ½(1 + t₀ + t₁)`, confirmed by Kirby
   Conj. 1.10 and Waldschmidt AWS Lecture 5, Conj. 5.5. An earlier draft of
@@ -66,8 +77,14 @@ Backlog: `~/workspace/lean-formalization/BACKLOG.md` §1F, rank 15 (column (b)).
 
 ## Status
 
-Every `sorry` below carries a `-- TODO (step 2):` comment naming what is
-missing. Nothing in this file is proved except the definitions themselves.
+The file compiles. Inventory: 4 sorries (`roy_1995_thm_1_5`,
+`one_pair_small_value_iff_root_of_unity`,
+`roy_2001_small_value_iff_schanuel`,
+`geometric_weak_schanuel_iff_weak_schanuel`). Every `sorry` below carries a
+`-- TODO (step 2):` comment naming what is missing. The proved content is
+the Valiant-lemma build (`mvPolynomial_divByVar`,
+`matrix_factorization_rectangular`, `valiant_matrix_induction`,
+`polynomial_eq_det_of_linear_matrix`) and the definitions themselves.
 -/
 
 /-- ℒ: the ℚ-vector space of logarithms of algebraic numbers,
@@ -79,25 +96,130 @@ noncomputable def logAlgebraic : Submodule ℚ ℂ :=
 noncomputable def logAlgebraicPlusRat : Submodule ℚ ℂ :=
   logAlgebraic ⊔ Submodule.span ℚ {(1 : ℂ)}
 
-/-- The structural rank of a matrix: the largest `k` for which there are
-injective maps `f : Fin k → Fin m` and `g : Fin k → Fin n` such that all
-the entries `M (f i) (g i)` are nonzero. That is, the size of a largest
-matching in the bipartite graph of nonzero entries of `M`. The set of
-such `k` is bounded by `min m n`, so `sSup` is the maximum.
+/-- The generic matrix of a decomposition `M = Σ k ∈ s, (Ms k) * b k`: the
+matrix `Σ k, C (Ms k i j) * X k` of multivariate polynomials in the
+indeterminates indexed by `s`. -/
+noncomputable def genericMatrix {m n : ℕ} {ι : Type*} (s : Finset ι)
+    (Ms : ι → Matrix (Fin m) (Fin n) ℚ) :
+    Matrix (Fin m) (Fin n) (MvPolynomial ↥s ℚ) :=
+  fun i j => ∑ k : ↥s, MvPolynomial.C (Ms k i j) * MvPolynomial.X k
 
-This is the matching formulation of the note's definition (the rank of the
-generic matrix `M_x = Σ Mᵢ xᵢ` over `ℚ(x₁,…,xᵣ)`); see the file header. -/
-noncomputable def structuralRank {m n : ℕ} (M : Matrix (Fin m) (Fin n) ℂ) : ℕ :=
-  sSup {k : ℕ | ∃ f : Fin k → Fin m, ∃ g : Fin k → Fin n,
-    Function.Injective f ∧ Function.Injective g ∧ ∀ i, M (f i) (g i) ≠ 0}
+/-- The generic rank of a decomposition: the rank of the generic matrix over
+the field of rational functions `ℚ(x_k : k ∈ s)`, realised here as
+`FractionRing (MvPolynomial ↥s ℚ)` (the multivariate `RatFunc`). -/
+noncomputable def genericRank {m n : ℕ} {ι : Type*} (s : Finset ι)
+    (Ms : ι → Matrix (Fin m) (Fin n) ℚ) : ℕ :=
+  Matrix.rank ((genericMatrix s Ms).map
+    (algebraMap (MvPolynomial ↥s ℚ) (FractionRing (MvPolynomial ↥s ℚ))))
 
 /-- Conjecture 1.3 (Structural Rank Conjecture, SRC; Dasgupta 2023).
-The rank of any matrix over `ℒ + ℚ` is equal to its structural rank. -/
+The rank of any matrix over `ℒ + ℚ` is equal to its structural rank, where
+structural rank is the rank of the generic matrix `M_x = Σᵢ Mᵢ xᵢ` over
+`ℚ(x₁,…,xᵣ)`, for a decomposition `M = Σᵢ Mᵢ λᵢ` with the `λᵢ`
+ℚ-linearly independent (Dasgupta 2023, Introduction, Conj. 1.3; restated
+as Conj. 1.1 in Dasgupta–Kakde 2024, arXiv:2408.08178). Stated here in the
+decomposition-quantified form of DK 2024 Conj. 1.1: the equality must hold
+for every ℚ-independent decomposition, which bakes in the independence of
+the generic rank from the chosen decomposition.
+
+Why the generic rank does not depend on the decomposition: for any two
+ℚ-independent decompositions `M = Σ_k M_k b_k = Σ_j N_j c_j`, the ℚ-spans
+of the coefficient matrices agree. One inclusion: writing each `c_j` in a
+ℚ-basis of `ℂ` extending the `b_k`, the components outside `span_ℚ{b_k}`
+must cancel (the `b_k` are ℚ-independent), leaving each `M_k` as a
+ℚ-combination of the `N_j`; the other inclusion is symmetric (in
+coordinates: the coordinate vectors of the `c_j` in the `b`-basis are
+ℚ-independent and lie in the span of the entry-coordinate vectors, and a
+dual functional exhibits each `N_j` as a ℚ-combination of the `M_k`).
+Hence the two generic matrices have the same set of ℚ-linear combinations,
+and the generic rank equals the maximum rank over ℚ-specialisations (a
+minor is a nonzero polynomial iff it is nonzero at some rational point,
+over the infinite field ℚ), so both decompositions give the same generic
+rank. Unused terms (`M_k = 0`) contribute nothing. This is a theorem, not
+proved here. (Warning: the `λᵢ` need not lie in, or span, the ℚ-span of
+the entries of `M` — e.g. `M = [λ₁ + λ₂]` with `M₁ = M₂ = [1]` — so the
+independence does not go through the entry span.)
+
+For the wave-19 counterexample `M = !![log 2, log 2; log 2, log 2]`, the
+generic matrix for the decomposition with `s = {⋆}`, `M_⋆ = J` (all-ones)
+is `x₁ • J`, of rank 1, matching `M.rank = 1`: the new SRC is NOT refuted
+by that matrix. The matching formulation it refuted is recorded below as
+`MatchingStructuralRankConjecture`, proved false in `DasguptaKakde.lean`. -/
 -- OPEN: equivalent to weak Schanuel (Roy 1995, Thm 1.5 below); open.
 def StructuralRankConjecture : Prop :=
   ∀ (m n : ℕ) (M : Matrix (Fin m) (Fin n) ℂ),
     (∀ i j, M i j ∈ logAlgebraicPlusRat) →
-    M.rank = structuralRank M
+    ∀ {ι : Type*} (s : Finset ι) (Ms : ι → Matrix (Fin m) (Fin n) ℚ)
+      (b : ι → ℂ),
+      (∀ k, b k ∈ logAlgebraicPlusRat) → LinearIndependent ℚ b →
+      (∀ i j, M i j = ∑ k ∈ s, (Ms k i j : ℂ) * b k) →
+      M.rank = genericRank s Ms
+
+/-- Sanity check: for the wave-19 counterexample matrix
+`M = !![log 2, log 2; log 2, log 2]`, the generic rank of the one-term
+decomposition with the all-ones coefficient matrix is 1, matching `M.rank`. -/
+theorem genericRank_counterexample :
+    genericRank (Finset.univ : Finset (Fin 1)) (fun _ => !![1, 1; 1, 1]) = 1 := by
+  have hc : (algebraMap (MvPolynomial ↥(Finset.univ : Finset (Fin 1)) ℚ)
+      (FractionRing (MvPolynomial ↥(Finset.univ : Finset (Fin 1)) ℚ)))
+      (MvPolynomial.X ⟨0, Finset.mem_univ 0⟩) ≠ 0 := by
+    have h := (IsFractionRing.injective
+      (MvPolynomial ↥(Finset.univ : Finset (Fin 1)) ℚ)
+      (FractionRing (MvPolynomial ↥(Finset.univ : Finset (Fin 1)) ℚ))).ne
+      (MvPolynomial.X_ne_zero (R := ℚ) (σ := ↥(Finset.univ : Finset (Fin 1)))
+        ⟨0, Finset.mem_univ 0⟩)
+    rwa [map_zero] at h
+  have hmat : ((genericMatrix (Finset.univ : Finset (Fin 1))
+      (fun _ => !![1, 1; 1, 1])).map
+      (algebraMap (MvPolynomial ↥(Finset.univ : Finset (Fin 1)) ℚ)
+        (FractionRing (MvPolynomial ↥(Finset.univ : Finset (Fin 1)) ℚ))))
+      = Matrix.vecMulVec (fun _ : Fin 2 => (1 : FractionRing (MvPolynomial ↥(Finset.univ : Finset (Fin 1)) ℚ)))
+        (fun _ : Fin 2 => (algebraMap (MvPolynomial ↥(Finset.univ : Finset (Fin 1)) ℚ)
+          (FractionRing (MvPolynomial ↥(Finset.univ : Finset (Fin 1)) ℚ)))
+          (MvPolynomial.X ⟨0, Finset.mem_univ 0⟩)) := by
+    ext i j
+    fin_cases i <;> fin_cases j <;> simp [genericMatrix, Matrix.vecMulVec]
+  rw [genericRank, hmat]
+  apply le_antisymm
+  · exact Matrix.rank_vecMulVec_le _ _
+  · rw [Matrix.rank, Nat.one_le_iff_ne_zero, ← Nat.pos_iff_ne_zero,
+      Module.finrank_pos_iff]
+    refine ⟨⟨0, ⟨(Matrix.vecMulVec (fun _ : Fin 2 => (1 : FractionRing (MvPolynomial ↥(Finset.univ : Finset (Fin 1)) ℚ)))
+        (fun _ : Fin 2 => (algebraMap (MvPolynomial ↥(Finset.univ : Finset (Fin 1)) ℚ)
+          (FractionRing (MvPolynomial ↥(Finset.univ : Finset (Fin 1)) ℚ)))
+          (MvPolynomial.X ⟨0, Finset.mem_univ 0⟩))).mulVecLin
+        (Pi.single 0 1), ⟨Pi.single 0 1, rfl⟩⟩, ?_⟩⟩
+    intro h
+    have h0 := congrFun (congrArg Subtype.val h) 0
+    simp [Matrix.mulVecLin, Matrix.mulVec, Matrix.vecMulVec] at h0
+    exact hc h0.symm
+
+/-- The OLD matching formulation of structural rank: the largest `k` for
+which there are injective maps `f : Fin k → Fin m` and `g : Fin k → Fin n`
+such that all the entries `M (f i) (g i)` are nonzero. That is, the size of
+a largest matching in the bipartite graph of nonzero entries of `M`. The
+set of such `k` is bounded by `min m n`, so `sSup` is the maximum.
+
+This is NOT the definition in Dasgupta 2023 / the note (the rank of the
+generic matrix `M_x = Σ Mᵢ xᵢ` over `ℚ(x₁,…,xᵣ)`); the SRC stated with
+this matching formulation is FALSE — proved in `DasguptaKakde.lean` as
+`matchingStructuralRankConjecture_false`. Kept only as a record. -/
+noncomputable def matchingStructuralRank {m n : ℕ} (M : Matrix (Fin m) (Fin n) ℂ) : ℕ :=
+  sSup {k : ℕ | ∃ f : Fin k → Fin m, ∃ g : Fin k → Fin n,
+    Function.Injective f ∧ Function.Injective g ∧ ∀ i, M (f i) (g i) ≠ 0}
+
+/-- The OLD matching formulation of the Structural Rank Conjecture: the rank
+of any matrix over `ℒ + ℚ` is equal to its matching structural rank.
+FALSE as stated — proved in `DasguptaKakde.lean`
+(`matchingStructuralRankConjecture_false`): for
+`M = !![log 2, log 2; log 2, log 2]` the matching rank is 2 while the true
+rank is 1. Kept only as a record; the live SRC is `StructuralRankConjecture`
+above, in the generic-matrix form. -/
+-- FALSE: see `matchingStructuralRankConjecture_false` in `DasguptaKakde.lean`.
+def MatchingStructuralRankConjecture : Prop :=
+  ∀ (m n : ℕ) (M : Matrix (Fin m) (Fin n) ℂ),
+    (∀ i j, M i j ∈ logAlgebraicPlusRat) →
+    M.rank = matchingStructuralRank M
 
 /-- Weak Schanuel (the logarithm case of Schanuel's conjecture): if
 `y₁,…,yₙ ∈ ℒ` are ℚ-linearly independent then they are algebraically
@@ -516,12 +638,26 @@ theorem polynomial_eq_det_of_linear_matrix
 Dasgupta 2023, §4C, Thm 4.11, Lemmas 4.12–4.15): the Structural Rank
 Conjecture is equivalent to weak Schanuel. -/
 theorem roy_1995_thm_1_5 : StructuralRankConjecture ↔ WeakSchanuel := by
-  -- TODO (step 2): needs Roy 1995. Easy direction (Lemma 4.12, weak SC ⟹ SRC)
-  -- is a determinant argument: an `r × r` subdeterminant `P(x) ≠ 0` of the
-  -- generic matrix stays nonzero at the `cᵢ` by algebraic independence.
+  -- TODO (step 2): needs Roy 1995. Easy direction (weak SC ⟹ SRC) is a
+  -- determinant/minor argument, but it is NOT closed here; the missing steps are:
+  -- (a) basis-form reduction: weak SC gives algebraic independence only for
+  --     ℚ-independent families in ℒ, while SRC quantifies over decompositions
+  --     with coefficients in ℒ + ℚ (rational parts allowed: e.g. λ₁ = ℓ+1,
+  --     λ₂ = 2ℓ+1 are ℚ-independent but satisfy the relation
+  --     λ₂ - 2λ₁ + 1 = 0, so they are NOT algebraically independent). The
+  --     minor argument needs the decomposition in a form with at most one
+  --     rational coefficient (a ℚ-basis of the entry span, with the ℒ-part
+  --     ℚ-independent), or an equivalent homogeneity argument; this
+  --     reduction is not proved here.
+  -- (b) minor transfer: if the generic matrix has rank r, some r×r minor is
+  --     a nonzero polynomial P, and P(λ) ≠ 0 by algebraic independence of
+  --     the (reduced) coefficient family — this needs the MvPolynomial
+  --     evaluation / submatrix-determinant API glue, and (a).
+  -- (c) rank ≤ generic rank: every (r+1)×(r+1) minor of the generic matrix
+  --     is the zero polynomial, hence vanishes at λ, so rank M ≤ r.
   -- Hard direction (SRC ⟹ weak SC) uses `polynomial_eq_det_of_linear_matrix`:
   -- a relation `P(c₁,…,cₙ) = 0` gives a singular matrix over `ℒ + ℚ`, and
-  -- SRC forces the homogenised generic determinant to vanish.
+  -- SRC forces the homogenised generic determinant to vanish. Out of scope.
   sorry
 
 /-- The one-pair lemma (Waldschmidt Part 8, slide 46; Heidelberg slide 53):

@@ -16,8 +16,8 @@ import LeanFormalization.SchanuelZauner.RoyEquivalences
 # The Dasgupta–Kakde Matrix Coefficient Conjecture (MCC)
 
 COMPILES — Wave 19 (2026-12-10): 0 sorries, all theorems proved
-(includes `roy_linear_algebra_lemma` genuinely and `src_implies_mcc`
-vacuously — see their doc comments). Imports Mathlib (snapshot
+(includes `roy_linear_algebra_lemma` and `src_implies_mcc` (Thm 2.1,
+SRC ⟹ MCC) genuinely — see their doc comments). Imports Mathlib (snapshot
 authorised 2026-12-06; see `~/workspace/lean-formalization/STATUS.md`).
 
 Source (taken as given; the primary literature was NOT re-read for this file):
@@ -65,10 +65,13 @@ Backlog: `~/workspace/lean-formalization/BACKLOG.md` §1F, rank 98 (column (b)).
 
 ## Status
 
-Every `sorry` below carries a `-- TODO (step 2):` comment naming what is
-missing. `mcc_one`, the easy direction of the `n = 2` equivalence, and the
-Leopoldt / Gross–Kuz'min implications (given the packaged hypotheses) are
-attempted as real proofs; the rest are statements with `sorry` + TODO.
+This file has 0 sorries (SRC restatement, 2026-12-10): `roy_linear_algebra_lemma`
+(Thm 2.2) and `src_implies_mcc` (Thm 2.1, SRC ⟹ MCC) are proved genuinely;
+`matchingStructuralRankConjecture_false` records that the OLD matching-form
+SRC is false. `mcc_one`, the easy direction of the `n = 2` equivalence, and
+the Leopoldt / Gross–Kuz'min implications (given the packaged hypotheses)
+are proved; the remaining open statements (MCC itself, the `p`-adic
+implications' packaged hypotheses) are statements, not sorries.
 -/
 
 /-- Conjecture 1.2 (Matrix Coefficient Conjecture, MCC; Dasgupta–Kakde 2024,
@@ -733,15 +736,13 @@ theorem matrix_decomp_logAlgebraic {n : ℕ} (M : Matrix (Fin n) (Fin n) ℂ)
     exact h2
 
 /-- The matching version of the Structural Rank Conjecture as stated in
-`RoyEquivalences` is false, so `src_implies_mcc` below is vacuous.
-Counterexample: `M = !![log 2, log 2; log 2, log 2]` has all entries in `ℒ`,
-rank `≤ 1` (it is `vecMulVec ![log 2, log 2] ![1, 1]`), but structural rank `2`
-(the identity matching has all entries `log 2 ≠ 0`). The note's SRC is the
-generic-matrix rank, not the matching rank; the equivalence of the two is
-the step-2 TODO recorded in `RoyEquivalences`. Until `SRC` is restated with
-the generic-matrix definition, the intended content of Thm 2.1 is not
-proved here — only the vacuous implication. -/
-theorem structuralRankConjecture_false : ¬ StructuralRankConjecture := by
+`RoyEquivalences` is false. Counterexample: `M = !![log 2, log 2; log 2, log 2]`
+has all entries in `ℒ`, rank `≤ 1` (it is `vecMulVec ![log 2, log 2] ![1, 1]`),
+but matching structural rank `2` (the identity matching has all entries
+`log 2 ≠ 0`). The live SRC is the generic-matrix rank, not the matching rank
+(see `StructuralRankConjecture` in `RoyEquivalences`); Thm 2.1 for the live
+SRC is proved below as `src_implies_mcc`. -/
+theorem matchingStructuralRankConjecture_false : ¬ MatchingStructuralRankConjecture := by
   intro hSRC
   classical
   set lam : ℂ := Complex.log 2 with hlamdef
@@ -788,23 +789,202 @@ theorem structuralRankConjecture_false : ¬ StructuralRankConjecture := by
   have hbdd : BddAbove {k : ℕ | ∃ f : Fin k → Fin 2, ∃ g : Fin k → Fin 2,
       Function.Injective f ∧ Function.Injective g ∧ ∀ i, M (f i) (g i) ≠ 0} :=
     ⟨2, fun k hk => hle k hk⟩
-  have hsr : structuralRank M = 2 := by
-    unfold structuralRank
+  have hsr : matchingStructuralRank M = 2 := by
+    unfold matchingStructuralRank
     exact le_antisymm (csSup_le hne hle) (le_csSup hbdd hmem2)
   have hsrc := hSRC 2 2 M hMentries
   rw [hsr] at hsrc
   omega
 
+/-- A square matrix over a field with determinant `0` has rank `< n`
+(rank–nullity: `det = 0` gives a nonzero kernel vector). -/
+theorem rank_lt_of_det_eq_zero {K : Type*} [Field K] {n : ℕ}
+    {A : Matrix (Fin n) (Fin n) K} (h : A.det = 0) : A.rank < n := by
+  obtain ⟨v, hv0, hv⟩ := Matrix.exists_mulVec_eq_zero_iff.mpr h
+  have hker : A.mulVecLin.ker ≠ ⊥ := by
+    rw [ne_eq, Submodule.eq_bot_iff]
+    push_neg
+    refine ⟨v, ?_, hv0⟩
+    rw [LinearMap.mem_ker, Matrix.mulVecLin_apply]
+    exact hv
+  have hrn := A.mulVecLin.finrank_range_add_finrank_ker
+  have hfin : Module.finrank K (Fin n → K) = n := by
+    rw [Module.finrank_fintype_fun_eq_card, Fintype.card_fin]
+  have hpos : 0 < Module.finrank K ↥(A.mulVecLin.ker) :=
+    Module.finrank_pos_iff.mpr (Submodule.nontrivial_iff_ne_bot.mpr hker)
+  show Module.finrank K (LinearMap.range A.mulVecLin) < n
+  omega
+
+/-- A square matrix over a field with rank `< n` has determinant `0`. -/
+theorem det_eq_zero_of_rank_lt {K : Type*} [Field K] {n : ℕ}
+    {A : Matrix (Fin n) (Fin n) K} (h : A.rank < n) : A.det = 0 := by
+  by_contra hd
+  push_neg at hd
+  have hr := Matrix.rank_of_det_ne_zero hd
+  rw [Fintype.card_fin] at hr
+  omega
+
+/-- Key lemma for Thm 2.1: if the generic rank of a decomposition is `< n`,
+then every rational specialisation of the generic matrix is singular. The
+generic determinant is a polynomial: it vanishes over the rational function
+field (rank `< n` there), hence is the zero polynomial by injectivity of
+`MvPolynomial → FractionRing`, hence vanishes at every rational point. -/
+theorem genericRank_lt_det_zero {n : ℕ} {ι : Type*} (s : Finset ι)
+    (Ms : ι → Matrix (Fin n) (Fin n) ℚ)
+    (h : genericRank s Ms < n) (a : ↥s → ℚ) :
+    (∑ k : ↥s, a k • Ms k).det = 0 := by
+  classical
+  -- The generic matrix over the rational function field has determinant `0`.
+  have hdet : ((genericMatrix s Ms).map
+      (algebraMap (MvPolynomial ↥s ℚ) (FractionRing (MvPolynomial ↥s ℚ)))).det = 0 := by
+    apply det_eq_zero_of_rank_lt
+    exact h
+  -- Hence the generic determinant is the zero polynomial.
+  have hpoly : (genericMatrix s Ms).det = 0 := by
+    have h2 := RingHom.map_det (algebraMap (MvPolynomial ↥s ℚ)
+      (FractionRing (MvPolynomial ↥s ℚ))) (genericMatrix s Ms)
+    apply (IsFractionRing.injective (MvPolynomial ↥s ℚ)
+      (FractionRing (MvPolynomial ↥s ℚ))).eq_iff.mp
+    rw [map_zero, h2]
+    exact hdet
+  -- Evaluate at `a`: the evaluated generic matrix is the specialisation.
+  have heval : (genericMatrix s Ms).map
+      (MvPolynomial.eval₂Hom (RingHom.id ℚ) a) = ∑ k : ↥s, a k • Ms k := by
+    ext i j
+    simp only [Matrix.map_apply, genericMatrix, Matrix.sum_apply, Matrix.smul_apply,
+      smul_eq_mul, map_sum, map_mul, MvPolynomial.eval₂Hom_C, MvPolynomial.eval₂Hom_X',
+      RingHom.id_apply]
+    apply Finset.sum_congr rfl
+    intro k _
+    rw [mul_comm]
+  have hdet2 : ((genericMatrix s Ms).map
+      (MvPolynomial.eval₂Hom (RingHom.id ℚ) a)).det = 0 := by
+    have h2 := RingHom.map_det (MvPolynomial.eval₂Hom (RingHom.id ℚ) a) (genericMatrix s Ms)
+    rw [hpoly, map_zero] at h2
+    exact h2.symm
+  rwa [heval] at hdet2
+
+/-- A rational matrix with determinant `0` is not a unit as a linear
+endomorphism (via `LinearMap.det`). -/
+theorem toLin'_not_isUnit_of_det_eq_zero {n : ℕ} {N : Matrix (Fin n) (Fin n) ℚ}
+    (hN : N.det = 0) : ¬ IsUnit (Matrix.toLin' N) := by
+  intro hu
+  have h1 : IsUnit (LinearMap.det (Matrix.toLin' N)) :=
+    (LinearMap.isUnit_iff_isUnit_det (Matrix.toLin' N)).mp hu
+  rw [LinearMap.det_toLin', hN] at h1
+  exact (isUnit_iff_ne_zero.mp h1) rfl
+
 /-- Theorem 2.1 (Dasgupta–Kakde 2024): the Structural Rank Conjecture
-implies the Matrix Coefficient Conjecture. Proved vacuously: the hypothesis
-`StructuralRankConjecture` is false as stated (see
-`structuralRankConjecture_false`), so the implication holds with no use of
-`roy_linear_algebra_lemma`. The intended argument (note §5.1, via the
-generic-matrix form of SRC) is not formalised here. -/
+implies the Matrix Coefficient Conjecture. Proved genuinely (note §5.1):
+decompose `M` over a ℚ-independent family in `ℒ` (`matrix_decomp_logAlgebraic`),
+use `det M = 0` to get `rank M < n`, hence the generic rank is `< n` by SRC;
+every rational specialisation of the generic matrix is then singular
+(`genericRank_lt_det_zero`), so the span `E` of the coefficient matrices
+(as endomorphisms) consists of singular maps; Roy's linear-algebra lemma
+(`roy_linear_algebra_lemma`) gives nonzero `v` and `w` annihilating all of
+`E`, and the coefficient `wᵀ M v` vanishes by expanding `M` in the
+decomposition. -/
 theorem src_implies_mcc :
     StructuralRankConjecture → MatrixCoefficientConjecture := by
-  intro hSRC
-  exact absurd hSRC structuralRankConjecture_false
+  intro hSRC n M hM hdet
+  obtain ⟨ι, b, hb_mem, hb_indep, s, Ms, hdecomp⟩ := matrix_decomp_logAlgebraic M hM
+  -- Lift the decomposition to the universe `u_1` of the SRC hypothesis:
+  -- `ULift` reindexes the (Type 0) decomposition at an arbitrary universe.
+  -- (The index set is finite, so this is just a reindexing.)
+  set b₁ : ULift.{u_1, 0} ι → ℂ := fun k => b k.down with hb₁def
+  set s₁ : Finset (ULift.{u_1, 0} ι) := s.map ⟨ULift.up, ULift.up_injective⟩ with hs₁def
+  set Ms₁ : ULift.{u_1, 0} ι → Matrix (Fin n) (Fin n) ℚ := fun k => Ms k.down with hMs₁def
+  have hb_mem₁ : ∀ k, b₁ k ∈ logAlgebraic := fun k => hb_mem k.down
+  have hb_indep₁ : LinearIndependent ℚ b₁ :=
+    hb_indep.comp ULift.down ULift.down_bijective.injective
+  have hdecomp₁ : ∀ i j, M i j = ∑ k ∈ s₁, (Ms₁ k i j : ℂ) * b₁ k := by
+    intro i j
+    rw [hs₁def, Finset.sum_map]
+    exact hdecomp i j
+  have hrank : M.rank < n := rank_lt_of_det_eq_zero hdet
+  have hgen := hSRC n n M (fun i j => Submodule.mem_sup_left (hM i j)) s₁ Ms₁ b₁
+      (fun k => Submodule.mem_sup_left (hb_mem₁ k)) hb_indep₁ hdecomp₁
+  have hgenlt := hgen ▸ hrank
+  -- The span of the coefficient matrices, as endomorphisms of `ℚⁿ`.
+  set E : Submodule ℚ (Module.End ℚ (Fin n → ℚ)) :=
+    Submodule.span ℚ (Set.range fun k : ↥s₁ => Matrix.toLin' (Ms₁ k)) with hEdef
+  have hE : ∀ A ∈ E, ¬ IsUnit A := by
+    intro A hA
+    obtain ⟨c, hc⟩ := (Submodule.mem_span_range_iff_exists_fun ℚ).mp hA
+    have hsum : ∑ k : ↥s₁, c k • Matrix.toLin' (Ms₁ k)
+        = Matrix.toLin' (∑ k : ↥s₁, c k • Ms₁ k) := by
+      rw [map_sum]
+      apply Finset.sum_congr rfl
+      intro k _
+      rw [map_smul]
+    have hdetN : (∑ k : ↥s₁, c k • Ms₁ k).det = 0 :=
+      genericRank_lt_det_zero s₁ Ms₁ hgenlt c
+    rw [← hc, hsum]
+    exact toLin'_not_isUnit_of_det_eq_zero hdetN
+  obtain ⟨v, w, hv, hw, hwv⟩ := roy_linear_algebra_lemma E hE
+  -- The dual vector as a rational vector.
+  set wv : Fin n → ℚ := fun i => w (Pi.single i 1) with hwvdef
+  have hwv_apply : ∀ x : Fin n → ℚ, w x = ∑ i, wv i * x i := by
+    intro x
+    have hx : x = ∑ i, x i • Pi.single i (1 : ℚ) := by
+      funext j
+      rw [Finset.sum_apply, Finset.sum_eq_single j]
+      · simp
+      · intro i _ hij
+        rw [Pi.smul_apply, Pi.single_eq_of_ne hij.symm, smul_zero]
+      · intro hj
+        exact absurd (Finset.mem_univ j) hj
+    conv_lhs => rw [hx, map_sum]
+    apply Finset.sum_congr rfl
+    intro i _
+    rw [map_smul, smul_eq_mul, mul_comm]
+  have hwv_ne : wv ≠ 0 := by
+    intro h0
+    apply hw
+    apply LinearMap.ext
+    intro x
+    rw [hwv_apply x, LinearMap.zero_apply]
+    apply Finset.sum_eq_zero
+    intro i _
+    have hi : wv i = 0 := congrFun h0 i
+    simp [hi]
+  refine ⟨wv, v, hwv_ne, hv, ?_⟩
+  have hinner : ∀ k : ↥s₁, (∑ i, ∑ j, wv i * Ms₁ k i j * v j : ℚ) = 0 := by
+    intro k
+    have hmem : Matrix.toLin' (Ms₁ k) ∈ E := Submodule.subset_span ⟨k, rfl⟩
+    have hw0 := hwv (Matrix.toLin' (Ms₁ k)) hmem
+    rw [hwv_apply (Matrix.toLin' (Ms₁ k) v)] at hw0
+    rw [← hw0]
+    apply Finset.sum_congr rfl
+    intro i _
+    rw [Matrix.toLin'_apply, Matrix.mulVec_apply_eq_sum, Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro j _
+    ring
+  calc ∑ i, ∑ j, (wv i : ℂ) * M i j * (v j : ℂ)
+      = ∑ i, ∑ j, ∑ k ∈ s₁, ((wv i : ℂ) * (Ms₁ k i j : ℂ) * (v j : ℂ)) * b₁ k := by
+        apply Finset.sum_congr rfl; intro i _
+        apply Finset.sum_congr rfl; intro j _
+        rw [hdecomp₁ i j, Finset.mul_sum, Finset.sum_mul]
+        apply Finset.sum_congr rfl; intro k _
+        ring
+    _ = ∑ i, ∑ k ∈ s₁, ∑ j, ((wv i : ℂ) * (Ms₁ k i j : ℂ) * (v j : ℂ)) * b₁ k := by
+        apply Finset.sum_congr rfl; intro i _
+        exact Finset.sum_comm
+    _ = ∑ k ∈ s₁, ∑ i, ∑ j, ((wv i : ℂ) * (Ms₁ k i j : ℂ) * (v j : ℂ)) * b₁ k :=
+        Finset.sum_comm
+    _ = ∑ k ∈ s₁, ((∑ i, ∑ j, (wv i : ℂ) * (Ms₁ k i j : ℂ) * (v j : ℂ)) * b₁ k) := by
+        apply Finset.sum_congr rfl; intro k _
+        rw [Finset.sum_mul]
+        apply Finset.sum_congr rfl; intro i _
+        rw [Finset.sum_mul]
+    _ = ∑ k ∈ s₁, (((∑ i, ∑ j, wv i * Ms₁ k i j * v j : ℚ) : ℂ) * b₁ k) := by
+        apply Finset.sum_congr rfl; intro k _
+        congr 1
+        norm_cast
+    _ = 0 := by
+        apply Finset.sum_eq_zero; intro k hk
+        rw [hinner ⟨k, hk⟩, Rat.cast_zero, zero_mul]
 
 /-- The Four Exponentials conjecture (Schneider 1957, Problem 1), in the
 matrix form used in the note (§5.1): a singular `2 × 2` matrix of logarithms
