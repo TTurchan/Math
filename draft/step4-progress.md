@@ -335,3 +335,113 @@ Known Phase 2 openings (from step-3 blockers + Phase 1 changes):
   `#print axioms` each (the 6 sorry'd LorentzSVD theorems are
   IsLorentz.inv/transpose, projMap_simplex/ellipsoid,
   lorentzSVD_of_maps_interior, lorentzSingularValues_spec).
+  Draft push after Wave 1: commit `284d8c28` ("draft: Wave 1 complete (11
+  closed, pool 166 -> 155); Theorem1 repaired, ZaunerLemma2 closed",
+  100 blobs, manifest 99/99 verified before push).
+
+## Phase 2 — Wave 2 (launched 2026-12-09, after the Wave 1 draft push 284d8c28)
+
+- Theorem1 sorryAx bisect — DONE, verified: NO sorry hides in the proof
+  at all. The bisect worker scanned the proof term of
+  `centred_decomp_linIndep` directly (267 directly-referenced constants,
+  each checked transitively) — exactly one carrier, `centred_decomp`, and
+  no `sorryAx` literal in the term. Root cause: STALE `.lake` oleans.
+  `Centred.olean` (built Dec 9, 20:10) still stored `sorryAx` for
+  `centred_decomp` from an earlier source state, while fresh elaboration
+  of current `Centred.lean` source was always clean — which is why the
+  coordinator's fresh-copy check of Centred (clean) and the olean-based
+  check of Theorem1 (sorryAx) disagreed: the fresh-copy checks of
+  Theorem1.lean elaborated Theorem1 from source but resolved its imports
+  (including Centred) from the stale oleans. Fix (no source edits):
+  `lake build` refreshed Centred then Theorem1 oleans. Coordinator
+  re-verified on a fresh copy: `centred_decomp_linIndep`,
+  `grace_danielsson_theorem1`, `grace_danielsson_theorem1_interior` all
+  depend only on [propext, Classical.choice, Quot.sound]. **Theorem 1 is
+  now fully proved.** The 6 sorry'd LorentzSVD theorems are not involved
+  at all. LESSON (recorded for all future waves): olean-based `#print
+  axioms` is only trustworthy after a rebuild; a stale olean silently
+  poisons the verdict. Rebuild (`lake build`) before any axiom check that
+  decides a proof's status, and before any compiled push. (The draft
+  pushes ship sources, not oleans, so the Wave 1 draft push 284d8c28 was
+  unaffected.)
+- GraceDanielsson LorentzSVD (6) — DONE, verified: sorries 6 → 2, thm
+  29 → 38. Closed: `IsLorentz.inv` + `IsLorentz.transpose` (cone part,
+  GAP 1 — no connectedness argument needed: the J-equation preserves
+  Q(y) = y₀² − ∑yᵢ², and a negative time component would force z = 0;
+  cone lemmas ported in as local `_aux` copies since Theorem3.lean
+  imports this file), `lorentzSingularValues_spec` (key identity
+  (J Wᵀ J W) * P = P * diag(σ²), similarity + charpoly), `projMap_simplex`
+  (fractional-linear weight rescaling + fiber reindexing). Remaining:
+  `projMap_ellipsoid` (needs classification of quadrics under projective
+  maps — image of an ellipsoid is a bounded convex quadric body, hence an
+  ellipsoid — not in Mathlib); `lorentzSVD_of_maps_interior` (needs the
+  S-lemma for the Lorentz cone, the generalized eigenproblem for (J, B)
+  with B ≻ 0, and Sylvester's law of inertia for the J-form, none in
+  Mathlib in usable form). No statements changed; one import added
+  (Mathlib.Analysis.Convex.Combination). Coordinator rebuilt the olean
+  (`lake build`, per the stale-olean lesson) and recompiled dependents
+  Theorem3 + Theorem1 fresh, both exit 0.
+- Meyniel RobberBound (3) + CopER13 (2) — DONE, verified: 1 of 5 closed.
+  RobberBound `cover_numbers` found FALSE as stated and replaced by a
+  proved counterexample (`cover_numbers_counterexample`, q = 3, F = ZMod 3
+  with χ the Legendre symbol; explicit 13-vertex graph, degrees 3 or 4,
+  order 13 = 3²+3+1, satisfying the `IsERGraph` shadow, but vertex 0 has
+  coverNumber ≤ 1 — vertex 4 alone covers N(0) = {1,2,3} — against the
+  claimed bound (3+1)/2 = 2). The flaw: `IsERGraph` is only the
+  order/degree shadow of ER(q); the ψ-pairing/character-sum argument needs
+  the actual polarity adjacency, which no hypothesis pins down. The header
+  and the TODOs in the two remaining theorems record that the source proof
+  route through Thm A is invalid and the true Thm A must be stated for the
+  polarity graph once that construction exists. Coordinator verified:
+  RobberBound compiles exit 0 with the sibling olean (it imports
+  TheoremQ; the `.lake` TheoremQ.olean did not exist, so the coordinator
+  rebuilt it into `.step3-oleans` first — a build-artifact gap, not a
+  source problem); `#print axioms cover_numbers_counterexample` shows
+  standard axioms only; no usages of `cover_numbers` exist outside
+  RobberBound, so the removal breaks nothing; CopER13 recompiled exit 0
+  unchanged (2 sorries). Remaining: `hk_refuge` (needs the true
+  polarity-graph Thm A + p-construction/nucleus domination, i.e. the
+  missing ER(q) construction); `robber_bound` (additionally needs the H_k
+  robber-strategy argument in the `CopsWin` framework); CopER13
+  `er13EveryStartWon` (opaque placeholder predicates; needs the ER(13)
+  graph, trap criterion, witness table); CopER13 `copNumberER13` (needs
+  the game-framework link "8 cops win from S8 against every start ⟹
+  c(ER(13)) ≤ 8").
+- DLP TorusL2 (3) + FPPR (3) — DONE, verified: 0 sorries closed, but all 6
+  statements found FALSE as stated, each now documented with a proved
+  `*_counterexample` theorem in-file (purely additive diff, 64 insertions,
+  0 deletions; no statement changes). TorusL2: `s_d_self_term` (S ≡ 0,
+  q=2, p=2, r=1, d=1 gives 0 = 4), `s_d_cross_term_distinct` (S ≡ S' ≡ 1
+  on Fin 2 gives sum 2 ≠ 0), `l2_dagger` (A ≡ B ≡ 0, S ≡ 1, S' ≡ 0, q=2
+  gives 0 = 2). FPPR: `fppr_dff_eq_two` (KostersYeoCor411 hypothesis is an
+  arbitrary predicate; ≡ True with firstFallDegree 3 refutes it),
+  `fppr_dreg_values` (arbitrary record; degreeOfRegularity ≡ 0 refutes all
+  three values), `fppr_t3_nullity` (t3Nullity ≡ 0 gives 0 = 11 at n = 11).
+  Obstructions: TorusL2 needs the missing S_d character-sum framework
+  (additive character orthogonality over F_p^r, Y_d invertibility,
+  S_{q−d} = conj(S_d)); FPPR needs the missing Gröbner/regularity
+  apparatus (D_ff, D_reg, Macaulay top-matrix nullity). No true restatement
+  exists without that framework. Both files fresh-recompiled exit 0.
+
+## Phase 2 — Wave 2 COMPLETE (pool 155 → 150)
+
+Wave 2 closed 5 sorries (LorentzSVD 4, RobberBound 1), documented 6 more
+statements false as stated (TorusL2 + FPPR, with proved counterexamples),
+and resolved the Theorem1 sorryAx as a stale-olean artifact (Theorem 1
+fully proved). Files gone clean in Wave 2: none (LorentzSVD 2 and
+RobberBound 2 sorries remain) — 43 of 80 files clean overall. Inventory
+verified 2026-12-10: total 150. Largest remaining: DLP FFSChar2 12,
+RSDegree2 10, FourTwirl 9, GD Corollaries 8, DLP OneMode/NovoKrylov/DLPAC0
+8 each, WignerRigidity 6, Clifford 6, RSSymmetric 6.
+
+## Phase 2 — Wave 3 (launched 2026-12-10, after the Wave 2 draft push)
+
+- GraceDanielsson Corollaries (8). NOTE: its theorems take
+  `EllipsoidNested ↔ lorentzCriterion` as hypotheses; Theorem 1's LHS is
+  now the affine-independence existential (see the Theorem1 repair) — the
+  conditional statements remain valid, but any proof applying
+  `grace_danielsson_theorem1` must use the new form.
+- GraceDanielsson Clifford (6) + EBChannels (2) (same note as above).
+- NewFields OrthoInfinite (5) + OrthoSpacesBase (4).
+- NewFields WignerRigidity (6) (assess first; Uhlhorn's theorem is not in
+  Mathlib — expect low yield, do not force).

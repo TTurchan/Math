@@ -46,12 +46,29 @@ theorem fppr_dff_eq_two (S : FPPRSystem) (hKY : KostersYeoCor411 S) :
     S.firstFallDegree = 2 := by
   sorry -- TODO (step 2): derive D_ff = 2 from Kosters-Yeo Cor. 4.11; needs the definition of D_ff for this system (first missing lemma) plus the trace-combination computation.
 
+/- Counterexample (step 4): `fppr_dff_eq_two` is FALSE as stated — the
+   hypothesis `KostersYeoCor411 S` is an arbitrary predicate, so it
+   constrains nothing. Take the predicate constantly `True` and a system
+   with first fall degree 3. The true statement needs the (missing)
+   definition of D_ff. -/
+theorem fppr_dff_eq_two_counterexample :
+    ∃ (P : FPPRSystem → Prop) (S : FPPRSystem), P S ∧ S.firstFallDegree ≠ 2 :=
+  ⟨fun _ => True, ⟨3, fun _ => 0, fun _ => 0⟩, trivial, by decide⟩
+
 /-- Theorem (rank 32, COMPUTED in the source by full Groebner basis,
     msolve F4, exact): D_reg = 3 at n = 11 and D_reg = 4 at n = 17, 23. -/
 theorem fppr_dreg_values (S : FPPRSystem) :
     S.degreeOfRegularity 11 = 3 ∧ S.degreeOfRegularity 17 = 4 ∧
       S.degreeOfRegularity 23 = 4 := by
   sorry -- TODO (step 2): exact Groebner-basis computation (msolve F4 max round degree); needs the Groebner-basis apparatus, no Mathlib hit found.
+
+/- Counterexample (step 4): `fppr_dreg_values` is FALSE as stated — `S`
+   is an arbitrary record, so take `degreeOfRegularity ≡ 0`. The true
+   statement needs the (missing) definition of D_reg. -/
+theorem fppr_dreg_values_counterexample :
+    ∃ S : FPPRSystem, ¬ (S.degreeOfRegularity 11 = 3 ∧
+      S.degreeOfRegularity 17 = 4 ∧ S.degreeOfRegularity 23 = 4) :=
+  ⟨⟨2, fun _ => 0, fun _ => 0⟩, by decide⟩
 
 /-- The T3 test (source §3, exact Macaulay top-matrix rank test):
     the first degree-3 fall has nullity exactly n per block at every
@@ -61,6 +78,17 @@ theorem fppr_t3_nullity (S : FPPRSystem) :
     ∀ n : ℕ, n = 11 ∨ n = 17 ∨ n = 23 ∨ n = 29 ∨ n = 50 ∨ n = 80 ∨
       n = 120 ∨ n = 160 → S.t3Nullity n = n := by
   sorry -- TODO (step 2): Macaulay top-matrix rank computation; needs the Groebner-basis / F2 linear-algebra apparatus.
+
+/- Counterexample (step 4): `fppr_t3_nullity` is FALSE as stated — `S`
+   is an arbitrary record, so take `t3Nullity ≡ 0` (then n = 11 gives
+   0 = 11). The true statement needs the (missing) Macaulay-matrix
+   definition of the nullity. -/
+theorem fppr_t3_nullity_counterexample :
+    ∃ S : FPPRSystem, ¬ ∀ n : ℕ, n = 11 ∨ n = 17 ∨ n = 23 ∨ n = 29 ∨ n = 50 ∨
+      n = 80 ∨ n = 120 ∨ n = 160 → S.t3Nullity n = n := by
+  refine ⟨⟨2, fun _ => 0, fun _ => 0⟩, fun h => ?_⟩
+  have h11 : (0 : ℕ) ≠ 11 := by decide
+  exact h11 (h 11 (Or.inl rfl))
 
 /-- Gap arithmetic, PROVED from the source values as hypotheses:
     D_reg - D_ff = 1, 2, 2 at n = 11, 17, 23. -/

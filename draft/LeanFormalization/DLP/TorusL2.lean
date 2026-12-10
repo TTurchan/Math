@@ -121,6 +121,17 @@ theorem s_d_self_term {q p r : ℕ} {V : Type*} [Fintype V] [DecidableEq V]
   intro d hd1 hd2
   sorry -- TODO (step 2): needs additive character orthogonality over F_p^r plus the fact that mu^c fixes Y_d(s) only for c = 0 mod q (Y_d invertible, C_d(eta) ≠ 0).
 
+/- Counterexample (step 4): `s_d_self_term` is FALSE as stated — it
+   quantifies over an arbitrary `S` with no link to any character sum.
+   Take q = 2, p = 2, r = 1, V = Fin 2, S ≡ 0, d = 1: the left side is 0
+   while the right side is 2 * 2 = 4. No honest restatement is available
+   here: the true statement needs the (missing) definition of S_d. -/
+theorem s_d_self_term_counterexample :
+    ∃ (S : ℕ → Fin 2 → ℂ) (d : ℕ), 1 ≤ d ∧ d ≤ 2 - 1 ∧
+      ∑ v, ‖S d v‖ ^ 2 ≠ (2 : ℝ) * (2 : ℝ) ^ 1 := by
+  refine ⟨fun _ _ => 0, 1, le_refl 1, le_refl 1, ?_⟩
+  simp
+
 /- Lemma 2 of the source note (cross term): for s, s' in distinct
    mu-orbits, the sum over v of S_d(s; v) * conj(S_d(s'; v)) is 0. -/
 
@@ -130,6 +141,17 @@ theorem s_d_cross_term_distinct {q p r : ℕ} {V : Type*} [Fintype V] [Decidable
       ∑ v, S d v * star (S' d v) = 0 := by
   intro d hd1 hd2
   sorry -- TODO (step 2): needs additive character orthogonality plus Y_d(s') = mu^c Y_d(s) iff s' = mu^c s (Y_d invertible), so no (k, k') pair contributes for distinct orbits.
+
+/- Counterexample (step 4): `s_d_cross_term_distinct` is FALSE as
+   stated — it quantifies over arbitrary `S, S'` with no distinct-orbit
+   hypothesis linking them. Take q = 2, V = Fin 2, S ≡ S' ≡ 1, d = 1:
+   the sum is 2, not 0. The true statement needs the (missing)
+   definition of S_d and the distinct-orbit condition on s, s'. -/
+theorem s_d_cross_term_distinct_counterexample :
+    ∃ (S S' : ℕ → Fin 2 → ℂ) (d : ℕ), 1 ≤ d ∧ d ≤ 2 - 1 ∧
+      ∑ v, S d v * star (S' d v) ≠ 0 := by
+  refine ⟨fun _ _ => 1, fun _ _ => 1, 1, le_refl 1, le_refl 1, ?_⟩
+  simp
 
 /- The assembled identity (dagger) of the source note, per base point v:
    sum_m (A_m - B_m)^2 = q * sum_d |S_d(s) - S_d(s')|^2. Stated here as
@@ -144,6 +166,20 @@ theorem l2_dagger {q : ℕ} {V : Type*} [Fintype V] [DecidableEq V]
         ‖S d v - S' d v‖ ^ 2 := by
   intro v
   sorry -- TODO (step 2): needs `msum_collapse` plus S_{q-d} = conj(S_d) (no eigenvalue-1 component, since every lambda_c has exact order q).
+
+/- Counterexample (step 4): `l2_dagger` is FALSE as stated — it
+   quantifies over arbitrary `A, B, S, S'` with no relation between them.
+   Take q = 2, V = Fin 1, A ≡ B ≡ 0, S ≡ 1, S' ≡ 0: the left side is 0
+   while the right side is 2 * ‖1‖^2 = 2. The true statement needs the
+   (missing) definitions relating A, B to S, S'. -/
+theorem l2_dagger_counterexample :
+    ∃ (A B : Fin 1 → ℕ → ℝ) (S S' : ℕ → Fin 1 → ℂ),
+      ∀ v : Fin 1, ∑ m ∈ Finset.range 2, (A v m - B v m) ^ 2 ≠
+        (2 : ℝ) * ∑ d ∈ Finset.Icc 1 (2 - 1), ‖S d v - S' d v‖ ^ 2 := by
+  refine ⟨fun _ _ => 0, fun _ _ => 0, fun _ _ => 1, fun _ _ => 0, fun v => ?_⟩
+  have hIcc : Finset.Icc 1 (2 - 1) = ({1} : Finset ℕ) := by decide
+  rw [hIcc, Finset.sum_singleton]
+  simp
 
 /- MAIN THEOREM (source note section 0/3): the exact identity summed
    over v. Dividing by q (the base-point averaging of Step 1) gives the

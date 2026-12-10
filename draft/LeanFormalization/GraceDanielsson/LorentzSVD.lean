@@ -1,4 +1,5 @@
 import LeanFormalization.GraceDanielsson.Basic
+import Mathlib.Analysis.Convex.Combination
 import Mathlib.LinearAlgebra.Matrix.Charpoly.Basic
 import Mathlib.LinearAlgebra.Eigenspace.Matrix
 
@@ -14,39 +15,35 @@ via the Lorentz group", Nov 2026 (`~/workspace/user/files/Grace-Danielsson.pdf`)
 
 ## Status
 
-* Lemma 4 (a), (b), (d) are proved, modulo the two recorded gaps below
-  (the inverse and the transpose of a Lorentz matrix preserve the cone).
-* Lemma 4 (c): inclusion preservation and the fact that the projective map
-  sends the unit ball onto itself are proved. The simplex-image and
-  ellipsoid-image statements are stated faithfully and left with `sorry`,
-  with the precise obstruction recorded (segment preservation for a
-  fractional-linear map; the projective image of a quadric).
+* Lemma 4 (a), (b), (c), (d) are proved, except for the ellipsoid-image
+  statement (GAP 3 below). The inverse and the transpose of a Lorentz
+  matrix preserve the cone (GAP 1 CLOSED 2026-12-09: the `J`-equation
+  preserves the quadratic form, and the sign argument in
+  `lorentz_inv_mem_cone_aux` rules out swapping future and past — no
+  connectedness argument is needed). The simplex-image statement is
+  proved (GAP 2 CLOSED 2026-12-09, via the fractional-linear weight
+  rescaling in `projPoint_sum`).
 * Proposition 5: the existence statement is recorded faithfully with a
   `sorry` and a detailed proof sketch (the paper's proof uses the S-lemma,
   a generalized eigenproblem, and Sylvester's law of inertia — none of
   which is in Mathlib in usable form). The ordering consequences of the
-  `LorentzSVD` predicate are proved. The spectral identification is stated
-  faithfully with a `sorry` and a sketch.
+  `LorentzSVD` predicate are proved. The spectral identification
+  (`lorentzSingularValues_spec`) is proved (CLOSED 2026-12-09): from
+  `W P = Λ Σ` one gets `(J Wᵀ J W) * P = P * diag(σ²)`, so `J Wᵀ J W`
+  is similar to `diag(σ²)`.
 
 ## Recorded gaps (all marked `sorry` in place)
 
-1. `IsLorentz.inv` / `IsLorentz.transpose`, cone part: the inverse
-   `Λ⁻¹ = J Λᵀ J` and the transpose `Λᵀ = J Λ⁻¹ J` of an orthochronous
-   Lorentz matrix preserve the future cone. The `J`-equation part of both
-   is proved here; only cone preservation is a gap. The obstruction is
-   that the `J`-equation alone does not distinguish the two components of
-   the light cone: one must show a `J`-orthogonal matrix preserving `L`
-   cannot swap future and past, which needs the connectedness / continuity
-   argument (or the explicit boost–rotation decomposition) for `O⁺(1,n)`.
-2. `projMap_simplex`: needs that a projective map with positive
-   denominator on `Bⁿ` sends segments to segments, hence convex hulls of
-   finite sets to convex hulls of their images.
+1. CLOSED (2026-12-09): `IsLorentz.inv` / `IsLorentz.transpose`, cone
+   part — see `lorentz_inv_mem_cone_aux` / `lorentz_transpose_mem_cone_aux`.
+2. CLOSED (2026-12-09): `projMap_simplex` — see `projPoint_sum` and
+   `mem_simplex_iff`.
 3. `projMap_ellipsoid`: needs that a projective map sends quadrics to
    quadrics (the image of an ellipsoid is a bounded convex quadric body,
    hence an ellipsoid).
-4. `lorentzSVD_of_maps_interior` and `lorentzSingularValues_spec`:
-   the S-lemma / generalized-eigenproblem argument of the paper; see the
-   sketches at those theorems.
+4. `lorentzSVD_of_maps_interior` (existence only; the spectral
+   identification is proved): the S-lemma / generalized-eigenproblem
+   argument of the paper; see the sketch at that theorem.
 
 Note on the eigenvalue statement: Mathlib has no `Matrix.HasEigenvalue`.
 The canonical form is `Module.End.HasEigenvalue` applied to `M.toLin'`,
@@ -127,10 +124,167 @@ theorem lorentz_mul_J_mul_transpose {Λ : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ
   rw [hr] at e
   simpa using e.symm
 
+/-- `J` preserves the future Lorentz cone: it flips the spatial signs,
+so `x₀` and `∑ xᵢ²` are unchanged. Local copy of the proof in
+`Theorem3.lean` (`lorentzJ_mem_cone'`): that file imports this one, so
+the lemma cannot be shared. -/
+theorem lorentzJ_mem_cone_aux {x : Fin (n + 1) → ℝ} (hx : x ∈ LorentzCone n) :
+    lorentzJ n *ᵥ x ∈ LorentzCone n := by
+  rw [mem_lorentzCone] at hx ⊢
+  obtain ⟨hx0, hx2⟩ := hx
+  have hJ : ∀ i, (lorentzJ n *ᵥ x) i = (if i = 0 then (1 : ℝ) else -1) * x i := by
+    intro i
+    simp only [lorentzJ, Matrix.mulVec_diagonal]
+  constructor
+  · rw [hJ 0]
+    simpa using hx0
+  · have h0 : (lorentzJ n *ᵥ x) 0 = x 0 := by rw [hJ 0]; simp
+    rw [h0]
+    calc ∑ i : Fin n, ((lorentzJ n *ᵥ x) i.succ) ^ 2
+        = ∑ i : Fin n, (x i.succ) ^ 2 := by
+          apply Finset.sum_congr rfl
+          intro i _
+          rw [hJ i.succ, ite_eq_right (Fin.succ_ne_zero i)]
+          ring
+      _ ≤ (x 0) ^ 2 := hx2
+
+/-- The Lorentz quadratic form, as a dot product (local copy of the
+proof in `Theorem3.lean`). -/
+theorem lorentzJ_dotProduct_aux (x : Fin (n + 1) → ℝ) :
+    (lorentzJ n *ᵥ x) ⬝ᵥ x = (x 0) ^ 2 - ∑ i : Fin n, (x i.succ) ^ 2 := by
+  have hJ : ∀ i, (lorentzJ n *ᵥ x) i = (if i = 0 then (1 : ℝ) else -1) * x i := by
+    intro i
+    simp only [lorentzJ, Matrix.mulVec_diagonal]
+  rw [dotProduct, Fin.sum_univ_succ, hJ 0]
+  simp only [ite_true, one_mul]
+  have hs : (∑ i : Fin n, (lorentzJ n *ᵥ x) i.succ * x i.succ)
+      = -∑ i : Fin n, (x i.succ) ^ 2 := by
+    rw [← Finset.sum_neg_distrib]
+    exact Finset.sum_congr rfl fun i _ => by
+      rw [hJ i.succ]
+      simp only [Fin.succ_ne_zero, ite_false]
+      ring
+  rw [hs]
+  ring
+
+/-- The `J`-equation for the inverse `J Λᵀ J` of a Lorentz matrix
+(local copy of the proof in `Theorem3.lean`). -/
+theorem lorentz_inv_J_eq_aux {Λ : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ}
+    (hΛ : IsLorentz n Λ) :
+    (lorentzJ n * Λᵀ * lorentzJ n)ᵀ * lorentzJ n * (lorentzJ n * Λᵀ * lorentzJ n)
+      = lorentzJ n := by
+  have h2 := lorentz_mul_J_mul_transpose n hΛ.1
+  have t1 : (lorentzJ n * Λᵀ * lorentzJ n)ᵀ = lorentzJ n * Λ * lorentzJ n := by
+    rw [Matrix.transpose_mul, Matrix.transpose_mul, Matrix.transpose_transpose,
+      lorentzJ_transpose, Matrix.mul_assoc]
+  have t2 : lorentzJ n * Λ * lorentzJ n * lorentzJ n = lorentzJ n * Λ := by
+    rw [Matrix.mul_assoc, lorentzJ_mul_self, Matrix.mul_one]
+  have t3 : (lorentzJ n * Λ) * (lorentzJ n * Λᵀ * lorentzJ n) = lorentzJ n := by
+    have he : (lorentzJ n * Λ) * (lorentzJ n * Λᵀ * lorentzJ n)
+        = lorentzJ n * (Λ * lorentzJ n * Λᵀ) * lorentzJ n := by
+      simp only [Matrix.mul_assoc]
+    rw [he, h2, lorentzJ_mul_self, Matrix.one_mul]
+  rw [t1, t2]
+  exact t3
+
+/-- The inverse `Λ⁻¹ = J Λᵀ J` of a Lorentz matrix preserves the
+future cone. Proof (local copy of the proof in `Theorem3.lean`): the
+`J`-equation gives `Q(Λ⁻¹ z) = Q(z) ≥ 0`, so only the sign of the
+time component is at issue; if it were negative, `-Λ⁻¹ z ∈ L` would
+force `-z ∈ L`, hence `z = 0`, contradicting negativity. This closes
+GAP 1 for the inverse — no connectedness argument is needed. -/
+theorem lorentz_inv_mem_cone_aux {Λ : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ}
+    (hΛ : IsLorentz n Λ) {z : Fin (n + 1) → ℝ} (hz : z ∈ LorentzCone n) :
+    (lorentzJ n * Λᵀ * lorentzJ n) *ᵥ z ∈ LorentzCone n := by
+  classical
+  -- The quadratic form is preserved: `Q y = Q z` for `y = Λ⁻¹ z`.
+  have hAT : ((lorentzJ n * (lorentzJ n * Λᵀ * lorentzJ n))ᵀ *
+        (lorentzJ n * Λᵀ * lorentzJ n))ᵀ = lorentzJ n := by
+    rw [Matrix.transpose_mul, Matrix.transpose_transpose, ← Matrix.mul_assoc]
+    exact lorentz_inv_J_eq_aux n hΛ
+  have hQ : (lorentzJ n *ᵥ ((lorentzJ n * Λᵀ * lorentzJ n) *ᵥ z)) ⬝ᵥ
+        ((lorentzJ n * Λᵀ * lorentzJ n) *ᵥ z)
+      = (lorentzJ n *ᵥ z) ⬝ᵥ z := by
+    have e1 : lorentzJ n *ᵥ ((lorentzJ n * Λᵀ * lorentzJ n) *ᵥ z)
+        = (lorentzJ n * (lorentzJ n * Λᵀ * lorentzJ n)) *ᵥ z :=
+      Matrix.mulVec_mulVec z _ _
+    rw [e1, Matrix.dotProduct_mulVec, Matrix.vecMul_mulVec,
+      ← Matrix.mulVec_transpose, hAT]
+  have hQ' : (((lorentzJ n * Λᵀ * lorentzJ n) *ᵥ z) 0) ^ 2
+        - ∑ i : Fin n, (((lorentzJ n * Λᵀ * lorentzJ n) *ᵥ z) i.succ) ^ 2
+      = (z 0) ^ 2 - ∑ i : Fin n, (z i.succ) ^ 2 := by
+    rw [← lorentzJ_dotProduct_aux n ((lorentzJ n * Λᵀ * lorentzJ n) *ᵥ z),
+      ← lorentzJ_dotProduct_aux n z, hQ]
+  have hzQ : 0 ≤ (z 0) ^ 2 - ∑ i : Fin n, (z i.succ) ^ 2 := by linarith [hz.2]
+  have hyQ : 0 ≤ (((lorentzJ n * Λᵀ * lorentzJ n) *ᵥ z) 0) ^ 2
+      - ∑ i : Fin n, (((lorentzJ n * Λᵀ * lorentzJ n) *ᵥ z) i.succ) ^ 2 := by
+    linarith
+  -- The time component is nonnegative: otherwise `-y ∈ L` forces `z = 0`.
+  have hy0 : 0 ≤ ((lorentzJ n * Λᵀ * lorentzJ n) *ᵥ z) 0 := by
+    by_contra hcon
+    have hcon : ((lorentzJ n * Λᵀ * lorentzJ n) *ᵥ z) 0 < 0 := lt_of_not_ge hcon
+    have hΛy : Λ *ᵥ ((lorentzJ n * Λᵀ * lorentzJ n) *ᵥ z) = z := by
+      rw [Matrix.mulVec_mulVec z Λ (lorentzJ n * Λᵀ * lorentzJ n),
+        lorentz_right_inv n hΛ.1, Matrix.one_mulVec]
+    have hnegy : (-((lorentzJ n * Λᵀ * lorentzJ n) *ᵥ z)) ∈ LorentzCone n := by
+      constructor
+      · show 0 ≤ (-((lorentzJ n * Λᵀ * lorentzJ n) *ᵥ z)) 0
+        rw [Pi.neg_apply]
+        linarith
+      · show ∑ i : Fin n, ((-((lorentzJ n * Λᵀ * lorentzJ n) *ᵥ z)) i.succ) ^ 2
+          ≤ ((-((lorentzJ n * Λᵀ * lorentzJ n) *ᵥ z)) 0) ^ 2
+        simp only [Pi.neg_apply, neg_sq]
+        linarith
+    have hnegz : (-z) ∈ LorentzCone n := by
+      have h := hΛ.2 _ hnegy
+      rw [show Λ *ᵥ (-((lorentzJ n * Λᵀ * lorentzJ n) *ᵥ z)) = -z by
+        rw [Matrix.mulVec_neg, hΛy]] at h
+      exact h
+    have hz0 : z 0 = 0 := le_antisymm (by have := hnegz.1; simpa using this) hz.1
+    have hzsum : ∑ i : Fin n, (z i.succ) ^ 2 = 0 := by
+      apply le_antisymm _ (Finset.sum_nonneg fun i _ => sq_nonneg _)
+      calc ∑ i : Fin n, (z i.succ) ^ 2 ≤ (z 0) ^ 2 := hz.2
+        _ = 0 := by rw [hz0]; norm_num
+    have hzi : ∀ i : Fin n, z i.succ = 0 := by
+      intro i
+      have hi := (Finset.sum_eq_zero_iff_of_nonneg
+        (fun i _ => sq_nonneg (z i.succ))).mp hzsum i (Finset.mem_univ i)
+      exact sq_eq_zero_iff.mp hi
+    have hz_eq : z = 0 := by
+      funext i
+      simp only [Pi.zero_apply]
+      refine Fin.cases ?_ ?_ i
+      · exact hz0
+      · exact fun i' => hzi i'
+    have hy_eq : (lorentzJ n * Λᵀ * lorentzJ n) *ᵥ z = 0 := by
+      rw [hz_eq]
+      simp
+    rw [hy_eq] at hcon
+    simp at hcon
+  constructor
+  · exact hy0
+  · linarith
+
+/-- The transpose of a Lorentz matrix preserves the future cone, since
+`Λᵀ = J Λ⁻¹ J` (local copy of the proof in `Theorem3.lean`). This
+closes GAP 1 for the transpose. -/
+theorem lorentz_transpose_mem_cone_aux {Λ : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ}
+    (hΛ : IsLorentz n Λ) {z : Fin (n + 1) → ℝ} (hz : z ∈ LorentzCone n) :
+    Λᵀ *ᵥ z ∈ LorentzCone n := by
+  have hT : Λᵀ = lorentzJ n * (lorentzJ n * Λᵀ * lorentzJ n) * lorentzJ n := by
+    have h1 : lorentzJ n * (lorentzJ n * Λᵀ * lorentzJ n) * lorentzJ n
+        = (lorentzJ n * lorentzJ n) * Λᵀ * (lorentzJ n * lorentzJ n) := by
+      simp only [Matrix.mul_assoc]
+    rw [h1, lorentzJ_mul_self, Matrix.one_mul, Matrix.mul_one]
+  rw [hT, ← Matrix.mulVec_mulVec, ← Matrix.mulVec_mulVec]
+  exact lorentzJ_mem_cone_aux n
+    (lorentz_inv_mem_cone_aux n hΛ (lorentzJ_mem_cone_aux n hz))
+
 /-- The inverse `Λ⁻¹ = J Λᵀ J` of a Lorentz matrix is Lorentz.
-The `J`-equation is proved; cone preservation is GAP 1 (see header):
-it needs that a `J`-orthogonal matrix preserving `L` cannot swap the
-two components of the light cone. -/
+The `J`-equation is proved above, and cone preservation is
+`lorentz_inv_mem_cone_aux` (GAP 1 is closed: the `J`-equation
+preserves the quadratic form, and the sign argument in that lemma
+rules out swapping future and past). -/
 theorem IsLorentz.inv {Λ : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ}
     (hΛ : IsLorentz n Λ) :
     IsLorentz n (lorentzJ n * Λᵀ * lorentzJ n) := by
@@ -150,19 +304,20 @@ theorem IsLorentz.inv {Λ : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ}
     rw [t1, t2]
     exact t3
   · intro x hx
-    sorry
+    exact lorentz_inv_mem_cone_aux n hΛ hx
 
 /-- The transpose of a Lorentz matrix is Lorentz. The `J`-equation is
-proved (`(Λᵀ)ᵀ J Λᵀ = Λ J Λᵀ = J`); cone preservation is GAP 1:
-`Λᵀ = J Λ⁻¹ J`, so it follows from `IsLorentz.inv` once the inverse
-preserves the cone (the two `J`'s swap future and past twice). -/
+proved (`(Λᵀ)ᵀ J Λᵀ = Λ J Λᵀ = J`); cone preservation is
+`lorentz_transpose_mem_cone_aux` (`Λᵀ = J Λ⁻¹ J`, so it follows from
+`IsLorentz.inv` once the inverse preserves the cone — the two `J`'s
+swap future and past twice). -/
 theorem IsLorentz.transpose {Λ : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ}
     (hΛ : IsLorentz n Λ) : IsLorentz n Λᵀ := by
   refine ⟨?_, ?_⟩
   · rw [Matrix.transpose_transpose]
     exact lorentz_mul_J_mul_transpose n hΛ.1
   · intro x hx
-    sorry
+    exact lorentz_transpose_mem_cone_aux n hΛ hx
 
 /-- A Lorentz matrix is injective: it sends nonzero vectors to nonzero
 vectors (its left inverse is `J Λᵀ J`). -/
@@ -179,8 +334,8 @@ theorem IsLorentz.apply_ne_zero {Λ : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ}
         (Matrix.mulVec_mulVec x (lorentzJ n * Λᵀ * lorentzJ n) Λ).symm
     _ = 0 := by rw [h0]; simp
 
-/-- A Lorentz matrix is surjective on the cone (modulo GAP 1, via
-`IsLorentz.inv`): every `x ∈ L` is `Λ *ᵥ y` for some `y ∈ L`. -/
+/-- A Lorentz matrix is surjective on the cone (via `IsLorentz.inv`):
+every `x ∈ L` is `Λ *ᵥ y` for some `y ∈ L`. -/
 theorem IsLorentz.exists_preimage_cone {Λ : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ}
     (hΛ : IsLorentz n Λ) {x : Fin (n + 1) → ℝ} (hx : x ∈ LorentzCone n) :
     ∃ y ∈ LorentzCone n, Λ *ᵥ y = x := by
@@ -258,9 +413,8 @@ theorem projPoint_sum_sq {z : Fin (n + 1) → ℝ} :
 
 /-! ### Lemma 4 (a): right multiplication does not change the steering set -/
 
-/-- Lemma 4 (a): `E_{W Λ_B} = E_W`. `Λ_B` is a bijection of `L`
-(modulo GAP 1 for surjectivity), so precomposing with it does not
-change the set of projectivised images. -/
+/-- Lemma 4 (a): `E_{W Λ_B} = E_W`. `Λ_B` is a bijection of `L`, so
+precomposing with it does not change the set of projectivised images. -/
 theorem steeringSet_mul_right {W : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ}
     {ΛB : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ} (hB : IsLorentz n ΛB) :
     steeringSet n (W * ΛB) = steeringSet n W := by
@@ -334,7 +488,7 @@ theorem projMap_mem_unitBall {Λ : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ}
   exact hz.2
 
 /-- Lemma 4 (c), ball part, onto: `Λ̂_A` maps `Bⁿ` onto `Bⁿ`
-(modulo GAP 1, via surjectivity of `Λ_A` on the cone). -/
+(via surjectivity of `Λ_A` on the cone). -/
 theorem projMap_image_unitBall {Λ : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ}
     (hΛ : IsLorentz n Λ) :
     projMap n Λ '' unitBall n = unitBall n := by
@@ -363,18 +517,221 @@ theorem projMap_preserves_inclusion {Λ : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ
     projMap n Λ '' s ⊆ projMap n Λ '' t :=
   Set.image_mono h
 
+/-- The lift of a convex combination is the convex combination of the
+lifts (the first coordinate is `1 = ∑ w j`). -/
+theorem liftPoint_sum {w : Fin (n + 1) → ℝ} {v : Fin (n + 1) → Fin n → ℝ}
+    (hw : ∑ j, w j = 1) :
+    liftPoint n (∑ j, w j • v j) = ∑ j, w j • liftPoint n (v j) := by
+  funext k
+  refine Fin.cases ?_ ?_ k
+  · simp [liftPoint, Matrix.cons_val_zero, Finset.sum_apply, hw]
+  · intro i
+    simp [liftPoint, Matrix.cons_val_succ, Finset.sum_apply, Pi.smul_apply]
+
+/-- Projectivisation of a convex combination is the convex combination
+of the projectivisations, with weights rescaled by the denominators:
+`π(∑ w j • z j) = ∑ (w j (z j)₀ / D) • π(z j)` where
+`D = ∑ w j (z j)₀`. -/
+theorem projPoint_sum {w : Fin (n + 1) → ℝ} {z : Fin (n + 1) → Fin (n + 1) → ℝ}
+    (hd : ∀ j, (z j) 0 ≠ 0) (_hD : (∑ j, w j * (z j) 0) ≠ 0) :
+    projPoint n (∑ j, w j • z j)
+      = ∑ j, (w j * (z j) 0 / ∑ k, w k * (z k) 0) • projPoint n (z j) := by
+  funext i
+  simp only [projPoint, Finset.sum_apply, Pi.smul_apply]
+  calc (∑ j, w j * (z j) i.succ) / (∑ j, w j * (z j) 0)
+      = ∑ j, (w j * (z j) i.succ / ∑ k, w k * (z k) 0) := by
+        rw [div_eq_mul_inv, Finset.sum_mul]
+        exact Finset.sum_congr rfl fun j _ => by rw [div_eq_mul_inv]
+    _ = ∑ j, (w j * (z j) 0 / ∑ k, w k * (z k) 0) * (z j i.succ / (z j) 0) := by
+        apply Finset.sum_congr rfl
+        intro j _
+        calc w j * z j i.succ / ∑ k, w k * (z k) 0
+            = (w j * z j i.succ * (z j) 0) / ((∑ k, w k * (z k) 0) * (z j) 0) :=
+              (mul_div_mul_right _ _ (hd j)).symm
+          _ = (w j * (z j) 0 / ∑ k, w k * (z k) 0) * (z j i.succ / (z j) 0) := by
+              rw [div_mul_div_comm]; congr 1; ring
+
+/-- Reindexing a convex combination along a map into `Fin (n + 1)`:
+grouping the terms by their image. -/
+theorem sum_fiberwise_smul {ι : Type*} {t : Finset ι} {w : ι → ℝ}
+    {E : Type*} [AddCommMonoid E] [Module ℝ E]
+    {v : Fin (n + 1) → E} {j : ι → Fin (n + 1)} :
+    ∑ i ∈ t, w i • v (j i)
+      = ∑ k, (∑ i ∈ t.filter (fun i => j i = k), w i) • v k := by
+  rw [← Finset.sum_fiberwise_of_maps_to (s := t) (t := Finset.univ) (g := j)
+    (f := fun i => w i • v (j i)) (fun i _ => Finset.mem_univ _)]
+  refine Finset.sum_congr rfl fun k _ => ?_
+  rw [Finset.sum_smul]
+  exact Finset.sum_congr rfl fun i hi => by rw [(Finset.mem_filter.mp hi).2]
+
+/-- A point of the simplex on `v` is a convex combination of the
+vertices `v j`, indexed by `Fin (n + 1)` itself. -/
+theorem mem_simplex_iff {v : Fin (n + 1) → Fin n → ℝ} {x : Fin n → ℝ} :
+    x ∈ Simplex n v ↔
+      ∃ w : Fin (n + 1) → ℝ, (∀ j, 0 ≤ w j) ∧ ∑ j, w j = 1 ∧ ∑ j, w j • v j = x := by
+  constructor
+  · intro hx
+    unfold Simplex at hx
+    rw [convexHull_eq] at hx
+    obtain ⟨ι, t, w, z', hw0, hw1, hz', hcm⟩ := hx
+    rw [Finset.centerMass_eq_of_sum_1 _ _ hw1] at hcm
+    have hchoice : ∀ i, ∃ k, i ∈ t → v k = z' i := by
+      intro i
+      by_cases hi : i ∈ t
+      · obtain ⟨k, hk⟩ := hz' i hi
+        exact ⟨k, fun _ => hk⟩
+      · exact ⟨0, fun h => absurd h hi⟩
+    choose j hj using hchoice
+    refine ⟨fun k => ∑ i ∈ t.filter (fun i => j i = k), w i, ?_, ?_, ?_⟩
+    · intro k
+      exact Finset.sum_nonneg fun i hi => hw0 i (Finset.mem_filter.mp hi).1
+    · show ∑ k, (∑ i ∈ t.filter (fun i => j i = k), w i) = 1
+      have h := Finset.sum_fiberwise_of_maps_to (s := t) (t := Finset.univ) (g := j)
+        (f := w) (fun i _ => Finset.mem_univ _)
+      rw [← hw1]
+      exact h
+    · show ∑ k, (∑ i ∈ t.filter (fun i => j i = k), w i) • v k = x
+      rw [← hcm, ← sum_fiberwise_smul (t := t) (w := w) (v := v) (j := j)]
+      exact Finset.sum_congr rfl fun i hi => by rw [hj i hi]
+  · rintro ⟨w, hw0, hw1, rfl⟩
+    exact mem_convexHull_of_exists_fintype w v hw0 hw1 (fun j => ⟨j, rfl⟩) rfl
+
 /-- Lemma 4 (c), simplices: `Λ̂_A` sends a `(k+1)`-vertex simplex in
 `Bⁿ` to the `(k+1)`-vertex simplex on the images of its vertices.
-GAP 2 (see header): this needs that a projective map with positive
-denominator on `Bⁿ` sends segments to segments, so convex hulls of
-finite sets go to convex hulls of their images. Neither the
-segment-preservation computation for a fractional-linear map nor the
-finite convex-hull commutation is in Mathlib in this form. -/
+Proved via the fractional-linear weight rescaling (`projPoint_sum`):
+a projective map with positive denominator sends convex combinations
+to convex combinations, with weights rescaled by the denominators. -/
 theorem projMap_simplex {Λ : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ}
     (hΛ : IsLorentz n Λ) (v : Fin (n + 1) → Fin n → ℝ)
     (hv : ∀ j, v j ∈ unitBall n) :
     projMap n Λ '' Simplex n v = Simplex n (fun j => projMap n Λ (v j)) := by
-  sorry
+  -- The denominators `(Λ (1, v j))₀` are strictly positive.
+  have hd : ∀ j, 0 < (Λ *ᵥ liftPoint n (v j)) 0 := by
+    intro j
+    apply mem_lorentzCone_pos_of_ne_zero n
+      (hΛ.2 _ (vecCons_one_mem_lorentzCone n (hv j)))
+    exact IsLorentz.apply_ne_zero n hΛ (by
+      intro h
+      have h0 := congrFun h 0
+      simp [Matrix.cons_val_zero] at h0)
+  -- The projective map of a convex combination, as a convex combination
+  -- of the projective maps, with rescaled weights.
+  have hmap : ∀ (w : Fin (n + 1) → ℝ) (hw : ∑ j, w j = 1)
+      (hD : 0 < ∑ j, w j * (Λ *ᵥ liftPoint n (v j)) 0),
+      projMap n Λ (∑ j, w j • v j)
+        = ∑ j, (w j * (Λ *ᵥ liftPoint n (v j)) 0
+            / ∑ k, w k * (Λ *ᵥ liftPoint n (v k)) 0) • projMap n Λ (v j) := by
+    intro w hw hD
+    have e1 : projMap n Λ (∑ j, w j • v j)
+        = projPoint n (∑ j, w j • (Λ *ᵥ liftPoint n (v j))) := by
+      show projPoint n (Λ *ᵥ liftPoint n (∑ j, w j • v j)) = _
+      rw [liftPoint_sum n hw, Matrix.mulVec_sum]
+      congr 1
+      exact Finset.sum_congr rfl fun j _ => by rw [Matrix.mulVec_smul]
+    have e2 := projPoint_sum n (z := fun j => Λ *ᵥ liftPoint n (v j))
+      (fun j => ne_of_gt (hd j)) (ne_of_gt hD)
+    calc projMap n Λ (∑ j, w j • v j)
+        = projPoint n (∑ j, w j • (Λ *ᵥ liftPoint n (v j))) := e1
+      _ = ∑ j, (w j * (Λ *ᵥ liftPoint n (v j)) 0
+            / ∑ k, w k * (Λ *ᵥ liftPoint n (v k)) 0)
+            • projPoint n (Λ *ᵥ liftPoint n (v j)) := e2
+      _ = ∑ j, (w j * (Λ *ᵥ liftPoint n (v j)) 0
+            / ∑ k, w k * (Λ *ᵥ liftPoint n (v k)) 0) • projMap n Λ (v j) := by
+          apply Finset.sum_congr rfl
+          intro j _
+          rfl
+  -- A convex combination with total weight `1` has a positive weight.
+  have hex : ∀ (w : Fin (n + 1) → ℝ), (∀ j, 0 ≤ w j) → ∑ j, w j = 1 →
+      ∃ k, 0 < w k := by
+    intro w hw0 hw1
+    by_contra h
+    have hle : ∀ j, w j ≤ 0 := fun j => le_of_not_gt (fun hj => h ⟨j, hj⟩)
+    have hsum0 : ∑ j, w j = 0 :=
+      Finset.sum_eq_zero fun j _ => le_antisymm (hle j) (hw0 j)
+    rw [hw1] at hsum0
+    exact one_ne_zero hsum0
+  apply Set.Subset.antisymm
+  · rintro y ⟨x, hx, rfl⟩
+    rw [mem_simplex_iff] at hx
+    obtain ⟨w, hw0, hw1, rfl⟩ := hx
+    obtain ⟨k0, hk0⟩ := hex w hw0 hw1
+    have hD : 0 < ∑ j, w j * (Λ *ᵥ liftPoint n (v j)) 0 := by
+      apply Finset.sum_pos' (fun j _ => mul_nonneg (hw0 j) (hd j).le)
+      exact ⟨k0, Finset.mem_univ k0, mul_pos hk0 (hd k0)⟩
+    have hsum' : ∑ j, (w j * (Λ *ᵥ liftPoint n (v j)) 0
+        / ∑ k, w k * (Λ *ᵥ liftPoint n (v k)) 0) = 1 := by
+      have h1 : ∑ j, (w j * (Λ *ᵥ liftPoint n (v j)) 0
+          / ∑ k, w k * (Λ *ᵥ liftPoint n (v k)) 0)
+          = (∑ j, w j * (Λ *ᵥ liftPoint n (v j)) 0)
+            / ∑ k, w k * (Λ *ᵥ liftPoint n (v k)) 0 := by
+        rw [div_eq_mul_inv, Finset.sum_mul]
+        exact Finset.sum_congr rfl fun j _ => by rw [div_eq_mul_inv]
+      rw [h1, div_self (ne_of_gt hD)]
+    rw [hmap w hw1 hD]
+    exact mem_convexHull_of_exists_fintype
+      (fun j => w j * (Λ *ᵥ liftPoint n (v j)) 0
+        / ∑ k, w k * (Λ *ᵥ liftPoint n (v k)) 0)
+      (fun j => projMap n Λ (v j))
+      (fun j => div_nonneg (mul_nonneg (hw0 j) (hd j).le) hD.le)
+      hsum' (fun j => ⟨j, rfl⟩) rfl
+  · intro y hy
+    rw [mem_simplex_iff] at hy
+    obtain ⟨w', hw'0, hw'1, rfl⟩ := hy
+    obtain ⟨k0, hk0⟩ := hex w' hw'0 hw'1
+    have hS : 0 < ∑ k, w' k / (Λ *ᵥ liftPoint n (v k)) 0 := by
+      apply Finset.sum_pos' (fun k _ => div_nonneg (hw'0 k) (hd k).le)
+      exact ⟨k0, Finset.mem_univ k0, div_pos hk0 (hd k0)⟩
+    have hS' : (∑ l, w' l / (Λ *ᵥ liftPoint n (v l)) 0) ≠ 0 := ne_of_gt hS
+    -- The preimage weights: `w k = (w' k / (z k)₀) / S`.
+    refine ⟨∑ k, (w' k / (Λ *ᵥ liftPoint n (v k)) 0
+      / ∑ l, w' l / (Λ *ᵥ liftPoint n (v l)) 0) • v k, ?_, ?_⟩
+    · rw [mem_simplex_iff]
+      refine ⟨fun k => w' k / (Λ *ᵥ liftPoint n (v k)) 0
+        / ∑ l, w' l / (Λ *ᵥ liftPoint n (v l)) 0, ?_, ?_, rfl⟩
+      · intro k
+        exact div_nonneg (div_nonneg (hw'0 k) (hd k).le) hS.le
+      · have h1 : ∑ k, (w' k / (Λ *ᵥ liftPoint n (v k)) 0
+            / ∑ l, w' l / (Λ *ᵥ liftPoint n (v l)) 0)
+            = (∑ k, w' k / (Λ *ᵥ liftPoint n (v k)) 0)
+              / ∑ l, w' l / (Λ *ᵥ liftPoint n (v l)) 0 := by
+          rw [div_eq_mul_inv, Finset.sum_mul]
+          exact Finset.sum_congr rfl fun k _ => by rw [div_eq_mul_inv]
+        rw [h1, div_self hS']
+    · -- The projective map of the preimage is `y`.
+      have hwz : ∀ k, (w' k / (Λ *ᵥ liftPoint n (v k)) 0
+          / ∑ l, w' l / (Λ *ᵥ liftPoint n (v l)) 0)
+          * (Λ *ᵥ liftPoint n (v k)) 0
+          = w' k / ∑ l, w' l / (Λ *ᵥ liftPoint n (v l)) 0 := by
+        intro k
+        rw [div_div, div_mul_eq_mul_div, mul_comm (w' k) _,
+          mul_div_mul_left _ _ (ne_of_gt (hd k))]
+      have hD : (∑ k, (w' k / (Λ *ᵥ liftPoint n (v k)) 0
+          / ∑ l, w' l / (Λ *ᵥ liftPoint n (v l)) 0)
+          * (Λ *ᵥ liftPoint n (v k)) 0)
+          = 1 / ∑ l, w' l / (Λ *ᵥ liftPoint n (v l)) 0 := by
+        simp only [hwz]
+        simp only [div_eq_mul_inv]
+        rw [← Finset.sum_mul, hw'1]
+      have hDpos : 0 < ∑ k, (w' k / (Λ *ᵥ liftPoint n (v k)) 0
+          / ∑ l, w' l / (Λ *ᵥ liftPoint n (v l)) 0)
+          * (Λ *ᵥ liftPoint n (v k)) 0 := by
+        rw [hD]
+        exact one_div_pos.mpr hS
+      have hsumw : ∑ k, (w' k / (Λ *ᵥ liftPoint n (v k)) 0
+          / ∑ l, w' l / (Λ *ᵥ liftPoint n (v l)) 0) = 1 := by
+        have h1 : ∑ k, (w' k / (Λ *ᵥ liftPoint n (v k)) 0
+            / ∑ l, w' l / (Λ *ᵥ liftPoint n (v l)) 0)
+            = (∑ k, w' k / (Λ *ᵥ liftPoint n (v k)) 0)
+              / ∑ l, w' l / (Λ *ᵥ liftPoint n (v l)) 0 := by
+          rw [div_eq_mul_inv, Finset.sum_mul]
+          exact Finset.sum_congr rfl fun k _ => by rw [div_eq_mul_inv]
+        rw [h1, div_self hS']
+      rw [hmap _ hsumw hDpos]
+      apply Finset.sum_congr rfl
+      intro k _
+      rw [hwz k, hD]
+      congr 1
+      rw [div_div, mul_one_div_cancel hS', div_one]
 
 /-- Lemma 4 (c), ellipsoids: `Λ̂_A` sends an ellipsoid in `Bⁿ` to an
 ellipsoid. GAP 3 (see header): a projective map sends quadrics to
@@ -391,8 +748,8 @@ theorem projMap_ellipsoid {Λ : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ}
 
 /-- Lemma 4 (d), forward direction: if `W = ∑ x_j y_jᵀ` with
 `x_j, y_j ∈ L`, then `Λ_A W Λ_B = ∑ (Λ_A x_j) (Λ_Bᵀ y_j)ᵀ`, and
-`Λ_A x_j ∈ L`, `Λ_Bᵀ y_j ∈ L` (the latter by `IsLorentz.transpose`,
-modulo GAP 1). The matrix identity is `mul_vecMulVec` /
+`Λ_A x_j ∈ L`, `Λ_Bᵀ y_j ∈ L` (the latter by `IsLorentz.transpose`).
+The matrix identity is `mul_vecMulVec` /
 `vecMulVec_mul` together with `y ᵥ* Λ_B = Λ_Bᵀ *ᵥ y`. -/
 theorem lemma2Decomp_of_mul {k : ℕ}
     {W : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ}
@@ -409,7 +766,7 @@ theorem lemma2Decomp_of_mul {k : ℕ}
 /-- Lemma 4 (d): condition (ii) of Lemma 2 holds for `W` iff it holds
 for `Λ_A W Λ_B`. The backward direction applies the forward direction
 to the inverses `Λ_A⁻¹ = J Λ_Aᵀ J`, `Λ_B⁻¹ = J Λ_Bᵀ J` (Lorentz by
-`IsLorentz.inv`, modulo GAP 1) and uses
+`IsLorentz.inv`) and uses
 `(Λ_A⁻¹ Λ_A) = 1`, `(Λ_B Λ_B⁻¹) = 1`. -/
 theorem lemma2Decomp_mul_iff {k : ℕ}
     {W : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ}
@@ -497,20 +854,128 @@ theorem lorentzSVD_sigma_le {W : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ}
 eigenvalues of `J Wᵀ J W`, and its characteristic polynomial is
 `∏ i, (X - σᵢ²)`.
 
-Proof sketch (paper §4): from `W P = Λ Σ` and `P⁻¹ = J Pᵀ J` one gets
-`P⁻¹ (J Wᵀ J W) P = J Pᵀ (Wᵀ J W) P = J Σ Λᵀ J Λ Σ = J Σ J Σ = Σ²`,
-so `J Wᵀ J W` is similar to `Σ² = diag(σ₀², …, σₙ²)`; the eigenvalue
-claim is the similarity-invariance of eigenvalues, and the
-characteristic-polynomial claim is similarity-invariance of the
-characteristic polynomial plus `charpoly_diagonal`. The missing Lean
-ingredients are the similarity computation (which needs the SVD itself)
-and the eigenvector transport under conjugation. -/
+Proof (paper §4), now formalized: from `W P = Λ Σ` and
+`P⁻¹ = J Pᵀ J` one gets `P⁻¹ (J Wᵀ J W) P = J Σ J Σ = Σ²`, so
+`J Wᵀ J W` is similar to `Σ² = diag(σ₀², …, σₙ²)`; the eigenvalue
+claim follows from the eigenvector transport `P eᵢ`, and the
+characteristic-polynomial claim from similarity-invariance of the
+characteristic polynomial plus `charpoly_diagonal`. The key step is
+the matrix identity `(J Wᵀ J W) * P = P * diag(σ²)`, proved from
+`W = Λ Σ (J Pᵀ J)` and `Λᵀ J Λ = J`. -/
 theorem lorentzSingularValues_spec {W : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ}
     {σ : Fin (n + 1) → ℝ} (h : LorentzSVD n W σ) :
     (∀ i, Module.End.HasEigenvalue
       (lorentzJ n * Wᵀ * lorentzJ n * W).toLin' (σ i ^ 2)) ∧
       (lorentzJ n * Wᵀ * lorentzJ n * W).charpoly
         = ∏ i : Fin (n + 1), (Polynomial.X - Polynomial.C (σ i ^ 2)) := by
-  sorry
+  obtain ⟨Λ, P, hΛ, hP, hWP, _hσ0, _hσ⟩ := h
+  -- `J Pᵀ J` is the two-sided inverse of `P`.
+  have hS : (lorentzJ n * Pᵀ * lorentzJ n) * P = 1 := lorentz_left_inv n hP.1
+  have hPS : P * (lorentzJ n * Pᵀ * lorentzJ n) = 1 := lorentz_right_inv n hP.1
+  -- `J Σ J = Σ`, hence `J Σ J Σ = Σ²`.
+  have hJSig : lorentzJ n * Matrix.diagonal σ * lorentzJ n * Matrix.diagonal σ
+      = Matrix.diagonal (fun i => σ i ^ 2) := by
+    have h1 : lorentzJ n * Matrix.diagonal σ * lorentzJ n = Matrix.diagonal σ := by
+      simp only [lorentzJ, Matrix.diagonal_mul_diagonal]
+      congr 1
+      funext i
+      by_cases hi : i = 0 <;> simp [hi]
+    calc lorentzJ n * Matrix.diagonal σ * lorentzJ n * Matrix.diagonal σ
+        = (lorentzJ n * Matrix.diagonal σ * lorentzJ n) * Matrix.diagonal σ := rfl
+      _ = Matrix.diagonal σ * Matrix.diagonal σ := by rw [h1]
+      _ = Matrix.diagonal (fun i => σ i ^ 2) := by
+          rw [Matrix.diagonal_mul_diagonal]
+          congr 1
+          funext i
+          simp [pow_two]
+  -- `W = Λ Σ (J Pᵀ J)`, from `W P = Λ Σ` and `P (J Pᵀ J) = 1`.
+  have hW : W = Λ * Matrix.diagonal σ * (lorentzJ n * Pᵀ * lorentzJ n) := by
+    calc W = W * 1 := (Matrix.mul_one W).symm
+      _ = W * (P * (lorentzJ n * Pᵀ * lorentzJ n)) := by rw [hPS]
+      _ = (W * P) * (lorentzJ n * Pᵀ * lorentzJ n) := by simp only [Matrix.mul_assoc]
+      _ = (Λ * Matrix.diagonal σ) * (lorentzJ n * Pᵀ * lorentzJ n) := by rw [hWP]
+  -- The transpose, using `(J Pᵀ J)ᵀ = J P J` and `Σᵀ = Σ`.
+  have hWT : Wᵀ = (lorentzJ n * P * lorentzJ n) * (Matrix.diagonal σ * Λᵀ) := by
+    have hST : (lorentzJ n * Pᵀ * lorentzJ n)ᵀ = lorentzJ n * P * lorentzJ n := by
+      simp only [Matrix.transpose_mul, Matrix.transpose_transpose,
+        lorentzJ_transpose, Matrix.mul_assoc]
+    calc Wᵀ = (Λ * Matrix.diagonal σ * (lorentzJ n * Pᵀ * lorentzJ n))ᵀ := by rw [hW]
+      _ = (lorentzJ n * Pᵀ * lorentzJ n)ᵀ * (Λ * Matrix.diagonal σ)ᵀ :=
+          Matrix.transpose_mul _ _
+      _ = (lorentzJ n * Pᵀ * lorentzJ n)ᵀ * (Matrix.diagonal σ * Λᵀ) := by
+          congr 1
+          rw [Matrix.transpose_mul, Matrix.diagonal_transpose]
+      _ = (lorentzJ n * P * lorentzJ n) * (Matrix.diagonal σ * Λᵀ) := by rw [hST]
+  -- `J (J P J) = P J`.
+  have hJA : lorentzJ n * (lorentzJ n * P * lorentzJ n) = P * lorentzJ n := by
+    rw [← Matrix.mul_assoc, ← Matrix.mul_assoc, lorentzJ_mul_self, Matrix.one_mul]
+  -- The key similarity identity: `(J Wᵀ J W) * P = P * diag(σ²)`.
+  have key : (lorentzJ n * Wᵀ * lorentzJ n * W) * P
+      = P * Matrix.diagonal (fun i => σ i ^ 2) := by
+    calc (lorentzJ n * Wᵀ * lorentzJ n * W) * P
+        = lorentzJ n * Wᵀ * lorentzJ n * (W * P) := by simp only [Matrix.mul_assoc]
+      _ = lorentzJ n * Wᵀ * lorentzJ n * (Λ * Matrix.diagonal σ) := by rw [hWP]
+      _ = lorentzJ n * ((lorentzJ n * P * lorentzJ n) * (Matrix.diagonal σ * Λᵀ)) *
+            lorentzJ n * (Λ * Matrix.diagonal σ) := by rw [hWT]
+      _ = (lorentzJ n * (lorentzJ n * P * lorentzJ n)) * (Matrix.diagonal σ * Λᵀ) *
+            lorentzJ n * (Λ * Matrix.diagonal σ) := by simp only [Matrix.mul_assoc]
+      _ = (P * lorentzJ n) * (Matrix.diagonal σ * Λᵀ) * lorentzJ n *
+            (Λ * Matrix.diagonal σ) := by rw [hJA]
+      _ = P * lorentzJ n * Matrix.diagonal σ * (Λᵀ * lorentzJ n * Λ) *
+            Matrix.diagonal σ := by simp only [Matrix.mul_assoc]
+      _ = P * lorentzJ n * Matrix.diagonal σ * lorentzJ n * Matrix.diagonal σ := by
+          rw [hΛ.1]
+      _ = P * (lorentzJ n * Matrix.diagonal σ * lorentzJ n * Matrix.diagonal σ) := by
+          simp only [Matrix.mul_assoc]
+      _ = P * Matrix.diagonal (fun i => σ i ^ 2) := by rw [hJSig]
+  -- Hence `J Wᵀ J W = P * diag(σ²) * (J Pᵀ J)`.
+  have hQ : lorentzJ n * Wᵀ * lorentzJ n * W
+      = P * Matrix.diagonal (fun i => σ i ^ 2) * (lorentzJ n * Pᵀ * lorentzJ n) := by
+    have hcon := congrArg (· * (lorentzJ n * Pᵀ * lorentzJ n)) key
+    rw [Matrix.mul_assoc, hPS, Matrix.mul_one] at hcon
+    exact hcon
+  constructor
+  · -- Eigenvalues: `P eᵢ` is an eigenvector with eigenvalue `σᵢ²`.
+    intro i
+    have hDsingle : Matrix.diagonal (fun j => σ j ^ 2) *ᵥ Pi.single i (1 : ℝ)
+        = σ i ^ 2 • Pi.single i (1 : ℝ) := by
+      funext j
+      rw [Matrix.mulVec_diagonal]
+      simp only [Pi.smul_apply, Pi.single_apply]
+      by_cases hji : j = i
+      · subst hji
+        simp
+      · simp [hji]
+    have hv0 : P *ᵥ Pi.single i (1 : ℝ) ≠ 0 := by
+      intro h0
+      have h1 := congrArg ((lorentzJ n * Pᵀ * lorentzJ n) *ᵥ ·) h0
+      rw [Matrix.mulVec_mulVec, hS, Matrix.one_mulVec] at h1
+      have h2 := congrFun h1 i
+      simp at h2
+    have hvec : (lorentzJ n * Wᵀ * lorentzJ n * W).toLin'
+          (P *ᵥ Pi.single i (1 : ℝ))
+        = σ i ^ 2 • (P *ᵥ Pi.single i (1 : ℝ)) := by
+      rw [Matrix.toLin'_apply, Matrix.mulVec_mulVec, key, ← Matrix.mulVec_mulVec,
+        hDsingle, Matrix.mulVec_smul]
+    have hne : Module.End.eigenspace
+          (lorentzJ n * Wᵀ * lorentzJ n * W).toLin' (σ i ^ 2) ≠ ⊥ := by
+      rw [Submodule.ne_bot_iff]
+      exact ⟨P *ᵥ Pi.single i (1 : ℝ), Module.End.mem_eigenspace_iff.mpr hvec, hv0⟩
+    exact hne
+  · -- Characteristic polynomial, by similarity invariance.
+    calc (lorentzJ n * Wᵀ * lorentzJ n * W).charpoly
+        = (P * (Matrix.diagonal (fun i => σ i ^ 2) *
+            (lorentzJ n * Pᵀ * lorentzJ n))).charpoly := by
+          rw [hQ, Matrix.mul_assoc]
+      _ = ((Matrix.diagonal (fun i => σ i ^ 2) *
+            (lorentzJ n * Pᵀ * lorentzJ n)) * P).charpoly :=
+          Matrix.charpoly_mul_comm _ _
+      _ = (Matrix.diagonal (fun i => σ i ^ 2) *
+            ((lorentzJ n * Pᵀ * lorentzJ n) * P)).charpoly := by
+          rw [Matrix.mul_assoc]
+      _ = (Matrix.diagonal (fun i => σ i ^ 2)).charpoly := by
+          rw [hS, Matrix.mul_one]
+      _ = ∏ i : Fin (n + 1), (Polynomial.X - Polynomial.C (σ i ^ 2)) :=
+          Matrix.charpoly_diagonal _
 
 end GraceDanielsson
