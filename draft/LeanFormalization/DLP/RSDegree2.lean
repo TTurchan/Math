@@ -34,6 +34,8 @@ import Mathlib.Analysis.Normed.Algebra.Exponential
 import Mathlib.Analysis.SpecialFunctions.Log.Basic
 import Mathlib.Analysis.SpecialFunctions.Pow.Real
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
+import Mathlib.Algebra.Order.Round
 import Mathlib.Analysis.Real.Sqrt
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Data.Nat.Prime.Basic
@@ -377,24 +379,1004 @@ theorem lemmaC2_carry {h t : ℕ}
       Real.sqrt_sq (by norm_num : (0 : ℝ) ≤ (2 : ℝ))] at hle
   exact le_trans h1 h2
 
-/- Lemma F1 (sampled exponential, §6.3): ∑_m |d_m| ≤ 3 + ln l. -/
+/-- Harmonic sum bound: `H_n ≤ 1 + log n` for `n ≥ 1`. -/
+theorem harmonic_le_one_add_log {n : ℕ} (hn : 1 ≤ n) :
+    ∑ k ∈ Finset.Icc 1 n, (1 : ℝ) / k ≤ 1 + Real.log n := by
+  induction n, hn using Nat.le_induction with
+  | base => simp
+  | succ n hn ih =>
+    rw [Finset.sum_Icc_succ_top (by omega : 1 ≤ n + 1)]
+    have hpos : (0 : ℝ) < n := by exact_mod_cast (by omega : 0 < n)
+    have h2 := Real.one_sub_inv_le_log_of_pos
+      (show (0 : ℝ) < ((n : ℝ) + 1) / n by positivity)
+    rw [Real.log_div (by positivity) hpos.ne'] at h2
+    have h3 : (1 : ℝ) - (((n : ℝ) + 1) / n)⁻¹ = 1 / ((n : ℝ) + 1) := by
+      field_simp
+      ring
+    rw [h3] at h2
+    have hcast : (((n + 1 : ℕ) : ℝ)) = (n : ℝ) + 1 := by push_cast; ring
+    rw [hcast]
+    linarith [ih, h2]
+
+/-- `exp(2πiα)` depends only on `α` mod 1. -/
+theorem exp_two_pi_mul_I_sub_int (α : ℝ) (n : ℤ) :
+    Complex.exp ((2 * Real.pi * α : ℝ) * Complex.I)
+      = Complex.exp ((2 * Real.pi * (α - n) : ℝ) * Complex.I) := by
+  have h : ((2 * Real.pi * α : ℝ) : ℂ) * Complex.I
+      = (n : ℂ) * (2 * Real.pi * Complex.I)
+        + ((2 * Real.pi * (α - n) : ℝ) : ℂ) * Complex.I := by
+    push_cast
+    ring
+  rw [h, Complex.exp_add, Complex.exp_int_mul_two_pi_mul_I, one_mul]
+
+/-- `|exp(2πiδ) - 1| = 2|sin πδ|`. -/
+theorem norm_exp_two_pi_sub_one (δ : ℝ) :
+    ‖Complex.exp ((2 * Real.pi * δ : ℝ) * Complex.I) - 1‖
+      = 2 * |Real.sin (Real.pi * δ)| := by
+  have hexp : Complex.exp ((2 * Real.pi * δ : ℝ) * Complex.I)
+      = (Real.cos (2 * Real.pi * δ) : ℂ)
+        + (Real.sin (2 * Real.pi * δ) : ℂ) * Complex.I := by
+    rw [Complex.exp_mul_I, ← Complex.ofReal_cos, ← Complex.ofReal_sin]
+  have hnormsq : Complex.normSq
+        (Complex.exp ((2 * Real.pi * δ : ℝ) * Complex.I) - 1)
+      = (2 * Real.sin (Real.pi * δ)) ^ 2 := by
+    rw [hexp]
+    have hsub : (Real.cos (2 * Real.pi * δ) : ℂ)
+          + (Real.sin (2 * Real.pi * δ) : ℂ) * Complex.I - 1
+        = ((Real.cos (2 * Real.pi * δ) - 1 : ℝ) : ℂ)
+          + ((Real.sin (2 * Real.pi * δ) : ℝ) : ℂ) * Complex.I := by
+      push_cast
+      ring
+    rw [hsub, Complex.normSq_add_mul_I]
+    have hcos : Real.cos (2 * Real.pi * δ)
+        = 1 - 2 * (Real.sin (Real.pi * δ)) ^ 2 := by
+      rw [show 2 * Real.pi * δ = 2 * (Real.pi * δ) by ring,
+        Real.cos_two_mul_eq_one_sub]
+    have hsin : Real.sin (2 * Real.pi * δ)
+        = 2 * Real.sin (Real.pi * δ) * Real.cos (Real.pi * δ) := by
+      rw [show 2 * Real.pi * δ = 2 * (Real.pi * δ) by ring, Real.sin_two_mul]
+    rw [hcos, hsin]
+    have hcs := Real.sin_sq_add_cos_sq (Real.pi * δ)
+    have hid : (1 - 2 * (Real.sin (Real.pi * δ)) ^ 2 - 1) ^ 2
+          + (2 * Real.sin (Real.pi * δ) * Real.cos (Real.pi * δ)) ^ 2
+        = 4 * (Real.sin (Real.pi * δ)) ^ 2
+          * ((Real.sin (Real.pi * δ)) ^ 2 + (Real.cos (Real.pi * δ)) ^ 2) := by
+      ring
+    rw [hid, hcs]
+    ring
+  rw [Complex.normSq_eq_norm_sq] at hnormsq
+  have h2 : ‖Complex.exp ((2 * Real.pi * δ : ℝ) * Complex.I) - 1‖ ^ 2
+      = |2 * Real.sin (Real.pi * δ)| ^ 2 := by
+    rw [hnormsq, sq_abs]
+  have h3 := (sq_eq_sq₀ (norm_nonneg _) (abs_nonneg _)).mp h2
+  rw [h3, abs_mul, abs_of_nonneg (by norm_num : (0 : ℝ) ≤ 2)]
+
+/-- Dirichlet kernel bound: for `ζ = exp(2πiα)`, `‖∑_{u<n} ζ^u‖ ≤ n` and
+`2‖α‖·‖∑_{u<n} ζ^u‖ ≤ 1`, where `‖α‖ = |α - round α|` is the distance from
+`α` to the nearest integer. The second estimate is the geometric-series bound
+`‖∑‖ ≤ 2/|1-ζ|` plus Jordan's inequality `|1-ζ| = 2|sin πα| ≥ 4‖α‖`. -/
+theorem dirichlet_kernel_bound (α : ℝ) (n : ℕ) :
+    ‖∑ u ∈ Finset.range n,
+        Complex.exp ((2 * Real.pi * α : ℝ) * Complex.I) ^ u‖ ≤ n ∧
+      2 * |α - round α| *
+        ‖∑ u ∈ Finset.range n,
+          Complex.exp ((2 * Real.pi * α : ℝ) * Complex.I) ^ u‖ ≤ 1 := by
+  set ζ : ℂ := Complex.exp ((2 * Real.pi * α : ℝ) * Complex.I) with hζdef
+  set δ : ℝ := α - round α with hδdef
+  have hζnorm : ‖ζ‖ = 1 := Complex.norm_exp_ofReal_mul_I _
+  have hbound : ‖∑ u ∈ Finset.range n, ζ ^ u‖ ≤ n := by
+    calc ‖∑ u ∈ Finset.range n, ζ ^ u‖
+        ≤ ∑ u ∈ Finset.range n, ‖ζ ^ u‖ := norm_sum_le _ _
+      _ = ∑ u ∈ Finset.range n, (1 : ℝ) := by
+          apply Finset.sum_congr rfl
+          intro u _
+          rw [norm_pow, hζnorm, one_pow]
+      _ = n := by simp
+  refine ⟨hbound, ?_⟩
+  have hδ : |δ| ≤ 1 / 2 := abs_sub_round α
+  by_cases hd : δ = 0
+  · simp [hd]
+  · have hζδ : ζ = Complex.exp ((2 * Real.pi * δ : ℝ) * Complex.I) := by
+      rw [hζdef, exp_two_pi_mul_I_sub_int α (round α)]
+    have hnorm1 : ‖ζ - 1‖ = 2 * |Real.sin (Real.pi * δ)| := by
+      rw [hζδ]
+      exact norm_exp_two_pi_sub_one δ
+    have hjordan : 4 * |δ| ≤ ‖ζ - 1‖ := by
+      rw [hnorm1]
+      have hj : 2 / Real.pi * |Real.pi * δ| ≤ |Real.sin (Real.pi * δ)| :=
+        Real.mul_abs_le_abs_sin (by
+          rw [abs_mul, abs_of_nonneg Real.pi_pos.le]
+          calc Real.pi * |δ| ≤ Real.pi * (1 / 2) :=
+                mul_le_mul_of_nonneg_left hδ Real.pi_pos.le
+            _ = Real.pi / 2 := by ring)
+      have h2 : 2 / Real.pi * |Real.pi * δ| = 2 * |δ| := by
+        rw [abs_mul, abs_of_nonneg Real.pi_pos.le]
+        field_simp
+      linarith [hj, h2]
+    have hζne : ζ ≠ 1 := by
+      intro h1
+      have h0 : ‖ζ - 1‖ = 0 := by rw [h1]; simp
+      have h00 : |δ| = 0 := by linarith [hjordan, h0, abs_nonneg δ]
+      exact hd (abs_eq_zero.mp h00)
+    have hgeom : ‖∑ u ∈ Finset.range n, ζ ^ u‖ ≤ 2 / ‖ζ - 1‖ := by
+      rw [geom_sum_eq hζne n, norm_div]
+      have h1 : ‖ζ ^ n - 1‖ ≤ 2 := by
+        calc ‖ζ ^ n - 1‖ ≤ ‖ζ ^ n‖ + ‖(1 : ℂ)‖ := norm_sub_le _ _
+          _ = 2 := by rw [norm_pow, hζnorm, one_pow, norm_one]; norm_num
+      calc ‖ζ ^ n - 1‖ / ‖ζ - 1‖ ≤ 2 / ‖ζ - 1‖ := by gcongr
+        _ = 2 / ‖ζ - 1‖ := rfl
+    have hpos : (0 : ℝ) < ‖ζ - 1‖ := by
+      have hposδ : (0 : ℝ) < |δ| := abs_pos.mpr hd
+      linarith [hjordan]
+    calc 2 * |δ| * ‖∑ u ∈ Finset.range n, ζ ^ u‖
+        ≤ 2 * |δ| * (2 / ‖ζ - 1‖) :=
+          mul_le_mul_of_nonneg_left hgeom (by positivity)
+      _ = 4 * |δ| / ‖ζ - 1‖ := by ring
+      _ ≤ 1 := by
+          rw [div_le_one hpos]
+          exact hjordan
+
+/-- Weight of one grid point in the annulus count: `1` for the two central
+points `s = 0, 1`, and `1/(2(s-1))` resp. `1/(2|s|)` further out. -/
+noncomputable def annulusWeight (s : ℤ) : ℝ :=
+  if s = 0 then 1 else if s = 1 then 1
+    else if 2 ≤ s then 1 / (2 * ((s : ℝ) - 1)) else 1 / (2 * |(s : ℝ)|)
+
+theorem annulusWeight_zero {s : ℤ} (h : s = 0) : annulusWeight s = 1 := by
+  simp only [annulusWeight, ite_eq_left h]
+
+theorem annulusWeight_one {s : ℤ} (h : s = 1) : annulusWeight s = 1 := by
+  simp only [annulusWeight, ite_eq_right (by omega : ¬ s = 0), ite_eq_left h]
+
+theorem annulusWeight_ge_two {s : ℤ} (h : 2 ≤ s) :
+    annulusWeight s = 1 / (2 * ((s : ℝ) - 1)) := by
+  simp only [annulusWeight, ite_eq_right (by omega : ¬ s = 0),
+    ite_eq_right (by omega : ¬ s = 1), ite_eq_left h]
+
+theorem annulusWeight_le_neg_one {s : ℤ} (h : s ≤ -1) :
+    annulusWeight s = 1 / (2 * |(s : ℝ)|) := by
+  simp only [annulusWeight, ite_eq_right (by omega : ¬ s = 0),
+    ite_eq_right (by omega : ¬ s = 1), ite_eq_right (by omega : ¬ 2 ≤ s)]
+
+/-- A finite set of integers contains at most one point equal to `a`. -/
+theorem card_filter_eq_le_one (S : Finset ℤ) (a : ℤ) :
+    (S.filter (· = a)).card ≤ 1 := by
+  apply Finset.card_le_one.mpr
+  intro x hx y hy
+  simp only [Finset.mem_filter] at hx hy
+  rw [hx.2, hy.2]
+
+/-- If `φ` is injective on `T` and takes values in `[1, ℓ]`, the sum of `1/φ`
+over `T` is at most the harmonic sum `H_ℓ`. -/
+theorem sum_inv_le_harmonic {ℓ : ℕ} (T : Finset ℤ) (φ : ℤ → ℕ)
+    (hφ : Set.InjOn φ T) (hφmem : ∀ t ∈ T, 1 ≤ φ t ∧ φ t ≤ ℓ) :
+    ∑ t ∈ T, (1 : ℝ) / (φ t) ≤ ∑ k ∈ Finset.Icc 1 ℓ, (1 : ℝ) / k := by
+  have hsum : ∑ t ∈ T, (1 : ℝ) / (φ t)
+      = ∑ j ∈ T.image φ, (1 : ℝ) / j :=
+    (Finset.sum_image (f := fun j : ℕ => (1 : ℝ) / (j : ℝ)) hφ).symm
+  rw [hsum]
+  apply Finset.sum_le_sum_of_subset_of_nonneg
+  · intro j hj
+    simp only [Finset.mem_image] at hj
+    obtain ⟨t, ht, rfl⟩ := hj
+    rw [Finset.mem_Icc]
+    exact hφmem t ht
+  · intro j _ _
+    positivity
+
+/-- Annulus count for the `1/ℓ`-grid: the `annulusWeight` weights over a set `S`
+of integers in `[-ℓ/2, ℓ/2+1]` sum to at most `2 + H_ℓ`. At most one point has
+`s = 0` or `s = 1` (weight `≤ 1` each); for `s ≥ 2` the weights are
+`1/(2(s-1))` with distinct values `s - 1 ∈ [1, ℓ]`; for `s ≤ -1` they are
+`1/(2|s|)` with distinct values `|s| ∈ [1, ℓ]`. -/
+theorem count_annulus {ℓ : ℕ} (hℓ : 1 ≤ ℓ)
+    (S : Finset ℤ) (hS : ∀ s ∈ S, -(ℓ : ℝ) / 2 ≤ (s : ℝ) ∧ (s : ℝ) ≤ (ℓ : ℝ) / 2 + 1) :
+    ∑ s ∈ S, annulusWeight s ≤ 2 + ∑ k ∈ Finset.Icc 1 ℓ, (1 : ℝ) / k := by
+  have hA : ∑ s ∈ S.filter (fun s => s = 0), annulusWeight s ≤ 1 := by
+    calc ∑ s ∈ S.filter (fun s => s = 0), annulusWeight s
+        ≤ ∑ s ∈ S.filter (fun s => s = 0), (1 : ℝ) := by
+          apply Finset.sum_le_sum
+          intro s hs
+          rw [Finset.mem_filter] at hs
+          exact le_of_eq (annulusWeight_zero hs.2)
+      _ = ((S.filter (fun s => s = 0)).card : ℝ) := by simp
+      _ ≤ 1 := by exact_mod_cast card_filter_eq_le_one S 0
+  have hB : ∑ s ∈ (S.filter (fun s => ¬ s = 0)).filter (fun s => s = 1),
+      annulusWeight s ≤ 1 := by
+    calc ∑ s ∈ (S.filter (fun s => ¬ s = 0)).filter (fun s => s = 1),
+            annulusWeight s
+        ≤ ∑ s ∈ (S.filter (fun s => ¬ s = 0)).filter (fun s => s = 1),
+            (1 : ℝ) := by
+          apply Finset.sum_le_sum
+          intro s hs
+          rw [Finset.mem_filter] at hs
+          exact le_of_eq (annulusWeight_one hs.2)
+      _ = (((S.filter (fun s => ¬ s = 0)).filter (fun s => s = 1)).card : ℝ) := by simp
+      _ ≤ 1 := by
+          exact_mod_cast card_filter_eq_le_one (S.filter (fun s => ¬ s = 0)) 1
+  have hC : ∑ s ∈ ((S.filter (fun s => ¬ s = 0)).filter (fun s => ¬ s = 1)).filter
+        (fun s => 2 ≤ s), annulusWeight s
+      ≤ (1 / 2) * ∑ k ∈ Finset.Icc 1 ℓ, (1 : ℝ) / k := by
+    have hCeval : ∑ s ∈ ((S.filter (fun s => ¬ s = 0)).filter
+          (fun s => ¬ s = 1)).filter (fun s => 2 ≤ s), annulusWeight s
+        = ∑ s ∈ ((S.filter (fun s => ¬ s = 0)).filter
+          (fun s => ¬ s = 1)).filter (fun s => 2 ≤ s),
+          (1 : ℝ) / (2 * ((s : ℝ) - 1)) := by
+      apply Finset.sum_congr rfl
+      intro s hs
+      rw [Finset.mem_filter] at hs
+      exact annulusWeight_ge_two hs.2
+    rw [hCeval]
+    have hC2 : ∑ s ∈ ((S.filter (fun s => ¬ s = 0)).filter
+          (fun s => ¬ s = 1)).filter (fun s => 2 ≤ s),
+          (1 : ℝ) / (2 * ((s : ℝ) - 1))
+        = (1 / 2) * ∑ s ∈ ((S.filter (fun s => ¬ s = 0)).filter
+          (fun s => ¬ s = 1)).filter (fun s => 2 ≤ s), (1 : ℝ) / ((s : ℝ) - 1) := by
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro s _
+      rw [one_div, mul_inv, one_div, one_div]
+    rw [hC2]
+    apply mul_le_mul_of_nonneg_left _ (by norm_num : (0 : ℝ) ≤ 1 / 2)
+    have hφ : ∀ s ∈ ((S.filter (fun s => ¬ s = 0)).filter
+          (fun s => ¬ s = 1)).filter (fun s => 2 ≤ s),
+        (((s - 1).toNat : ℕ) : ℝ) = (s : ℝ) - 1 := by
+      intro s hs
+      have hs2 : (2 : ℤ) ≤ s := (Finset.mem_filter.mp hs).2
+      have h1 : ((s - 1).toNat : ℤ) = s - 1 := Int.toNat_of_nonneg (by omega)
+      have h2 : (((s - 1).toNat : ℤ) : ℝ) = ((s - 1).toNat : ℝ) := Int.cast_natCast _
+      rw [← h2, h1]
+      push_cast
+      ring
+    have hsum : ∑ s ∈ ((S.filter (fun s => ¬ s = 0)).filter
+          (fun s => ¬ s = 1)).filter (fun s => 2 ≤ s), (1 : ℝ) / ((s : ℝ) - 1)
+        = ∑ s ∈ ((S.filter (fun s => ¬ s = 0)).filter
+          (fun s => ¬ s = 1)).filter (fun s => 2 ≤ s),
+          (1 : ℝ) / (((s - 1).toNat : ℕ)) := by
+      apply Finset.sum_congr rfl
+      intro s hs
+      rw [hφ s hs]
+    rw [hsum]
+    apply sum_inv_le_harmonic _ (fun s => (s - 1).toNat)
+    · intro a ha b hb hab
+      have ha2 : (2 : ℤ) ≤ a := (Finset.mem_filter.mp ha).2
+      have hb2 : (2 : ℤ) ≤ b := (Finset.mem_filter.mp hb).2
+      have h1 : ((a - 1).toNat : ℤ) = a - 1 := Int.toNat_of_nonneg (by omega)
+      have h2 : ((b - 1).toNat : ℤ) = b - 1 := Int.toNat_of_nonneg (by omega)
+      have h3 : ((a - 1).toNat : ℤ) = ((b - 1).toNat : ℤ) := by exact_mod_cast hab
+      rw [h1, h2] at h3
+      omega
+    · intro t ht
+      have ht2 : (2 : ℤ) ≤ t := (Finset.mem_filter.mp ht).2
+      have htS : t ∈ S :=
+        (Finset.mem_filter.mp (Finset.mem_filter.mp (Finset.mem_filter.mp ht).1).1).1
+      have htb := hS t htS
+      have h1 : ((t - 1).toNat : ℤ) = t - 1 := Int.toNat_of_nonneg (by omega)
+      constructor
+      · have hle : (1 : ℤ) ≤ ((t - 1).toNat : ℤ) := by rw [h1]; omega
+        exact_mod_cast hle
+      · have hle : ((t - 1).toNat : ℤ) ≤ (ℓ : ℤ) := by
+          rw [h1]
+          have htr : ((t - 1 : ℤ) : ℝ) ≤ (ℓ : ℝ) := by
+            push_cast
+            have hℓr : (0 : ℝ) ≤ ℓ := by positivity
+            linarith [htb.2, hℓr]
+          exact_mod_cast htr
+        exact_mod_cast hle
+  have hD : ∑ s ∈ ((S.filter (fun s => ¬ s = 0)).filter (fun s => ¬ s = 1)).filter
+        (fun s => ¬ 2 ≤ s), annulusWeight s
+      ≤ (1 / 2) * ∑ k ∈ Finset.Icc 1 ℓ, (1 : ℝ) / k := by
+    have hDeval : ∑ s ∈ ((S.filter (fun s => ¬ s = 0)).filter
+          (fun s => ¬ s = 1)).filter (fun s => ¬ 2 ≤ s), annulusWeight s
+        = ∑ s ∈ ((S.filter (fun s => ¬ s = 0)).filter
+          (fun s => ¬ s = 1)).filter (fun s => ¬ 2 ≤ s),
+          (1 : ℝ) / (2 * |(s : ℝ)|) := by
+      apply Finset.sum_congr rfl
+      intro s hs
+      rw [Finset.mem_filter] at hs
+      have hs3 : ¬ 2 ≤ s := hs.2
+      have h1 := Finset.mem_filter.mp hs.1
+      have hs2 : s ≠ 1 := h1.2
+      have h0 := Finset.mem_filter.mp h1.1
+      have hs1 : s ≠ 0 := h0.2
+      exact annulusWeight_le_neg_one (by omega)
+    rw [hDeval]
+    have hD2 : ∑ s ∈ ((S.filter (fun s => ¬ s = 0)).filter
+          (fun s => ¬ s = 1)).filter (fun s => ¬ 2 ≤ s),
+          (1 : ℝ) / (2 * |(s : ℝ)|)
+        = (1 / 2) * ∑ s ∈ ((S.filter (fun s => ¬ s = 0)).filter
+          (fun s => ¬ s = 1)).filter (fun s => ¬ 2 ≤ s), (1 : ℝ) / |(s : ℝ)| := by
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro s _
+      rw [one_div, mul_inv, one_div, one_div]
+    rw [hD2]
+    apply mul_le_mul_of_nonneg_left _ (by norm_num : (0 : ℝ) ≤ 1 / 2)
+    have hφ : ∀ s ∈ ((S.filter (fun s => ¬ s = 0)).filter
+          (fun s => ¬ s = 1)).filter (fun s => ¬ 2 ≤ s),
+        (((-s).toNat : ℕ) : ℝ) = |(s : ℝ)| := by
+      intro s hs
+      rw [Finset.mem_filter] at hs
+      have hs1 : s ≤ -1 := by
+        have h1 := Finset.mem_filter.mp hs.1
+        have h2 := Finset.mem_filter.mp h1.1
+        have h3 := h2.2
+        have h4 := h1.2
+        have h5 := hs.2
+        omega
+      have h1 : (((-s).toNat : ℤ)) = -s := Int.toNat_of_nonneg (by omega)
+      have h2 : (((-s).toNat : ℤ) : ℝ) = ((-s).toNat : ℝ) := Int.cast_natCast _
+      rw [← h2, h1]
+      push_cast
+      have hs0 : (s : ℝ) ≤ 0 := by
+        have h : (s : ℝ) ≤ -1 := by exact_mod_cast hs1
+        linarith
+      rw [abs_of_nonpos hs0]
+    have hsum : ∑ s ∈ ((S.filter (fun s => ¬ s = 0)).filter
+          (fun s => ¬ s = 1)).filter (fun s => ¬ 2 ≤ s), (1 : ℝ) / |(s : ℝ)|
+        = ∑ s ∈ ((S.filter (fun s => ¬ s = 0)).filter
+          (fun s => ¬ s = 1)).filter (fun s => ¬ 2 ≤ s),
+          (1 : ℝ) / (((-s).toNat : ℕ)) := by
+      apply Finset.sum_congr rfl
+      intro s hs
+      rw [hφ s hs]
+    rw [hsum]
+    apply sum_inv_le_harmonic _ (fun s => (-s).toNat)
+    · intro a ha b hb hab
+      have ha1 : a ≤ -1 := by
+        have h1 := (Finset.mem_filter.mp ha).1
+        have h2 := (Finset.mem_filter.mp h1).1
+        have h3 := (Finset.mem_filter.mp h2).2
+        have h4 := (Finset.mem_filter.mp h1).2
+        have h5 := (Finset.mem_filter.mp ha).2
+        omega
+      have hb1 : b ≤ -1 := by
+        have h1 := (Finset.mem_filter.mp hb).1
+        have h2 := (Finset.mem_filter.mp h1).1
+        have h3 := (Finset.mem_filter.mp h2).2
+        have h4 := (Finset.mem_filter.mp h1).2
+        have h5 := (Finset.mem_filter.mp hb).2
+        omega
+      have h1 : ((-a).toNat : ℤ) = -a := Int.toNat_of_nonneg (by omega)
+      have h2 : ((-b).toNat : ℤ) = -b := Int.toNat_of_nonneg (by omega)
+      have h3 : ((-a).toNat : ℤ) = ((-b).toNat : ℤ) := by exact_mod_cast hab
+      rw [h1, h2] at h3
+      omega
+    · intro t ht
+      have htS : t ∈ S :=
+        (Finset.mem_filter.mp (Finset.mem_filter.mp (Finset.mem_filter.mp ht).1).1).1
+      have htb := hS t htS
+      have ht1 : t ≤ -1 := by
+        have h1 := (Finset.mem_filter.mp ht).1
+        have h2 := (Finset.mem_filter.mp h1).1
+        have h3 := (Finset.mem_filter.mp h2).2
+        have h4 := (Finset.mem_filter.mp h1).2
+        have h5 := (Finset.mem_filter.mp ht).2
+        omega
+      constructor
+      · have hle : (1 : ℤ) ≤ ((-t).toNat : ℤ) := by
+          rw [Int.toNat_of_nonneg (by omega : (0 : ℤ) ≤ -t)]
+          omega
+        exact_mod_cast hle
+      · have hle : ((-t).toNat : ℤ) ≤ (ℓ : ℤ) := by
+          rw [Int.toNat_of_nonneg (by omega : (0 : ℤ) ≤ -t)]
+          have htr : ((-t : ℤ) : ℝ) ≤ (ℓ : ℝ) := by
+            push_cast
+            have hℓr : (0 : ℝ) ≤ ℓ := by positivity
+            linarith [htb.1, hℓr]
+          exact_mod_cast htr
+        exact_mod_cast hle
+  have e1 := Finset.sum_filter_add_sum_filter_not S (fun s => s = 0) annulusWeight
+  have e2 := Finset.sum_filter_add_sum_filter_not (S.filter (fun s => ¬ s = 0))
+    (fun s => s = 1) annulusWeight
+  have e3 := Finset.sum_filter_add_sum_filter_not
+    ((S.filter (fun s => ¬ s = 0)).filter (fun s => ¬ s = 1))
+    (fun s => 2 ≤ s) annulusWeight
+  rw [← e1, ← e2, ← e3]
+  linarith [hA, hB, hC, hD]
+
+/-- Weight for the centred (`f = 0`) annulus count: `1` at `s = 0`, else `1/(2|s|)`. -/
+noncomputable def annulusWeightZero (s : ℤ) : ℝ :=
+  if s = 0 then 1 else 1 / (2 * |(s : ℝ)|)
+
+theorem annulusWeightZero_zero {s : ℤ} (h : s = 0) : annulusWeightZero s = 1 := by
+  simp only [annulusWeightZero, ite_eq_left h]
+
+theorem annulusWeightZero_ne_zero {s : ℤ} (h : s ≠ 0) :
+    annulusWeightZero s = 1 / (2 * |(s : ℝ)|) := by
+  simp only [annulusWeightZero, ite_eq_right h]
+
+/-- Annulus count for the centred `1/ℓ`-grid (`f = 0`): the `annulusWeightZero`
+weights over a set `S` of integers in `[-ℓ/2, ℓ/2+1]` sum to at most `1 + H_ℓ`.
+At most one point has `s = 0` (weight `≤ 1`); the positive and negative points
+each contribute at most `(1/2) H_ℓ` since `|s|` takes distinct values in
+`[1, ℓ]` on each side. -/
+theorem count_annulus_zero {ℓ : ℕ} (hℓ : 1 ≤ ℓ)
+    (S : Finset ℤ) (hS : ∀ s ∈ S, -(ℓ : ℝ) / 2 ≤ (s : ℝ) ∧ (s : ℝ) ≤ (ℓ : ℝ) / 2 + 1) :
+    ∑ s ∈ S, annulusWeightZero s ≤ 1 + ∑ k ∈ Finset.Icc 1 ℓ, (1 : ℝ) / k := by
+  have hA : ∑ s ∈ S.filter (fun s => s = 0), annulusWeightZero s ≤ 1 := by
+    calc ∑ s ∈ S.filter (fun s => s = 0), annulusWeightZero s
+        ≤ ∑ s ∈ S.filter (fun s => s = 0), (1 : ℝ) := by
+          apply Finset.sum_le_sum
+          intro s hs
+          rw [Finset.mem_filter] at hs
+          exact le_of_eq (annulusWeightZero_zero hs.2)
+      _ = ((S.filter (fun s => s = 0)).card : ℝ) := by simp
+      _ ≤ 1 := by exact_mod_cast card_filter_eq_le_one S 0
+  have hB : ∑ s ∈ (S.filter (fun s => ¬ s = 0)).filter (fun s => 0 < s),
+        annulusWeightZero s
+      ≤ (1 / 2) * ∑ k ∈ Finset.Icc 1 ℓ, (1 : ℝ) / k := by
+    have hBeval : ∑ s ∈ (S.filter (fun s => ¬ s = 0)).filter (fun s => 0 < s),
+          annulusWeightZero s
+        = ∑ s ∈ (S.filter (fun s => ¬ s = 0)).filter (fun s => 0 < s),
+          (1 : ℝ) / (2 * (s : ℝ)) := by
+      apply Finset.sum_congr rfl
+      intro s hs
+      rw [Finset.mem_filter] at hs
+      have hs0 : s ≠ 0 := (Finset.mem_filter.mp hs.1).2
+      rw [annulusWeightZero_ne_zero hs0,
+        abs_of_nonneg (by exact_mod_cast hs.2.le : (0 : ℝ) ≤ (s : ℝ))]
+    rw [hBeval]
+    have hB2 : ∑ s ∈ (S.filter (fun s => ¬ s = 0)).filter (fun s => 0 < s),
+          (1 : ℝ) / (2 * (s : ℝ))
+        = (1 / 2) * ∑ s ∈ (S.filter (fun s => ¬ s = 0)).filter (fun s => 0 < s),
+          (1 : ℝ) / (s : ℝ) := by
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro s _
+      rw [one_div, mul_inv, one_div, one_div]
+    rw [hB2]
+    apply mul_le_mul_of_nonneg_left _ (by norm_num : (0 : ℝ) ≤ 1 / 2)
+    have hφ : ∀ s ∈ (S.filter (fun s => ¬ s = 0)).filter (fun s => 0 < s),
+        ((s.toNat : ℕ) : ℝ) = (s : ℝ) := by
+      intro s hs
+      have hs0 : (0 : ℤ) ≤ s := by
+        have h2 := (Finset.mem_filter.mp hs).2
+        omega
+      have h1 : ((s.toNat : ℤ)) = s := Int.toNat_of_nonneg hs0
+      have h2 : (((s.toNat : ℤ) : ℝ)) = ((s.toNat : ℕ) : ℝ) := Int.cast_natCast _
+      rw [← h2, h1]
+    have hsum : ∑ s ∈ (S.filter (fun s => ¬ s = 0)).filter (fun s => 0 < s),
+          (1 : ℝ) / (s : ℝ)
+        = ∑ s ∈ (S.filter (fun s => ¬ s = 0)).filter (fun s => 0 < s),
+          (1 : ℝ) / ((s.toNat : ℕ)) := by
+      apply Finset.sum_congr rfl
+      intro s hs
+      rw [hφ s hs]
+    rw [hsum]
+    apply sum_inv_le_harmonic _ (fun s => s.toNat)
+    · intro a ha b hb hab
+      have ha0 : (0 : ℤ) ≤ a := by
+        have h2 := (Finset.mem_filter.mp ha).2
+        omega
+      have hb0 : (0 : ℤ) ≤ b := by
+        have h2 := (Finset.mem_filter.mp hb).2
+        omega
+      have h1 : ((a.toNat : ℤ)) = a := Int.toNat_of_nonneg ha0
+      have h2 : ((b.toNat : ℤ)) = b := Int.toNat_of_nonneg hb0
+      have h3 : ((a.toNat : ℤ)) = ((b.toNat : ℤ)) := by exact_mod_cast hab
+      rw [h1, h2] at h3
+      exact h3
+    · intro t ht
+      have htS : t ∈ S := (Finset.mem_filter.mp (Finset.mem_filter.mp ht).1).1
+      have htb := hS t htS
+      have ht0 : (0 : ℤ) < t := (Finset.mem_filter.mp ht).2
+      have h1 : ((t.toNat : ℤ)) = t := Int.toNat_of_nonneg ht0.le
+      constructor
+      · have hle : (1 : ℤ) ≤ ((t.toNat : ℤ)) := by rw [h1]; omega
+        exact_mod_cast hle
+      · have hle : ((t.toNat : ℤ)) ≤ (ℓ : ℤ) := by
+          rw [h1]
+          have h2t : (2 * t : ℤ) ≤ (ℓ : ℤ) + 2 := by
+            have hreal : (2 : ℝ) * (t : ℝ) ≤ (ℓ : ℝ) + 2 := by
+              have hℓr : (0 : ℝ) ≤ ℓ := by positivity
+              linarith [htb.2, hℓr]
+            have hcast : (((2 * t : ℤ) : ℝ)) = 2 * (t : ℝ) := by push_cast; ring
+            have hcast2 : (((ℓ : ℤ) + 2 : ℤ) : ℝ) = (ℓ : ℝ) + 2 := by push_cast; ring
+            rw [← hcast, ← hcast2] at hreal
+            exact_mod_cast hreal
+          omega
+        exact_mod_cast hle
+  have hC : ∑ s ∈ (S.filter (fun s => ¬ s = 0)).filter (fun s => ¬ 0 < s),
+        annulusWeightZero s
+      ≤ (1 / 2) * ∑ k ∈ Finset.Icc 1 ℓ, (1 : ℝ) / k := by
+    have hCeval : ∑ s ∈ (S.filter (fun s => ¬ s = 0)).filter (fun s => ¬ 0 < s),
+          annulusWeightZero s
+        = ∑ s ∈ (S.filter (fun s => ¬ s = 0)).filter (fun s => ¬ 0 < s),
+          (1 : ℝ) / (2 * |(s : ℝ)|) := by
+      apply Finset.sum_congr rfl
+      intro s hs
+      rw [Finset.mem_filter] at hs
+      have hs0 : s ≠ 0 := (Finset.mem_filter.mp hs.1).2
+      exact annulusWeightZero_ne_zero hs0
+    rw [hCeval]
+    have hC2 : ∑ s ∈ (S.filter (fun s => ¬ s = 0)).filter (fun s => ¬ 0 < s),
+          (1 : ℝ) / (2 * |(s : ℝ)|)
+        = (1 / 2) * ∑ s ∈ (S.filter (fun s => ¬ s = 0)).filter (fun s => ¬ 0 < s),
+          (1 : ℝ) / |(s : ℝ)| := by
+      rw [Finset.mul_sum]
+      apply Finset.sum_congr rfl
+      intro s _
+      rw [one_div, mul_inv, one_div, one_div]
+    rw [hC2]
+    apply mul_le_mul_of_nonneg_left _ (by norm_num : (0 : ℝ) ≤ 1 / 2)
+    have hφ : ∀ s ∈ (S.filter (fun s => ¬ s = 0)).filter (fun s => ¬ 0 < s),
+        (((-s).toNat : ℕ) : ℝ) = |(s : ℝ)| := by
+      intro s hs
+      rw [Finset.mem_filter] at hs
+      have hs1 : s ≤ -1 := by
+        have h1 := Finset.mem_filter.mp hs.1
+        have h2 := h1.2
+        have h3 := hs.2
+        omega
+      have h1 : (((-s).toNat : ℤ)) = -s := Int.toNat_of_nonneg (by omega)
+      have h2 : (((-s).toNat : ℤ) : ℝ) = ((-s).toNat : ℝ) := Int.cast_natCast _
+      rw [← h2, h1]
+      push_cast
+      have hs0 : (s : ℝ) ≤ 0 := by
+        have h : (s : ℝ) ≤ -1 := by exact_mod_cast hs1
+        linarith
+      rw [abs_of_nonpos hs0]
+    have hsum : ∑ s ∈ (S.filter (fun s => ¬ s = 0)).filter (fun s => ¬ 0 < s),
+          (1 : ℝ) / |(s : ℝ)|
+        = ∑ s ∈ (S.filter (fun s => ¬ s = 0)).filter (fun s => ¬ 0 < s),
+          (1 : ℝ) / (((-s).toNat : ℕ)) := by
+      apply Finset.sum_congr rfl
+      intro s hs
+      rw [hφ s hs]
+    rw [hsum]
+    apply sum_inv_le_harmonic _ (fun s => (-s).toNat)
+    · intro a ha b hb hab
+      have ha1 : a ≤ -1 := by
+        have h1 := (Finset.mem_filter.mp ha).1
+        have h2 := (Finset.mem_filter.mp h1).2
+        have h3 := (Finset.mem_filter.mp ha).2
+        omega
+      have hb1 : b ≤ -1 := by
+        have h1 := (Finset.mem_filter.mp hb).1
+        have h2 := (Finset.mem_filter.mp h1).2
+        have h3 := (Finset.mem_filter.mp hb).2
+        omega
+      have h1 : ((-a).toNat : ℤ) = -a := Int.toNat_of_nonneg (by omega)
+      have h2 : ((-b).toNat : ℤ) = -b := Int.toNat_of_nonneg (by omega)
+      have h3 : ((-a).toNat : ℤ) = ((-b).toNat : ℤ) := by exact_mod_cast hab
+      rw [h1, h2] at h3
+      omega
+    · intro t ht
+      have htS : t ∈ S := (Finset.mem_filter.mp (Finset.mem_filter.mp ht).1).1
+      have htb := hS t htS
+      have ht1 : t ≤ -1 := by
+        have h1 := (Finset.mem_filter.mp ht).1
+        have h2 := (Finset.mem_filter.mp h1).2
+        have h3 := (Finset.mem_filter.mp ht).2
+        omega
+      have h1 : ((-t).toNat : ℤ) = -t := Int.toNat_of_nonneg (by omega)
+      constructor
+      · have hle : (1 : ℤ) ≤ ((-t).toNat : ℤ) := by rw [h1]; omega
+        exact_mod_cast hle
+      · have hle : ((-t).toNat : ℤ) ≤ (ℓ : ℤ) := by
+          rw [h1]
+          have htr : ((-t : ℤ) : ℝ) ≤ (ℓ : ℝ) := by
+            push_cast
+            have hℓr : (0 : ℝ) ≤ ℓ := by positivity
+            linarith [htb.1, hℓr]
+          exact_mod_cast htr
+        exact_mod_cast hle
+  have e1 := Finset.sum_filter_add_sum_filter_not S (fun s => s = 0) annulusWeightZero
+  have e2 := Finset.sum_filter_add_sum_filter_not (S.filter (fun s => ¬ s = 0))
+    (fun s => 0 < s) annulusWeightZero
+  rw [← e1, ← e2]
+  linarith [hA, hB, hC]
+
+/-- Reparametrization of the `1/ℓ`-grid by signed distance to `θ`: for
+`m ∈ range ℓ`, the distance `‖θ - m/ℓ‖` from `θ` to the grid point `m/ℓ`
+equals `|f - s_m| / ℓ`, where `f = ℓθ - ⌊ℓθ⌋ ∈ [0, 1)` is the fractional part
+of `ℓθ` and `s_m = m + round(θ - m/ℓ)·ℓ - ⌊ℓθ⌋` is an integer. The map
+`m ↦ s_m` is injective on `range ℓ`, and every `s_m` lies in `[-ℓ/2, ℓ/2+1]`. -/
+theorem reparam_grid (θ : ℝ) {ℓ : ℕ} (hℓ : 1 ≤ ℓ) :
+    ∃ (s : ℕ → ℤ) (f : ℝ), f = (ℓ : ℝ) * θ - ⌊(ℓ : ℝ) * θ⌋ ∧ 0 ≤ f ∧ f < 1 ∧
+      (∀ m ∈ Finset.range ℓ, |θ - (m : ℝ) / ℓ - round (θ - (m : ℝ) / ℓ)|
+        = |f - (s m : ℝ)| / ℓ) ∧
+      (∀ m ∈ Finset.range ℓ, -(ℓ : ℝ) / 2 ≤ (s m : ℝ) ∧ (s m : ℝ) ≤ (ℓ : ℝ) / 2 + 1) ∧
+      Set.InjOn s (Finset.range ℓ) := by
+  have hℓpos : (0 : ℝ) < ℓ := by exact_mod_cast (by omega : 0 < ℓ)
+  have hℓ0 : (ℓ : ℝ) ≠ 0 := ne_of_gt hℓpos
+  set f : ℝ := (ℓ : ℝ) * θ - ⌊(ℓ : ℝ) * θ⌋ with hfdef
+  set s : ℕ → ℤ := fun m => (m : ℤ) + round (θ - (m : ℝ) / ℓ) * (ℓ : ℤ)
+    - ⌊(ℓ : ℝ) * θ⌋ with hsdef
+  have hf0 : 0 ≤ f := by
+    have h := Int.floor_le ((ℓ : ℝ) * θ)
+    simp only [hfdef]
+    linarith
+  have hf1 : f < 1 := by
+    have h := Int.lt_floor_add_one ((ℓ : ℝ) * θ)
+    simp only [hfdef]
+    linarith
+  have hdist : ∀ m : ℕ, |θ - (m : ℝ) / ℓ - round (θ - (m : ℝ) / ℓ)|
+      = |f - (s m : ℝ)| / ℓ := by
+    intro m
+    have h1 : f - (s m : ℝ)
+        = (ℓ : ℝ) * (θ - (m : ℝ) / ℓ - round (θ - (m : ℝ) / ℓ)) := by
+      simp only [hsdef, hfdef]
+      push_cast
+      field_simp
+      ring
+    rw [h1, abs_mul, abs_of_nonneg hℓpos.le, mul_div_cancel_left₀ _ hℓ0]
+  have hrange : ∀ m ∈ Finset.range ℓ,
+      -(ℓ : ℝ) / 2 ≤ (s m : ℝ) ∧ (s m : ℝ) ≤ (ℓ : ℝ) / 2 + 1 := by
+    intro m hm
+    have habs : |θ - (m : ℝ) / ℓ - round (θ - (m : ℝ) / ℓ)| ≤ 1 / 2 :=
+      abs_sub_round _
+    have hle : |f - (s m : ℝ)| ≤ (ℓ : ℝ) / 2 := by
+      have h2 : |f - (s m : ℝ)|
+          = (ℓ : ℝ) * |θ - (m : ℝ) / ℓ - round (θ - (m : ℝ) / ℓ)| := by
+        have hd := hdist m
+        rw [eq_div_iff hℓ0] at hd
+        rw [← hd]
+        ring
+      rw [h2]
+      calc (ℓ : ℝ) * |θ - (m : ℝ) / ℓ - round (θ - (m : ℝ) / ℓ)|
+          ≤ (ℓ : ℝ) * (1 / 2) := mul_le_mul_of_nonneg_left habs hℓpos.le
+        _ = (ℓ : ℝ) / 2 := by ring
+    rw [abs_le] at hle
+    constructor <;> linarith [hf0, hf1, hle.1, hle.2]
+  have hinj : Set.InjOn s (Finset.range ℓ) := by
+    intro a ha b hb hab
+    simp only [Finset.coe_range, Set.mem_Iio] at ha hb
+    have hmod : ∀ m ∈ Finset.range ℓ,
+        (s m + ⌊(ℓ : ℝ) * θ⌋) % (ℓ : ℤ) = (m : ℤ) := by
+      intro m hm
+      simp only [Finset.mem_range] at hm
+      have h1 : s m + ⌊(ℓ : ℝ) * θ⌋
+          = (m : ℤ) + round (θ - (m : ℝ) / ℓ) * (ℓ : ℤ) := by
+        simp only [hsdef]
+        ring
+      rw [h1, Int.add_mul_emod_self_right,
+        Int.emod_eq_of_lt (by omega) (by exact_mod_cast hm)]
+    have h2 := hmod a (Finset.mem_range.mpr ha)
+    have h3 := hmod b (Finset.mem_range.mpr hb)
+    rw [hab] at h2
+    have hab' : (a : ℤ) = (b : ℤ) := by rw [← h2, h3]
+    exact_mod_cast hab'
+  exact ⟨s, f, rfl, hf0, hf1, fun m _ => hdist m, hrange, hinj⟩
+
+/-- From the kernel bound, `(1/ℓ)·‖∑_{u<n} exp(2πiαu)‖ ≤ 1/(2|f-s|)` when
+`|α - round α| = |f-s|/ℓ` and `|f-s| > 0`. -/
+theorem kernel_term_le {ℓ n : ℕ} (α : ℝ) (f : ℝ) (s : ℤ)
+    (hdist : |α - round α| = |f - (s : ℝ)| / (ℓ : ℝ))
+    (hdpos : 0 < |f - (s : ℝ)|) :
+    (1 / (ℓ : ℝ)) * ‖∑ u ∈ Finset.range n,
+        Complex.exp ((2 * Real.pi * α : ℝ) * Complex.I) ^ u‖
+      ≤ 1 / (2 * |f - (s : ℝ)|) := by
+  obtain ⟨-, hk2⟩ := dirichlet_kernel_bound α n
+  rw [le_div_iff₀ (by positivity : (0 : ℝ) < 2 * |f - (s : ℝ)|)]
+  have h2k : 2 * (|f - (s : ℝ)| / (ℓ : ℝ)) * ‖∑ u ∈ Finset.range n,
+        Complex.exp ((2 * Real.pi * α : ℝ) * Complex.I) ^ u‖ ≤ 1 := by
+    rw [← hdist]
+    exact hk2
+  have heq : (1 / (ℓ : ℝ)) * ‖∑ u ∈ Finset.range n,
+        Complex.exp ((2 * Real.pi * α : ℝ) * Complex.I) ^ u‖ * (2 * |f - (s : ℝ)|)
+      = 2 * (|f - (s : ℝ)| / (ℓ : ℝ)) * ‖∑ u ∈ Finset.range n,
+        Complex.exp ((2 * Real.pi * α : ℝ) * Complex.I) ^ u‖ := by ring
+  rw [heq]
+  exact h2k
+
+/-- Lemma F1 (sampled exponential, §6.3): `∑_m |d_m| ≤ 3 + ln l`.
+
+REPAIR (step 4, 2026-12-10): as originally stated this was FALSE. The exponent
+was real, `exp(ju/2^K - mu/l)`, so the terms grow exponentially instead of
+oscillating: at `ℓ = 101, j = 1, K = 0` the left side is `≈ 6.72 × 10⁴¹`
+while the bound is `3 + ln 101 ≈ 7.62` (verified independently in Python).
+The intended statement has the `2πi` phase, `exp(2πi(ju/2^K - mu/l))`,
+matching `lemmaW` and `lemmaH_hybrid`, which already use the `2πi` factor.
+With the phase, the sum is `1.0` at `ℓ = 101, j = 1, K = 0` (roots-of-unity
+filter), far below the bound.
+
+Proof: the Dirichlet-kernel bound (`dirichlet_kernel_bound`) gives each term
+`≤ (1/ℓ)·min(ℓ, 1/(2‖j/2^K - m/ℓ‖))`; the `1/ℓ`-grid annulus count
+(`reparam_grid` + `count_annulus`) sums these to `≤ 2 + H_ℓ ≤ 3 + ln ℓ`. -/
 theorem lemmaF1 {ℓ K : ℕ} (hℓ : Nat.Prime ℓ) (j : ℤ) :
     ∑ m ∈ Finset.range ℓ, ‖(1 / (ℓ : ℂ)) * ∑ u ∈ Finset.range ℓ,
-        Complex.exp ((j : ℂ) * (u : ℂ) / (2 ^ K : ℂ) -
-          (m : ℂ) * (u : ℂ) / (ℓ : ℂ))‖ ≤
+        Complex.exp (2 * Real.pi * Complex.I * ((j : ℂ) * (u : ℂ) / (2 ^ K : ℂ) -
+          (m : ℂ) * (u : ℂ) / (ℓ : ℂ)))‖ ≤
       3 + Real.log (ℓ : ℝ) := by
-  -- TODO (step 2): |d_m| ≤ (1/l) * min(l, 1/(2‖j/2^K - m/l‖)); sum the
-  -- 1/l-spaced distances. Needs the geometric-series estimate for the
-  -- sampled exponential, not yet formalised.
-  sorry -- TODO (step 2): see the comment directly above
+  have hℓ1 : 1 ≤ ℓ := hℓ.one_le
+  have hℓpos : (0 : ℝ) < ℓ := by exact_mod_cast (by omega : 0 < ℓ)
+  have hℓ0 : (ℓ : ℝ) ≠ 0 := ne_of_gt hℓpos
+  obtain ⟨s, f, hfdef, hf0, hf1, hdist, hrange, hinj⟩ :=
+    reparam_grid ((j : ℝ) / (2 ^ K : ℝ)) hℓ1
+  have hexp : ∀ m u : ℕ, Complex.exp (2 * Real.pi * Complex.I *
+        ((j : ℂ) * (u : ℂ) / (2 ^ K : ℂ) - (m : ℂ) * (u : ℂ) / (ℓ : ℂ)))
+      = Complex.exp ((2 * Real.pi * ((j : ℝ) / (2 ^ K : ℝ) - (m : ℝ) / ℓ) : ℝ)
+        * Complex.I) ^ u := by
+    intro m u
+    have he : 2 * Real.pi * Complex.I * ((j : ℂ) * (u : ℂ) / (2 ^ K : ℂ)
+          - (m : ℂ) * (u : ℂ) / (ℓ : ℂ))
+        = (u : ℂ) * ((2 * Real.pi * ((j : ℝ) / (2 ^ K : ℝ) - (m : ℝ) / ℓ) : ℝ)
+          * Complex.I) := by
+      push_cast
+      ring
+    rw [he, Complex.exp_nat_mul]
+  have hpt : ∀ m ∈ Finset.range ℓ,
+      ‖(1 / (ℓ : ℂ)) * ∑ u ∈ Finset.range ℓ,
+          Complex.exp (2 * Real.pi * Complex.I * ((j : ℂ) * (u : ℂ) / (2 ^ K : ℂ) -
+            (m : ℂ) * (u : ℂ) / (ℓ : ℂ)))‖ ≤ annulusWeight (s m) := by
+    intro m hm
+    have hsum : (∑ u ∈ Finset.range ℓ,
+          Complex.exp (2 * Real.pi * Complex.I * ((j : ℂ) * (u : ℂ) / (2 ^ K : ℂ) -
+            (m : ℂ) * (u : ℂ) / (ℓ : ℂ))))
+        = ∑ u ∈ Finset.range ℓ,
+          Complex.exp ((2 * Real.pi * ((j : ℝ) / (2 ^ K : ℝ) - (m : ℝ) / ℓ) : ℝ)
+            * Complex.I) ^ u :=
+      Finset.sum_congr rfl (fun u _ => hexp m u)
+    rw [hsum]
+    have hnorm : ‖(1 / (ℓ : ℂ)) * ∑ u ∈ Finset.range ℓ,
+          Complex.exp ((2 * Real.pi * ((j : ℝ) / (2 ^ K : ℝ) - (m : ℝ) / ℓ) : ℝ)
+            * Complex.I) ^ u‖
+        = (1 / (ℓ : ℝ)) * ‖∑ u ∈ Finset.range ℓ,
+          Complex.exp ((2 * Real.pi * ((j : ℝ) / (2 ^ K : ℝ) - (m : ℝ) / ℓ) : ℝ)
+            * Complex.I) ^ u‖ := by
+      rw [norm_mul, norm_div, norm_one, Complex.norm_natCast]
+    rw [hnorm]
+    obtain ⟨hk1, -⟩ := dirichlet_kernel_bound
+      ((j : ℝ) / (2 ^ K : ℝ) - (m : ℝ) / ℓ) ℓ
+    have hkey : (1 / (ℓ : ℝ)) * ‖∑ u ∈ Finset.range ℓ,
+          Complex.exp ((2 * Real.pi * ((j : ℝ) / (2 ^ K : ℝ) - (m : ℝ) / ℓ) : ℝ)
+            * Complex.I) ^ u‖ ≤ 1 := by
+      calc (1 / (ℓ : ℝ)) * ‖∑ u ∈ Finset.range ℓ,
+            Complex.exp ((2 * Real.pi * ((j : ℝ) / (2 ^ K : ℝ) - (m : ℝ) / ℓ) : ℝ)
+              * Complex.I) ^ u‖
+          ≤ (1 / (ℓ : ℝ)) * ℓ :=
+            mul_le_mul_of_nonneg_left hk1 (by positivity)
+        _ = 1 := by field_simp
+    by_cases h0 : s m = 0
+    · rw [annulusWeight_zero h0]
+      exact hkey
+    · by_cases h1 : s m = 1
+      · rw [annulusWeight_one h1]
+        exact hkey
+      · by_cases h2 : 2 ≤ s m
+        · rw [annulusWeight_ge_two h2]
+          have hsm : (2 : ℝ) ≤ (s m : ℝ) := by exact_mod_cast h2
+          have hdpos : (0 : ℝ) < |f - (s m : ℝ)| := by
+            have hlt : f - (s m : ℝ) < 0 := by linarith [hf1]
+            rw [abs_of_neg hlt]
+            linarith [hf1, hsm]
+          have hkey2 := kernel_term_le (n := ℓ)
+            ((j : ℝ) / (2 ^ K : ℝ) - (m : ℝ) / ℓ) f (s m) (hdist m hm) hdpos
+          have hle : 1 / (2 * |f - (s m : ℝ)|) ≤ 1 / (2 * ((s m : ℝ) - 1)) := by
+            apply one_div_le_one_div_of_le
+              (by linarith [hsm] : (0 : ℝ) < 2 * ((s m : ℝ) - 1))
+            have habs : |f - (s m : ℝ)| = (s m : ℝ) - f := by
+              rw [abs_sub_comm,
+                abs_of_nonneg (by linarith [hf1, hsm] : (0 : ℝ) ≤ (s m : ℝ) - f)]
+            rw [habs]
+            linarith [hf1]
+          exact hkey2.trans hle
+        · have hle : s m ≤ -1 := by omega
+          rw [annulusWeight_le_neg_one hle]
+          have hsm : (s m : ℝ) ≤ -1 := by exact_mod_cast hle
+          have hdpos : (0 : ℝ) < |f - (s m : ℝ)| := by
+            have hgt : (0 : ℝ) < f - (s m : ℝ) := by linarith [hf0]
+            rw [abs_of_pos hgt]
+            linarith [hf0, hsm]
+          have hkey2 := kernel_term_le (n := ℓ)
+            ((j : ℝ) / (2 ^ K : ℝ) - (m : ℝ) / ℓ) f (s m) (hdist m hm) hdpos
+          have hle2 : 1 / (2 * |f - (s m : ℝ)|) ≤ 1 / (2 * |(s m : ℝ)|) := by
+            apply one_div_le_one_div_of_le
+              (by linarith [abs_pos.mpr (show (s m : ℝ) ≠ 0 by exact_mod_cast h0)] :
+                (0 : ℝ) < 2 * |(s m : ℝ)|)
+            have habs : |f - (s m : ℝ)| = f - (s m : ℝ) :=
+              abs_of_nonneg (by linarith [hf0, hsm] : (0 : ℝ) ≤ f - (s m : ℝ))
+            have habs2 : |(s m : ℝ)| = -(s m : ℝ) :=
+              abs_of_nonpos (by linarith [hsm] : (s m : ℝ) ≤ 0)
+            rw [habs, habs2]
+            linarith [hf0]
+          exact hkey2.trans hle2
+  calc ∑ m ∈ Finset.range ℓ, ‖(1 / (ℓ : ℂ)) * ∑ u ∈ Finset.range ℓ,
+          Complex.exp (2 * Real.pi * Complex.I * ((j : ℂ) * (u : ℂ) / (2 ^ K : ℂ) -
+            (m : ℂ) * (u : ℂ) / (ℓ : ℂ)))‖
+      ≤ ∑ m ∈ Finset.range ℓ, annulusWeight (s m) := Finset.sum_le_sum hpt
+    _ = ∑ s' ∈ (Finset.range ℓ).image s, annulusWeight s' :=
+        (Finset.sum_image (f := annulusWeight) hinj).symm
+    _ ≤ 2 + ∑ k ∈ Finset.Icc 1 ℓ, (1 : ℝ) / k := by
+        apply count_annulus hℓ1
+        intro s' hs'
+        simp only [Finset.mem_image] at hs'
+        obtain ⟨m, hm, rfl⟩ := hs'
+        exact hrange m hm
+    _ ≤ 3 + Real.log (ℓ : ℝ) := by
+        have hh := harmonic_le_one_add_log (n := ℓ) (by omega : 1 ≤ ℓ)
+        linarith
 
-/- Lemma F2 (interval indicator, §6.3): ∑_m |e_m| ≤ 2 + ln l. -/
+/-- Lemma F2 (interval indicator, §6.3): `∑_m |e_m| ≤ 2 + ln l`.
+
+REPAIR (step 4, 2026-12-10): as originally stated the exponent was real,
+`exp(-mu/l)`, so the inner sum is a decaying real geometric sum, not the
+Fourier expansion of the interval indicator: it cannot feed `lemmaH`, which
+needs the interval indicator's Fourier expansion. The intended statement has
+the `2πi` phase, `exp(-2πi·mu/l)`, matching `lemmaW` and `lemmaH_hybrid`.
+
+Proof: as for F1, but with the interval sum (length `L = B - A`) in place of
+the full range, and the centred annulus count (`reparam_grid` at `θ = 0` +
+`count_annulus_zero`), giving `≤ 1 + H_ℓ ≤ 2 + ln ℓ`. -/
 theorem lemmaF2 {ℓ : ℕ} (hℓ : Nat.Prime ℓ) {A B : ℕ} (hAB : A < B ∧ B ≤ ℓ) :
     ∑ m ∈ Finset.range ℓ, ‖(1 / (ℓ : ℂ)) * ∑ u ∈ Finset.Ico A B,
-        Complex.exp (-(m : ℂ) * (u : ℂ) / (ℓ : ℂ))‖ ≤
+        Complex.exp (2 * Real.pi * Complex.I * (-(m : ℂ) * (u : ℂ) / (ℓ : ℂ)))‖ ≤
       2 + Real.log (ℓ : ℝ) := by
-  -- TODO (step 2): as Lemma F1, using (B - A)/l ≤ 1.
-  sorry -- TODO (step 2): see the comment directly above
+  have hℓ1 : 1 ≤ ℓ := hℓ.one_le
+  have hℓpos : (0 : ℝ) < ℓ := by exact_mod_cast (by omega : 0 < ℓ)
+  have hℓ0 : (ℓ : ℝ) ≠ 0 := ne_of_gt hℓpos
+  have hL : B - A ≤ ℓ := by omega
+  obtain ⟨s, f, hfdef, hf0, hf1, hdist, hrange, hinj⟩ := reparam_grid (0 : ℝ) hℓ1
+  have hf0' : f = 0 := by
+    rw [hfdef]
+    simp
+  have hexp : ∀ m u : ℕ, Complex.exp (2 * Real.pi * Complex.I *
+        (-(m : ℂ) * (u : ℂ) / (ℓ : ℂ)))
+      = Complex.exp ((2 * Real.pi * (-(m : ℝ) / ℓ) : ℝ) * Complex.I) ^ u := by
+    intro m u
+    have he : 2 * Real.pi * Complex.I * (-(m : ℂ) * (u : ℂ) / (ℓ : ℂ))
+        = (u : ℂ) * ((2 * Real.pi * (-(m : ℝ) / ℓ) : ℝ) * Complex.I) := by
+      push_cast
+      ring
+    rw [he, Complex.exp_nat_mul]
+  have hsum : ∀ m : ℕ, (∑ u ∈ Finset.Ico A B,
+        Complex.exp (2 * Real.pi * Complex.I * (-(m : ℂ) * (u : ℂ) / (ℓ : ℂ))))
+      = Complex.exp ((2 * Real.pi * (-(m : ℝ) / ℓ) : ℝ) * Complex.I) ^ A *
+        ∑ t ∈ Finset.range (B - A),
+          Complex.exp ((2 * Real.pi * (-(m : ℝ) / ℓ) : ℝ) * Complex.I) ^ t := by
+    intro m
+    simp only [Finset.sum_Ico_eq_sum_range, Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro t _
+    rw [hexp m (A + t), pow_add]
+  have hpt : ∀ m ∈ Finset.range ℓ,
+      ‖(1 / (ℓ : ℂ)) * ∑ u ∈ Finset.Ico A B,
+          Complex.exp (2 * Real.pi * Complex.I * (-(m : ℂ) * (u : ℂ) / (ℓ : ℂ)))‖
+        ≤ annulusWeightZero (s m) := by
+    intro m hm
+    rw [hsum m]
+    have hnorm : ‖(1 / (ℓ : ℂ)) * (Complex.exp
+          ((2 * Real.pi * (-(m : ℝ) / ℓ) : ℝ) * Complex.I) ^ A *
+          ∑ t ∈ Finset.range (B - A),
+            Complex.exp ((2 * Real.pi * (-(m : ℝ) / ℓ) : ℝ) * Complex.I) ^ t)‖
+        = (1 / (ℓ : ℝ)) * ‖∑ t ∈ Finset.range (B - A),
+          Complex.exp ((2 * Real.pi * (-(m : ℝ) / ℓ) : ℝ) * Complex.I) ^ t‖ := by
+      have h1 : ‖Complex.exp ((2 * Real.pi * (-(m : ℝ) / ℓ) : ℝ) * Complex.I) ^ A‖
+          = 1 := by
+        rw [norm_pow, Complex.norm_exp_ofReal_mul_I, one_pow]
+      have h2 : ‖(1 : ℂ) / (ℓ : ℂ)‖ = 1 / (ℓ : ℝ) := by
+        rw [norm_div, norm_one, Complex.norm_natCast]
+      rw [norm_mul, h2, norm_mul, h1, one_mul]
+    rw [hnorm]
+    obtain ⟨hk1, -⟩ := dirichlet_kernel_bound (-(m : ℝ) / ℓ) (B - A)
+    have hkey : (1 / (ℓ : ℝ)) * ‖∑ t ∈ Finset.range (B - A),
+          Complex.exp ((2 * Real.pi * (-(m : ℝ) / ℓ) : ℝ) * Complex.I) ^ t‖ ≤ 1 := by
+      calc (1 / (ℓ : ℝ)) * ‖∑ t ∈ Finset.range (B - A),
+            Complex.exp ((2 * Real.pi * (-(m : ℝ) / ℓ) : ℝ) * Complex.I) ^ t‖
+          ≤ (1 / (ℓ : ℝ)) * ((B - A : ℕ) : ℝ) :=
+            mul_le_mul_of_nonneg_left hk1 (by positivity)
+        _ ≤ 1 := by
+            rw [div_mul_eq_mul_div, one_mul, div_le_one hℓpos]
+            exact_mod_cast hL
+    by_cases h0 : s m = 0
+    · rw [annulusWeightZero_zero h0]
+      exact hkey
+    · rw [annulusWeightZero_ne_zero h0]
+      have hdpos : (0 : ℝ) < |(s m : ℝ)| :=
+        abs_pos.mpr (by exact_mod_cast h0 : (s m : ℝ) ≠ 0)
+      have hdist' : |-(m : ℝ) / ℓ - round (-(m : ℝ) / ℓ)| = |(s m : ℝ)| / ℓ := by
+        have hd := hdist m hm
+        rw [hf0'] at hd
+        rw [zero_sub, zero_sub, abs_neg, ← neg_div] at hd
+        exact hd
+      have hdist0 : |-(m : ℝ) / ℓ - round (-(m : ℝ) / ℓ)|
+          = |(0 : ℝ) - (s m : ℝ)| / ℓ := by
+        rw [zero_sub, abs_neg]
+        exact hdist'
+      have hdpos0 : (0 : ℝ) < |(0 : ℝ) - (s m : ℝ)| := by
+        rw [zero_sub, abs_neg]
+        exact hdpos
+      have hkey2 := kernel_term_le (n := B - A) (-(m : ℝ) / ℓ) 0 (s m) hdist0 hdpos0
+      simpa only [zero_sub, abs_neg] using hkey2
+  calc ∑ m ∈ Finset.range ℓ, ‖(1 / (ℓ : ℂ)) * ∑ u ∈ Finset.Ico A B,
+          Complex.exp (2 * Real.pi * Complex.I * (-(m : ℂ) * (u : ℂ) / (ℓ : ℂ)))‖
+      ≤ ∑ m ∈ Finset.range ℓ, annulusWeightZero (s m) := Finset.sum_le_sum hpt
+    _ = ∑ s' ∈ (Finset.range ℓ).image s, annulusWeightZero s' :=
+        (Finset.sum_image (f := annulusWeightZero) hinj).symm
+    _ ≤ 1 + ∑ k ∈ Finset.Icc 1 ℓ, (1 : ℝ) / k := by
+        apply count_annulus_zero hℓ1
+        intro s' hs'
+        simp only [Finset.mem_image] at hs'
+        obtain ⟨m, hm, rfl⟩ := hs'
+        exact hrange m hm
+    _ ≤ 2 + Real.log (ℓ : ℝ) := by
+        have hh := harmonic_le_one_add_log (n := ℓ) (by omega : 1 ≤ ℓ)
+        linarith
+
+/-- Counterexample to the ORIGINAL (pre-repair) `lemmaF1` statement, whose
+exponent was real: at `ℓ = 101, j = 1, K = 0` the left side is `≈ 6.72 × 10⁴¹`
+while the bound is `3 + ln 101 ≈ 7.62`. The `m = 0` summand alone already
+exceeds the bound: it is `(1/101)·∑_{u<101} e^u ≥ (1/101)·e^100 ≥ (1/101)·11^10`,
+while `3 + ln 101 < 10`. -/
+theorem lemmaF1_counterexample :
+    ¬ (∑ m ∈ Finset.range 101, ‖(1 / (101 : ℂ)) * ∑ u ∈ Finset.range 101,
+        Complex.exp ((1 : ℂ) * (u : ℂ) / (2 ^ 0 : ℂ) -
+          (m : ℂ) * (u : ℂ) / (101 : ℂ))‖ ≤ 3 + Real.log (101 : ℝ)) := by
+  intro h
+  have hlog : Real.log (101 : ℝ) < 7 := by
+    rw [Real.log_lt_iff_lt_exp (by norm_num : (0 : ℝ) < 101)]
+    have h1 : (2 : ℝ) ≤ Real.exp 1 := by linarith [Real.add_one_le_exp (1 : ℝ)]
+    have h7 : Real.exp 7 = (Real.exp 1) ^ 7 := by
+      rw [show (7 : ℝ) = (7 : ℕ) * 1 by norm_num, Real.exp_nat_mul]
+    rw [h7]
+    calc (101 : ℝ) < 128 := by norm_num
+      _ = 2 ^ 7 := by norm_num
+      _ ≤ (Real.exp 1) ^ 7 := pow_le_pow_left₀ (by norm_num) h1 7
+  have hexp100 : (11 : ℝ) ^ 10 ≤ Real.exp 100 := by
+    have h10 : (11 : ℝ) ≤ Real.exp 10 := by linarith [Real.add_one_le_exp (10 : ℝ)]
+    have h100 : Real.exp 100 = (Real.exp 10) ^ 10 := by
+      rw [show (100 : ℝ) = (10 : ℕ) * 10 by norm_num, Real.exp_nat_mul]
+    rw [h100]
+    exact pow_le_pow_left₀ (by norm_num) h10 10
+  have h0 : (3 : ℝ) + Real.log 101 < ‖(1 / (101 : ℂ)) * ∑ u ∈ Finset.range 101,
+        Complex.exp ((1 : ℂ) * (u : ℂ) / (2 ^ 0 : ℂ) -
+          (0 : ℂ) * (u : ℂ) / (101 : ℂ))‖ := by
+    have hexp : ∀ u : ℕ, Complex.exp ((1 : ℂ) * (u : ℂ) / (2 ^ 0 : ℂ) -
+          (0 : ℂ) * (u : ℂ) / (101 : ℂ))
+        = ((Real.exp (u : ℝ) : ℝ) : ℂ) := by
+      intro u
+      have he : (1 : ℂ) * (u : ℂ) / (2 ^ 0 : ℂ) - (0 : ℂ) * (u : ℂ) / (101 : ℂ)
+          = ((u : ℝ) : ℂ) := by
+        push_cast
+        ring
+      rw [he, ← Complex.ofReal_exp]
+    have hsum : (∑ u ∈ Finset.range 101,
+          Complex.exp ((1 : ℂ) * (u : ℂ) / (2 ^ 0 : ℂ) -
+            (0 : ℂ) * (u : ℂ) / (101 : ℂ)))
+        = ((∑ u ∈ Finset.range 101, Real.exp (u : ℝ) : ℝ) : ℂ) := by
+      rw [Complex.ofReal_sum]
+      apply Finset.sum_congr rfl
+      intro u _
+      exact hexp u
+    have hnorm : ‖(1 / (101 : ℂ)) * ∑ u ∈ Finset.range 101,
+          Complex.exp ((1 : ℂ) * (u : ℂ) / (2 ^ 0 : ℂ) -
+            (0 : ℂ) * (u : ℂ) / (101 : ℂ))‖
+        = (1 / 101) * ∑ u ∈ Finset.range 101, Real.exp (u : ℝ) := by
+      rw [hsum]
+      have hcast : (1 / (101 : ℂ)) *
+            ((∑ u ∈ Finset.range 101, Real.exp (u : ℝ) : ℝ) : ℂ)
+          = (((1 : ℝ) / 101) * ∑ u ∈ Finset.range 101, Real.exp (u : ℝ) : ℝ) := by
+        push_cast
+        ring
+      rw [hcast, Complex.norm_real]
+      exact Real.norm_of_nonneg (mul_nonneg (by norm_num : (0 : ℝ) ≤ 1 / 101)
+        (Finset.sum_nonneg (fun u _ => Real.exp_nonneg _)))
+    rw [hnorm]
+    have hge : Real.exp 100 ≤ ∑ u ∈ Finset.range 101, Real.exp (u : ℝ) := by
+      apply Finset.single_le_sum (f := fun u : ℕ => Real.exp (u : ℝ))
+        (fun u _ => Real.exp_nonneg _)
+      simp
+    have hnum : (10 : ℝ) < (1 / 101) * 11 ^ 10 := by norm_num
+    calc (3 : ℝ) + Real.log 101 < 3 + 7 := by linarith [hlog]
+      _ = 10 := by norm_num
+      _ < (1 / 101) * 11 ^ 10 := hnum
+      _ ≤ (1 / 101) * ∑ u ∈ Finset.range 101, Real.exp (u : ℝ) :=
+          mul_le_mul_of_nonneg_left (le_trans hexp100 hge) (by norm_num)
+  have hle : ‖(1 / (101 : ℂ)) * ∑ u ∈ Finset.range 101,
+        Complex.exp ((1 : ℂ) * (u : ℂ) / (2 ^ 0 : ℂ) -
+          (0 : ℂ) * (u : ℂ) / (101 : ℂ))‖
+      ≤ ∑ m ∈ Finset.range 101, ‖(1 / (101 : ℂ)) * ∑ u ∈ Finset.range 101,
+        Complex.exp ((1 : ℂ) * (u : ℂ) / (2 ^ 0 : ℂ) -
+          (m : ℂ) * (u : ℂ) / (101 : ℂ))‖ := by
+    apply Finset.single_le_sum (f := fun m : ℕ => ‖(1 / (101 : ℂ)) * ∑ u ∈ Finset.range 101,
+        Complex.exp ((1 : ℂ) * (u : ℂ) / (2 ^ 0 : ℂ) -
+          (m : ℂ) * (u : ℂ) / (101 : ℂ))‖)
+      (fun m _ => norm_nonneg _)
+    simp
+  linarith [h, h0, hle]
+
 
 /- Lemma W (Weil) — the FIRST MISSING LEMMA for this file. For
    h ≠ 0 (mod l) and m ≠ 0 (mod l),

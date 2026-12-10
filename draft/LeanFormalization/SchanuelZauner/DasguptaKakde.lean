@@ -1,4 +1,5 @@
 import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
+import Mathlib.Algebra.Polynomial.Roots
 import Mathlib.LinearAlgebra.Matrix.SchurComplement
 import Mathlib.Data.Fin.VecNotation
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
@@ -125,6 +126,142 @@ theorem isUnit_fromBlocks_iff_schur
     IsUnit (Matrix.fromBlocks A B C D) ↔ IsUnit (D - C * A⁻¹ * B) := by
   letI : Invertible A := hA.invertible
   rw [Matrix.isUnit_fromBlocks_iff_of_invertible₁₁, Matrix.invOf_eq_nonsing_inv]
+
+/-- Piece (c) of Roy's linear-algebra lemma (Thm 2.2): the Schur-complement /
+characteristic-polynomial step. If `A₁₁` is an invertible `r × r` block and
+every `A₁₁ + t • B₁₁ / t • B₁₂ / t • B₂₁ / t • B₂₂` block matrix is singular
+(as `t` ranges over the infinite field `F`), then the complementary block
+`B₂₂` is singular. The proof lifts to the polynomial ring `F[X]`: the
+determinant `det (A + X • B)` is a polynomial vanishing at every `t : F`,
+hence zero; the adjugate identity
+`det M * det P ^ (r - 1) * det P ^ s = det T * det P ^ r` (with `T` the
+Schur-complement polynomial `det P • S - R' * adj P * Q`) then forces
+`det S₁ = 0` for `S₁ = det P • B₂₂ - X • (B₂₁ * adj P * B₁₂)`, and
+evaluating at `X = 0` gives `det A₁₁ ^ s * det B₂₂ = 0`. -/
+theorem block_complementary_singular_of_det_vanish
+    {F : Type*} [Field F] [Infinite F] {r s : ℕ}
+    {A₁₁ : Matrix (Fin r) (Fin r) F} {B₁₁ : Matrix (Fin r) (Fin r) F}
+    {B₁₂ : Matrix (Fin r) (Fin s) F} {B₂₁ : Matrix (Fin s) (Fin r) F}
+    {B₂₂ : Matrix (Fin s) (Fin s) F}
+    (hA : A₁₁.det ≠ 0)
+    (h : ∀ t : F, (Matrix.fromBlocks (A₁₁ + t • B₁₁) (t • B₁₂) (t • B₂₁) (t • B₂₂)).det = 0) :
+    B₂₂.det = 0 := by
+  classical
+  -- The polynomial blocks over `Polynomial F`: `M = A + X • B` in block form.
+  set P : Matrix (Fin r) (Fin r) (Polynomial F) :=
+    A₁₁.map Polynomial.C + (Polynomial.X : Polynomial F) • B₁₁.map Polynomial.C with hPdef
+  set Q : Matrix (Fin r) (Fin s) (Polynomial F) :=
+    (Polynomial.X : Polynomial F) • B₁₂.map Polynomial.C with hQdef
+  set R' : Matrix (Fin s) (Fin r) (Polynomial F) :=
+    (Polynomial.X : Polynomial F) • B₂₁.map Polynomial.C with hR'def
+  set S : Matrix (Fin s) (Fin s) (Polynomial F) :=
+    (Polynomial.X : Polynomial F) • B₂₂.map Polynomial.C with hSdef
+  set M : Matrix (Fin r ⊕ Fin s) (Fin r ⊕ Fin s) (Polynomial F) :=
+    Matrix.fromBlocks P Q R' S with hMdef
+  -- Evaluation at `t` recovers the hypothesis.
+  have heval : ∀ t : F, M.map (Polynomial.evalRingHom t) =
+      Matrix.fromBlocks (A₁₁ + t • B₁₁) (t • B₁₂) (t • B₂₁) (t • B₂₂) := by
+    intro t
+    ext i j
+    cases i with
+    | inl i =>
+      cases j with
+      | inl j => simp [hMdef, hPdef]; exact mul_comm _ _
+      | inr j => simp [hMdef, hQdef]; exact mul_comm _ _
+    | inr i =>
+      cases j with
+      | inl j => simp [hMdef, hR'def]; exact mul_comm _ _
+      | inr j => simp [hMdef, hSdef]; exact mul_comm _ _
+  -- Hence `det M` vanishes at every `t : F`, so it is the zero polynomial.
+  have hdetM : M.det = 0 := by
+    apply Polynomial.eq_zero_of_infinite_isRoot
+    have hroot : ∀ t : F, Polynomial.IsRoot M.det t := by
+      intro t
+      rw [Polynomial.IsRoot.def, ← Polynomial.coe_evalRingHom, RingHom.map_det, RingHom.mapMatrix_apply, heval, h t]
+    have hset : {x | Polynomial.IsRoot M.det x} = Set.univ := Set.eq_univ_of_forall hroot
+    rw [hset]
+    exact Set.infinite_univ
+  -- The Schur-complement polynomial and the block-elimination matrix.
+  set T : Matrix (Fin s) (Fin s) (Polynomial F) :=
+    P.det • S - R' * P.adjugate * Q with hTdef
+  set L : Matrix (Fin r ⊕ Fin s) (Fin r ⊕ Fin s) (Polynomial F) :=
+    Matrix.fromBlocks P.adjugate 0 (-R' * P.adjugate) (P.det • 1) with hLdef
+  have hLM : L * M = Matrix.fromBlocks (P.det • (1 : Matrix (Fin r) (Fin r) (Polynomial F)))
+      (P.adjugate * Q) 0 T := by
+    rw [hLdef, hMdef, Matrix.fromBlocks_multiply, Matrix.fromBlocks_inj]
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · rw [Matrix.zero_mul, add_zero, Matrix.adjugate_mul]
+    · rw [Matrix.zero_mul, add_zero]
+    · have e1 : (-R' * P.adjugate) * P = -(P.det • R') := by
+        rw [Matrix.neg_mul, Matrix.neg_mul, Matrix.mul_assoc, Matrix.adjugate_mul,
+          Matrix.mul_smul, Matrix.mul_one]
+      have e2 : (P.det • (1 : Matrix (Fin s) (Fin s) (Polynomial F))) * R' = P.det • R' := by
+        rw [Matrix.smul_mul, Matrix.one_mul]
+      rw [e1, e2, neg_add_cancel]
+    · rw [hTdef]
+      have e1 : (-R' * P.adjugate) * Q = -(R' * P.adjugate * Q) := by
+        rw [Matrix.neg_mul, Matrix.neg_mul, Matrix.mul_assoc]
+      have e2 : (P.det • (1 : Matrix (Fin s) (Fin s) (Polynomial F))) * S = P.det • S := by
+        rw [Matrix.smul_mul, Matrix.one_mul]
+      rw [e1, e2, sub_eq_add_neg]
+      exact add_comm _ _
+  have hdetL : L.det = P.det ^ (r - 1) * P.det ^ s := by
+    rw [hLdef, Matrix.det_fromBlocks_zero₁₂, Matrix.det_adjugate, Matrix.det_smul,
+      Matrix.det_one, mul_one, Fintype.card_fin, Fintype.card_fin]
+  have hdetLM : (L * M).det = P.det ^ r * T.det := by
+    rw [hLM, Matrix.det_fromBlocks_zero₂₁, Matrix.det_smul, Matrix.det_one, mul_one,
+      Fintype.card_fin]
+  have key : P.det ^ (r - 1) * P.det ^ s * M.det = P.det ^ r * T.det := by
+    have h1 : L.det * M.det = (L * M).det := (Matrix.det_mul L M).symm
+    rw [hdetL, hdetLM] at h1
+    exact h1
+  -- Factor `X` out of `T`: `T = X • S₁`.
+  set S₁ : Matrix (Fin s) (Fin s) (Polynomial F) := P.det • B₂₂.map Polynomial.C -
+    (Polynomial.X : Polynomial F) • (B₂₁.map Polynomial.C * P.adjugate * B₁₂.map Polynomial.C) with hS₁def
+  have hT : T = (Polynomial.X : Polynomial F) • S₁ := by
+    simp only [hTdef, hS₁def, hQdef, hR'def, hSdef, Matrix.smul_mul, Matrix.mul_smul,
+      smul_smul, smul_sub, mul_comm P.det Polynomial.X]
+  have hdetT : T.det = (Polynomial.X : Polynomial F) ^ s * S₁.det := by
+    rw [hT, Matrix.det_smul, Fintype.card_fin]
+  -- `P.det` is a nonzero polynomial: its value at `0` is `det A₁₁ ≠ 0`.
+  have hPm : P.map (Polynomial.evalRingHom 0) = A₁₁ := by
+    ext i j
+    simp [hPdef]
+  have hP0 : P.det.eval 0 = A₁₁.det := by
+    rw [← Polynomial.coe_evalRingHom, RingHom.map_det, RingHom.mapMatrix_apply, hPm]
+  have hPne : P.det ≠ 0 := by
+    intro hzero
+    rw [hzero, Polynomial.eval_zero] at hP0
+    exact hA hP0.symm
+  -- From `key` and `det M = 0`, get `det S₁ = 0`.
+  have hdetS₁ : S₁.det = 0 := by
+    rw [hdetM, mul_zero, hdetT] at key
+    have h1 : P.det ^ r ≠ 0 := pow_ne_zero _ hPne
+    have h2 : (Polynomial.X : Polynomial F) ^ s ≠ 0 := pow_ne_zero _ Polynomial.X_ne_zero
+    have h3 : P.det ^ r * (Polynomial.X ^ s * S₁.det) = 0 := key.symm
+    rw [mul_eq_zero] at h3
+    rcases h3 with h3 | h3
+    · exact absurd h3 h1
+    · rw [mul_eq_zero] at h3
+      rcases h3 with h3 | h3
+      · exact absurd h3 h2
+      · exact h3
+  -- Evaluate `det S₁` at `0`: it is `det A₁₁ ^ s * det B₂₂`.
+  have hS₁0 : S₁.map (Polynomial.evalRingHom 0) = A₁₁.det • B₂₂ := by
+    ext i j
+    simp [hS₁def, hP0]
+  have hfinal : A₁₁.det ^ s * B₂₂.det = 0 := by
+    have hev : S₁.det.eval 0 = 0 := by
+      rw [hdetS₁]
+      simp
+    rw [← Polynomial.coe_evalRingHom, RingHom.map_det, RingHom.mapMatrix_apply, hS₁0,
+      Matrix.det_smul, Fintype.card_fin] at hev
+    exact hev
+  have hAs : A₁₁.det ^ s ≠ 0 := pow_ne_zero _ hA
+  rw [mul_eq_zero] at hfinal
+  rcases hfinal with hfin | hfin
+  · exact absurd hfin hAs
+  · exact hfin
 
 /-- Theorem 2.2 (Roy, proof communicated to Dasgupta–Kakde): if `F` is an
 infinite field, `V` finite-dimensional over `F`, and `E ⊆ End(V)` a subspace

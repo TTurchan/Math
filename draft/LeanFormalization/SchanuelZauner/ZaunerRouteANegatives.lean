@@ -962,6 +962,352 @@ theorem kCubeMoment_eq (E : ZMod N → ℂ) (hE : IsPentagonSolution N a m lam E
     by_cases hw : w = 0 <;> simp [hw]
   exact mul_left_cancel₀ hlam_ne hEq
 
+/-- `b y (-t) = b t (-y)`: the bicharacter with a negated second argument
+equals the one with negated first argument. Both sides are the inverse of
+`b y t = b t y`, via `b_add_right` at `(-t) + t = 0`. -/
+theorem b_neg_swap (y t : ZMod N) : b N a y (-t) = b N a t (-y) := by
+  have h1 : b N a y (-t) * b N a y t = 1 := by
+    rw [b_add_right N a y (-t) t]
+    simp [b_zero_right]
+  have h2 : b N a t (-y) * b N a t y = 1 := by
+    rw [b_add_right N a t (-y) y]
+    simp [b_zero_right]
+  have e1 : b N a y (-t) = (b N a y t)⁻¹ := eq_inv_of_mul_eq_one_left h1
+  have e2 : b N a t (-y) = (b N a t y)⁻¹ := eq_inv_of_mul_eq_one_left h2
+  rw [e1, e2, b_symm N a y t]
+
+/-- The twisted moment `U(x) = ∑ t, b t x * m t * E t` appearing in the K⁴
+reduction: it is the inner `t`-sum left over after the `y`-sum in
+`K⁴ = K * K³` is evaluated by the eigen-condition. Numerically (NOTES.md
+§F3) it is the one-value function `U(x) = √N * conj(λ) * E x`; the form
+proved here, `λ * U(x) = √N * E x`, avoids conjugation entirely. -/
+def kUMoment (E : ZMod N → ℂ) (x : ZMod N) : ℂ :=
+  ∑ t, b N a t x * m t * E t
+
+/-- The `U`-moment identity: for a pentagon solution `E`, with `a` coprime
+to `N`, `λ * U(x) = √N * E x`. Proof: `λ * m t * E t` is the eigen-value
+`F⁻ E t`; expanding `F⁻` and swapping the sums, the inner sum is
+`∑ t, b t x * b y (-t) = ∑ t, b t (x - y) = N * δ_{x,y}` by orthogonality.
+The pentagon is not used, and neither `m 0 = 1` nor `‖λ‖ = 1` is needed. -/
+theorem kUMoment_mul_lam (E : ZMod N → ℂ) (hE : IsPentagonSolution N a m lam E)
+    (hunit : IsUnit (a : ZMod N)) (x : ZMod N) :
+    lam * kUMoment N a m E x = sqrtNC N * E x := by
+  have hsqrt : sqrtNC N ≠ 0 := by
+    have h1 : Real.sqrt (N : ℝ) ≠ 0 :=
+      ne_of_gt (Real.sqrt_pos.mpr (by exact_mod_cast NeZero.pos N))
+    show ((Real.sqrt (N : ℝ) : ℂ)) ≠ 0
+    exact_mod_cast h1
+  have hN : sqrtNC N * sqrtNC N = (N : ℂ) := by
+    show ((Real.sqrt (N : ℝ) : ℂ)) * ((Real.sqrt (N : ℝ) : ℂ)) = (N : ℂ)
+    rw [← Complex.ofReal_mul, Real.mul_self_sqrt (Nat.cast_nonneg N)]
+    exact Complex.ofReal_natCast N
+  -- Step 1: `λ * U(x) = ∑ t, b t x * F⁻ E t`, by the eigen-condition.
+  have h1 : lam * kUMoment N a m E x = ∑ t, b N a t x * fourierMinus N a E t := by
+    show lam * (∑ t, b N a t x * m t * E t) = ∑ t, b N a t x * fourierMinus N a E t
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl (fun t _ => ?_)
+    have ht := hE.1 t
+    rw [ht]
+    ring
+  -- Step 2: expand `F⁻` and swap the sums.
+  have h2 : (∑ t, b N a t x * fourierMinus N a E t)
+      = (1 / sqrtNC N) * ∑ y, E y * (∑ t, b N a t x * b N a y (-t)) := by
+    calc (∑ t, b N a t x * fourierMinus N a E t)
+        = (1 / sqrtNC N) * ∑ t, ∑ y, (b N a t x * E y) * b N a y (-t) := by
+          rw [Finset.mul_sum]
+          refine Finset.sum_congr rfl (fun t _ => ?_)
+          show b N a t x * ((1 / sqrtNC N) * ∑ y, E y * b N a y (-t))
+              = (1 / sqrtNC N) * ∑ y, (b N a t x * E y) * b N a y (-t)
+          simp only [Finset.mul_sum]
+          refine Finset.sum_congr rfl (fun y _ => ?_)
+          ring
+      _ = (1 / sqrtNC N) * ∑ y, ∑ t, (b N a t x * E y) * b N a y (-t) := by
+          rw [Finset.sum_comm]
+      _ = (1 / sqrtNC N) * ∑ y, E y * (∑ t, b N a t x * b N a y (-t)) := by
+          congr 1
+          refine Finset.sum_congr rfl (fun y _ => ?_)
+          conv_rhs => rw [Finset.mul_sum]
+          exact Finset.sum_congr rfl (fun t _ => by ring)
+  -- Step 3: the inner `t`-sum, by orthogonality.
+  have h3 : ∀ y : ZMod N,
+      (∑ t, b N a t x * b N a y (-t)) = if x = y then (N : ℂ) else 0 := by
+    intro y
+    have hstep : (∑ t, b N a t x * b N a y (-t)) = ∑ t, b N a t (x - y) := by
+      refine Finset.sum_congr rfl (fun t _ => ?_)
+      rw [b_neg_swap N a y t, sub_eq_add_neg, ← b_add_right N a t x (-y)]
+    rw [hstep, k_sum_b N a hunit (x - y)]
+    by_cases hxy : x = y
+    · subst hxy
+      simp
+    · have hne : x - y ≠ 0 := sub_ne_zero.mpr hxy
+      simp [hne, hxy]
+  -- Step 4: assemble.
+  have h5 : (∑ y, E y * (∑ t, b N a t x * b N a y (-t))) = E x * (N : ℂ) := by
+    have hsum : (∑ y, E y * (∑ t, b N a t x * b N a y (-t)))
+        = ∑ y, E y * (if x = y then (N : ℂ) else 0) :=
+      Finset.sum_congr rfl (fun y _ => by rw [h3 y])
+    rw [hsum]
+    have hite : (∑ y, E y * (if x = y then (N : ℂ) else 0))
+        = ∑ y, (if x = y then E y * (N : ℂ) else 0) := by
+      refine Finset.sum_congr rfl (fun y _ => ?_)
+      by_cases hy : x = y <;> simp [hy]
+    rw [hite, Finset.sum_ite_eq Finset.univ x (fun y => E y * (N : ℂ))]
+    simp
+  rw [h1, h2, h5]
+  have h6 : (1 / sqrtNC N) * (N : ℂ) = sqrtNC N := by
+    rw [← hN, ← mul_assoc, one_div_mul_cancel hsqrt, one_mul]
+  calc (1 / sqrtNC N) * (E x * (N : ℂ))
+      = ((1 / sqrtNC N) * (N : ℂ)) * E x := by ring
+    _ = sqrtNC N * E x := by rw [h6]
+
+/-- The K⁴ operator reduction (RW Thm 6, third step towards `k_trace_fifth`):
+for a pentagon solution `E`, with `m 0 = 1`, `‖λ‖ = 1` and `a` coprime to
+`N`,
+`(K⁴) x z = -λ * E 0 ^ 3 * δ_{x,0} + (λ / N) * (E 0 ^ 2 - 1) * E x ^ 2 * m (-x) * E (-x)
+  + (λ ^ 2 / √N) * E x * m (-x) * E (-x) * b (-z) x * E (-z) * m (-z)`.
+The proof is `K⁴ = K * K³` with the `kMatrix_cube` formula: the `C * μ` part
+collapses by bicharacter orthogonality (leaving only `x = 0`), and the `S₀`
+part splits via `kCubeMoment_eq` into the `U`-moment (closed by
+`kUMoment_mul_lam`) and the single term `t = -z`. Verified numerically in
+NOTES.md §F3 / `k_operator.py` via the K⁴ matrix (error ~1e-12 for
+`N = 7, 11`). -/
+theorem kMatrix_pow_four (E : ZMod N → ℂ) (hE : IsPentagonSolution N a m lam E)
+    (hm0 : m 0 = 1) (hlam : ‖lam‖ = 1) (hunit : IsUnit (a : ZMod N)) (x z : ZMod N) :
+    ((kMatrix N a E) ^ 4) x z =
+      -lam * E 0 ^ 3 * (if x = 0 then 1 else 0) +
+      (lam / (N : ℂ)) * (E 0 ^ 2 - 1) * E x ^ 2 * m (-x) * E (-x) +
+      (lam ^ 2 / sqrtNC N) * E x * m (-x) * E (-x) * b N a (-z) x * E (-z) * m (-z) := by
+  have hsqrt : sqrtNC N ≠ 0 := by
+    have h1 : Real.sqrt (N : ℝ) ≠ 0 :=
+      ne_of_gt (Real.sqrt_pos.mpr (by exact_mod_cast NeZero.pos N))
+    show ((Real.sqrt (N : ℝ) : ℂ)) ≠ 0
+    exact_mod_cast h1
+  have hN0 : (N : ℂ) ≠ 0 :=
+    Nat.cast_ne_zero.mpr (Nat.pos_iff_ne_zero.mp (NeZero.pos N))
+  -- The `U`-moment relations.
+  have hU : lam * kUMoment N a m E x = sqrtNC N * E x :=
+    kUMoment_mul_lam N a m lam E hE hunit x
+  have hU0 : lam * kUMoment N a m E 0 = sqrtNC N * E 0 :=
+    kUMoment_mul_lam N a m lam E hE hunit 0
+  have hmu : mESum N m E = kUMoment N a m E 0 := by
+    show (∑ w, m w * E w) = ∑ t, b N a t 0 * m t * E t
+    refine Finset.sum_congr rfl (fun t _ => ?_)
+    rw [b_zero_right]
+    ring
+  -- The `E`-sum by the eigen-condition at `-x`.
+  have hsumE : (∑ y, E y * b N a y x) = sqrtNC N * lam * m (-x) * E (-x) := by
+    have h1 : fourierMinus N a E (-x)
+        = (1 / sqrtNC N) * ∑ y, E y * b N a y x := by
+      show (1 / sqrtNC N) * ∑ y, E y * b N a y (-(-x)) = _
+      rw [neg_neg]
+    have h2 := hE.1 (-x)
+    rw [h1] at h2
+    calc (∑ y, E y * b N a y x)
+        = sqrtNC N * ((1 / sqrtNC N) * ∑ y, E y * b N a y x) := by
+          rw [← mul_assoc, mul_one_div_cancel hsqrt, one_mul]
+      _ = sqrtNC N * (lam * m (-x) * E (-x)) := by rw [← h2]
+      _ = sqrtNC N * lam * m (-x) * E (-x) := by ring
+  -- The bicharacter sum.
+  have hsum_b : (∑ y, b N a y x) = if x = 0 then (N : ℂ) else 0 :=
+    k_sum_b N a hunit x
+  -- The inner `y`-sum in the `S₀` part.
+  have hinner : ∀ t : ZMod N,
+      (∑ y, b N a y x * E (y - t))
+        = b N a t x * (sqrtNC N * lam * m (-x) * E (-x)) := by
+    intro t
+    have hre : (∑ y, b N a y x * E (y - t)) = ∑ u, b N a (u + t) x * E u := by
+      exact Fintype.sum_equiv (Equiv.subRight t) _ _ (fun y => by
+        simp only [Equiv.subRight_apply, sub_add_cancel])
+    rw [hre]
+    have hfactor : (∑ u, b N a (u + t) x * E u)
+        = b N a t x * (∑ u, b N a u x * E u) := by
+      rw [Finset.mul_sum]
+      refine Finset.sum_congr rfl (fun u _ => ?_)
+      have hb : b N a (u + t) x = b N a u x * b N a t x := by
+        rw [b_symm N a (u + t) x, b_symm N a u x, b_symm N a t x]
+        exact (b_add_right N a x u t).symm
+      rw [hb]
+      ring
+    rw [hfactor]
+    have hsumE' : (∑ u, b N a u x * E u) = sqrtNC N * lam * m (-x) * E (-x) := by
+      rw [← hsumE]
+      exact Finset.sum_congr rfl (fun u _ => by rw [mul_comm])
+    rw [hsumE']
+  -- The `t`-sum: `S₀` splits into the `U`-moment and the single term `t = -z`.
+  have hS0sum : (∑ t, E t * m t * kCubeMoment N m E (t + z) * b N a t x)
+      = (E 0 ^ 2 - 1) * kUMoment N a m E x
+        + (N : ℂ) * (b N a (-z) x * E (-z) * m (-z)) := by
+    calc (∑ t, E t * m t * kCubeMoment N m E (t + z) * b N a t x)
+        = ∑ t, ((E 0 ^ 2 - 1) * (b N a t x * m t * E t)
+            + (N : ℂ) * (if t + z = 0 then E t * m t * b N a t x else 0)) := by
+          refine Finset.sum_congr rfl (fun t _ => ?_)
+          rw [kCubeMoment_eq N a m lam E hE hm0 hlam hunit (t + z)]
+          by_cases ht : t + z = 0 <;> simp [ht] <;> ring
+      _ = (E 0 ^ 2 - 1) * (∑ t, b N a t x * m t * E t)
+            + (N : ℂ) * (∑ t, if t + z = 0 then E t * m t * b N a t x else 0) := by
+          rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum]
+      _ = (E 0 ^ 2 - 1) * kUMoment N a m E x
+            + (N : ℂ) * (b N a (-z) x * E (-z) * m (-z)) := by
+          have hsing : (∑ t, if t + z = 0 then E t * m t * b N a t x else 0)
+              = b N a (-z) x * E (-z) * m (-z) := by
+            rw [Finset.sum_eq_single (-z)]
+            · rw [show -z + z = 0 from neg_add_cancel z, ite_eq_left rfl]
+              ring
+            · intro t _ ht
+              have hne : t + z ≠ 0 := by
+                intro h
+                exact ht (eq_neg_of_add_eq_zero_left h)
+              simp [hne]
+            · simp
+          rw [hsing, show kUMoment N a m E x = ∑ t, b N a t x * m t * E t from rfl]
+  -- The `S₀` part of the `y`-sum, with the inner sum evaluated.
+  have hT : (1 / sqrtNC N) * ∑ t, E t * m t * kCubeMoment N m E (t + z) *
+        (∑ y, b N a y x * E (y - t))
+      = lam * m (-x) * E (-x) * ((E 0 ^ 2 - 1) * kUMoment N a m E x
+          + (N : ℂ) * (b N a (-z) x * E (-z) * m (-z))) := by
+    have e1 : (∑ t, E t * m t * kCubeMoment N m E (t + z) * (∑ y, b N a y x * E (y - t)))
+        = (sqrtNC N * lam * m (-x) * E (-x)) *
+            (∑ t, E t * m t * kCubeMoment N m E (t + z) * b N a t x) := by
+      conv_rhs => rw [Finset.mul_sum]
+      refine Finset.sum_congr rfl (fun t _ => ?_)
+      rw [hinner t]
+      ring
+    rw [e1, hS0sum]
+    have e2 : (1 / sqrtNC N) * ((sqrtNC N * lam * m (-x) * E (-x)) *
+          ((E 0 ^ 2 - 1) * kUMoment N a m E x
+            + (N : ℂ) * (b N a (-z) x * E (-z) * m (-z))))
+        = ((1 / sqrtNC N) * sqrtNC N) * (lam * m (-x) * E (-x) *
+          ((E 0 ^ 2 - 1) * kUMoment N a m E x
+            + (N : ℂ) * (b N a (-z) x * E (-z) * m (-z)))) := by ring
+    rw [e2, one_div_mul_cancel hsqrt, one_mul]
+  -- Step 1: expand `K⁴ = K * K³` and use `kMatrix_cube`.
+  have h4 : (kMatrix N a E) ^ 4 = (kMatrix N a E) * (kMatrix N a E) ^ 3 :=
+    pow_succ' _ _
+  have hswap : (∑ y, (1 / sqrtNC N) * ∑ t, b N a y x *
+        (E (y - t) * E t * m t * kCubeMoment N m E (t + z)))
+      = (1 / sqrtNC N) * ∑ t, E t * m t * kCubeMoment N m E (t + z) *
+          (∑ y, b N a y x * E (y - t)) := by
+    simp only [Finset.mul_sum]
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl (fun t _ => ?_)
+    refine Finset.sum_congr rfl (fun y _ => ?_)
+    ring
+  have hexpand : ((kMatrix N a E) ^ 4) x z
+      = (lam / (N : ℂ)) * E x * (1 / sqrtNC N) *
+          (pentagonConst N lam E * mESum N m E * (∑ y, b N a y x) +
+            (1 / sqrtNC N) * ∑ t, E t * m t * kCubeMoment N m E (t + z) *
+              (∑ y, b N a y x * E (y - t))) := by
+    rw [h4, Matrix.mul_apply]
+    have hfactor : (∑ y, (kMatrix N a E) x y * ((kMatrix N a E) ^ 3) y z)
+        = (lam / (N : ℂ)) * E x * (1 / sqrtNC N) *
+            (∑ y, b N a y x * (pentagonConst N lam E * mESum N m E +
+              (1 / sqrtNC N) * ∑ t, E (y - t) * E t * m t * kCubeMoment N m E (t + z))) := by
+      rw [Finset.mul_sum]
+      refine Finset.sum_congr rfl (fun y _ => ?_)
+      rw [kMatrix_cube N a m lam E hE y z]
+      show (E x * (1 / sqrtNC N) * b N a y x) *
+          ((lam / (N : ℂ)) * (pentagonConst N lam E * mESum N m E +
+            (1 / sqrtNC N) * ∑ t, E (y - t) * E t * m t * kCubeMoment N m E (t + z)))
+          = (lam / (N : ℂ)) * E x * (1 / sqrtNC N) *
+            (b N a y x * (pentagonConst N lam E * mESum N m E +
+              (1 / sqrtNC N) * ∑ t, E (y - t) * E t * m t * kCubeMoment N m E (t + z)))
+      ring
+    rw [hfactor]
+    have hsplit : (∑ y, b N a y x * (pentagonConst N lam E * mESum N m E +
+            (1 / sqrtNC N) * ∑ t, E (y - t) * E t * m t * kCubeMoment N m E (t + z)))
+        = pentagonConst N lam E * mESum N m E * (∑ y, b N a y x) +
+          (1 / sqrtNC N) * ∑ t, E t * m t * kCubeMoment N m E (t + z) *
+            (∑ y, b N a y x * E (y - t)) := by
+      have hper : ∀ y : ZMod N, b N a y x * (pentagonConst N lam E * mESum N m E +
+              (1 / sqrtNC N) * ∑ t, E (y - t) * E t * m t * kCubeMoment N m E (t + z))
+          = pentagonConst N lam E * mESum N m E * b N a y x +
+            (1 / sqrtNC N) * ∑ t, b N a y x * (E (y - t) * E t * m t * kCubeMoment N m E (t + z)) := by
+        intro y
+        calc b N a y x * (pentagonConst N lam E * mESum N m E +
+                (1 / sqrtNC N) * ∑ t, E (y - t) * E t * m t * kCubeMoment N m E (t + z))
+            = b N a y x * (pentagonConst N lam E * mESum N m E) +
+              b N a y x * ((1 / sqrtNC N) * ∑ t, E (y - t) * E t * m t * kCubeMoment N m E (t + z)) := by
+              rw [mul_add]
+          _ = pentagonConst N lam E * mESum N m E * b N a y x +
+              (1 / sqrtNC N) * (b N a y x * ∑ t, E (y - t) * E t * m t * kCubeMoment N m E (t + z)) := by
+              ring
+          _ = pentagonConst N lam E * mESum N m E * b N a y x +
+              (1 / sqrtNC N) * ∑ t, b N a y x * (E (y - t) * E t * m t * kCubeMoment N m E (t + z)) := by
+              rw [Finset.mul_sum]
+      calc (∑ y, b N a y x * (pentagonConst N lam E * mESum N m E +
+              (1 / sqrtNC N) * ∑ t, E (y - t) * E t * m t * kCubeMoment N m E (t + z)))
+          = ∑ y, (pentagonConst N lam E * mESum N m E * b N a y x +
+              (1 / sqrtNC N) * ∑ t, b N a y x * (E (y - t) * E t * m t * kCubeMoment N m E (t + z))) :=
+            Finset.sum_congr rfl (fun y _ => hper y)
+        _ = (∑ y, pentagonConst N lam E * mESum N m E * b N a y x) +
+            (∑ y, (1 / sqrtNC N) * ∑ t, b N a y x * (E (y - t) * E t * m t * kCubeMoment N m E (t + z))) :=
+            Finset.sum_add_distrib
+        _ = pentagonConst N lam E * mESum N m E * (∑ y, b N a y x) +
+            (1 / sqrtNC N) * ∑ t, E t * m t * kCubeMoment N m E (t + z) *
+              (∑ y, b N a y x * E (y - t)) := by
+            have e1 : (∑ y, pentagonConst N lam E * mESum N m E * b N a y x)
+                = pentagonConst N lam E * mESum N m E * (∑ y, b N a y x) := by
+              rw [← Finset.mul_sum]
+            rw [e1, hswap]
+    rw [hsplit]
+  -- Step 2: the `C * μ` part collapses to `x = 0`.
+  have hTermA : (lam / (N : ℂ)) * E x * (1 / sqrtNC N) *
+        (pentagonConst N lam E * mESum N m E * (if x = 0 then (N : ℂ) else 0))
+      = -lam * E 0 ^ 3 * (if x = 0 then 1 else 0) := by
+    by_cases hx : x = 0
+    · subst hx
+      rw [ite_eq_left rfl, ite_eq_left rfl, hmu]
+      show (lam / (N : ℂ)) * E 0 * (1 / sqrtNC N) *
+          ((-lam * E 0) * kUMoment N a m E 0 * (N : ℂ)) = -lam * E 0 ^ 3 * 1
+      have e1 : (lam / (N : ℂ)) * E 0 * (1 / sqrtNC N) *
+            ((-lam * E 0) * kUMoment N a m E 0 * (N : ℂ))
+          = (-(lam * (lam * kUMoment N a m E 0)) * E 0 ^ 2 / sqrtNC N) * ((N : ℂ) / (N : ℂ)) := by
+        ring
+      rw [e1, div_self hN0, mul_one, hU0, div_eq_iff hsqrt]
+      ring
+    · simp [hx]
+  -- Step 3: the `S₀` part, with the `U`-moment closed.
+  have hTermB : (lam / (N : ℂ)) * E x * (1 / sqrtNC N) *
+        (lam * m (-x) * E (-x) * ((E 0 ^ 2 - 1) * kUMoment N a m E x +
+          (N : ℂ) * (b N a (-z) x * E (-z) * m (-z))))
+      = (lam / (N : ℂ)) * (E 0 ^ 2 - 1) * E x ^ 2 * m (-x) * E (-x) +
+        (lam ^ 2 / sqrtNC N) * E x * m (-x) * E (-x) * b N a (-z) x * E (-z) * m (-z) := by
+    have e1 : (lam / (N : ℂ)) * E x * (1 / sqrtNC N) *
+          (lam * m (-x) * E (-x) * ((E 0 ^ 2 - 1) * kUMoment N a m E x +
+            (N : ℂ) * (b N a (-z) x * E (-z) * m (-z))))
+        = (lam / (N : ℂ)) * E x * (1 / sqrtNC N) * (m (-x) * E (-x)) *
+          ((E 0 ^ 2 - 1) * (lam * kUMoment N a m E x) +
+            lam * (N : ℂ) * (b N a (-z) x * E (-z) * m (-z))) := by ring
+    rw [e1, hU]
+    have f1 : (lam / (N : ℂ)) * E x * (1 / sqrtNC N) * (m (-x) * E (-x)) *
+          ((E 0 ^ 2 - 1) * (sqrtNC N * E x))
+        = (lam / (N : ℂ)) * (E 0 ^ 2 - 1) * E x ^ 2 * m (-x) * E (-x) := by
+      have e2 : (lam / (N : ℂ)) * E x * (1 / sqrtNC N) * (m (-x) * E (-x)) *
+            ((E 0 ^ 2 - 1) * (sqrtNC N * E x))
+          = ((1 / sqrtNC N) * sqrtNC N) *
+            ((lam / (N : ℂ)) * (E 0 ^ 2 - 1) * E x ^ 2 * m (-x) * E (-x)) := by ring
+      rw [e2, one_div_mul_cancel hsqrt, one_mul]
+    have f2 : (lam / (N : ℂ)) * E x * (1 / sqrtNC N) * (m (-x) * E (-x)) *
+          (lam * (N : ℂ) * (b N a (-z) x * E (-z) * m (-z)))
+        = (lam ^ 2 / sqrtNC N) * E x * m (-x) * E (-x) * b N a (-z) x * E (-z) * m (-z) := by
+      have e2 : (lam / (N : ℂ)) * E x * (1 / sqrtNC N) * (m (-x) * E (-x)) *
+            (lam * (N : ℂ) * (b N a (-z) x * E (-z) * m (-z)))
+          = ((lam / (N : ℂ)) * (N : ℂ)) *
+            ((lam / sqrtNC N) * E x * m (-x) * E (-x) * b N a (-z) x * E (-z) * m (-z)) := by ring
+      rw [e2, div_mul_cancel₀ lam hN0]
+      ring
+    calc (lam / (N : ℂ)) * E x * (1 / sqrtNC N) * (m (-x) * E (-x)) *
+          ((E 0 ^ 2 - 1) * (sqrtNC N * E x) + lam * (N : ℂ) * (b N a (-z) x * E (-z) * m (-z)))
+        = (lam / (N : ℂ)) * E x * (1 / sqrtNC N) * (m (-x) * E (-x)) *
+            ((E 0 ^ 2 - 1) * (sqrtNC N * E x)) +
+          (lam / (N : ℂ)) * E x * (1 / sqrtNC N) * (m (-x) * E (-x)) *
+            (lam * (N : ℂ) * (b N a (-z) x * E (-z) * m (-z))) := by ring
+      _ = (lam / (N : ℂ)) * (E 0 ^ 2 - 1) * E x ^ 2 * m (-x) * E (-x) +
+          (lam ^ 2 / sqrtNC N) * E x * m (-x) * E (-x) * b N a (-z) x * E (-z) * m (-z) := by
+          rw [f1, f2]
+  -- Step 4: assemble.
+  rw [hexpand, hsum_b, hT, mul_add, hTermA, hTermB, add_assoc]
+
 /-- The squared Hilbert–Schmidt (Frobenius) norm of a matrix. -/
 def hsNormSq (M : Matrix (ZMod N) (ZMod N) ℂ) : ℝ :=
   ∑ x, ∑ y, ‖M x y‖ ^ 2
