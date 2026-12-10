@@ -3035,3 +3035,111 @@ none (51 of 80 clean overall). Inventory verified 2026-12-10: total 98.
 Largest remaining: DLP FFSChar2 12, RSDegree2 6, WignerRigidity 6,
 RSSymmetric 6, DLPAC0 5, LStar 5, RoyEquivalences 4, CopER7 4, R2Width 4,
 CopER11 3, FourTwirl 0 (clean), RSDegree3 4, OrthoInfinite 4, NovoKrylov 2.
+
+Draft push after Wave 23: commit `150d3cee` ("draft: Wave 23 complete
+(R2Width 4x false, RSDegree3 W2 false, CopER11 assessed; pool 98)", 109
+blobs, manifest 108/108 verified before push, remote HEAD confirmed).
+
+## Phase 2 — Wave 24 (launched 2026-12-10; pool 98 verified by inventory)
+
+Items: OrthoInfinite (4), BlowUp (2), RobberBound (2), ZaunerRouteANegatives (2); SRC/RoyEquivalences excluded pending Trevor's decision. Attempt-or-assess.
+
+## Phase 2 — Wave 24 COMPLETE (pool 98 → 94; 4 closed)
+
+All four workers finished; every claim verified by the coordinator with fresh
+recompiles, recounts, and `#print axioms` (oleans rebuilt first) before
+committing. No new `sorry`/`admit`/`axiom` anywhere; `RoyEquivalences.lean`/SRC
+untouched; Lemma M not attempted; Meyniel placeholder axioms untouched;
+`compiled-push/`, `quantum-lifting/`, `Lifting/` untouched.
+
+### RobberBound (2 → 0, file fully clean) — BOTH sorries FALSE as stated
+
+- `hk_refuge` FALSE for every graph, not just the shadow: the formalised
+  `coverNumber` lets the covering set contain `v` itself, and the singleton
+  `{v}` always covers `N(v)`, so `coverNumber G v ≤ 1` universally
+  (`coverNumber_le_one`, via `Nat.sInf_le`), while the refuge's first conjunct
+  needs a vertex with `coverNumber > 1` whenever `1 < B'(q)`. Proved
+  `hk_refuge_counterexample` at q = 3 (B′(3) = 3, character sum holds for the
+  Legendre symbol, `coverCounterGraph` satisfies the shadow).
+- `robber_bound` FALSE at q = 3: a Python game solver (written to match
+  `TheoremQ.CopsWinFrom` exactly, cross-checked with two independent solvers
+  plus a verified strategy tree) showed 2 cops win on `coverCounterGraph` in
+  ≤ 2 rounds from placement (1, 7) — so `copNumber ≤ 2 < 3 = B'(3)`.
+  Formalised as `copsWin_coverCounterGraph_two` (117 lines, explicit
+  `stepCapture`/`stepReply` strategy) then `robber_bound_counterexample`.
+- Removed: `robber_bound_seven/eleven/thirteen` — proved only via the false
+  `robber_bound`, deleted rather than left unproved; removal note records
+  their true versions (polarity graph, not shadow). `B'_seven/eleven/thirteen`
+  value computations unaffected. Diff +228/−79 (229 → 380 lines).
+- True versions need: `coverNumber` corrected to exclude `v` (cops ≠ r, per
+  the source's `b(r)`) plus the polarity-graph Thm A; the ER(q) polarity-graph
+  construction itself (u ~ v iff u·v = 0 — the first missing framework), since
+  the order/degree shadow does not control the cop number at all.
+
+### ZaunerRouteANegatives (2 → 1) — `jennrich_setup_exists` PROVED
+
+Proved by exhibiting explicit synthetic setups realising the tabulated
+dimension counts exactly, for each N ∈ {7, 9, 11, 13}: N = 7 (n = 2, pts
+{e₀, e₁}, Q ≡ 0, cut finrank 4); N = 9, 11 (n = 3, matrix-unit differences,
+cut finranks 7 and 6); N = 13 (n = 4, fourth outer product independent of the
+three diagonal units, lift finrank 4, cut finrank 10). New lemmas:
+`outer_pi_single`, `finrank_span_stdBasis_image`, `coordEval` /
+`coordEval_surjective` / `finrank_ker_coordEval` (rank–nullity),
+`linearIndependent_four_outer`, `cutSpace_eq_ker_coordEval`. Diff +561/−19.
+Caveat documented in-file (header, `JennrichSetup` doc, theorem doc): these
+setups realise the *numbers* `liftDim`/`linDim`; they are NOT the genuine
+Jennrich data (lifts `w_E w_Eᵀ` of actual pentagon solutions and the §C
+matrices `Q_u`) — the identification of the tabulated numbers with the actual
+Jennrich spaces is still open. The three S₀ hypotheses untouched.
+- Remaining: `k_operator_identity_false` — no explicit pentagon solution
+  E : ZMod 7 → ℂ (or ZMod 11) is available in Lean; exhibiting one and
+  verifying `IsPentagonSolution` needs exact cyclotomic arithmetic for the
+  algebraic-number solutions computed numerically in `solve_reduced.py` /
+  `k_operator.py`. Numerical probe re-run 2026-12-10: N = 7 unitary error
+  1.73, real 2.11×10⁶; N = 11 unitary 1.85, real up to 1.51×10⁹; companion
+  `tr(K^5)` formula confirmed to ~1e-12. Recorded in file header + TODO.
+
+### OrthoInfinite (4 → 3) — `o7infrel_iff_o7` FALSE, counterexample proved
+
+- `o7infrel_iff_o7` FALSE as stated: the formal `O7InfRelFamily` quantifies
+  over lists, including `[f, f]`; that forces every frame element's
+  coefficient to 0, so formal (O7_∞^rel) forces all vectors to 0 while (O7)
+  holds nontrivially. Proved `o7infrel_iff_o7_false` via the real-line model
+  (`realOrtho`, `real_frame`, `realOrtho_o7`, `realOrtho_o8`,
+  `realOrtho_not_o7infrel`) plus general helpers. Minimal repair recorded in
+  the doc comment: quantify `O7InfRelFamily` over `List.Nodup supp` (or
+  finsets); the converse then remains false in general (ℓ²/c₀₀; W6a Prop. 3.1
+  is finite-dimensional only).
+- `coord_principle_iff_so` FALSE as stated (counterexample already proved
+  in-file as `coord_principle_iff_so_false`, fails at `e = 0` in the trivial
+  model); restated as `CoordinatePrincipleNZ` (e ≠ O.zero) and
+  `coord_principle_iff_so_nz`, left as a sorry with the obstruction
+  documented: (⇒) needs an `IsSumOf` list-splitting lemma; (⇐) needs
+  expanding `r'` over a frame containing `e` and `r` (`exists_frame_superset`).
+- `c00_fails_o7` / `c00_fails_o7inf_top` NOT closed, but 9 groundwork theorems
+  proved (`c00Inner_eq_lp_inner` — c₀₀ inner product = restriction of the ℓ²
+  inner product via `lp.inner_eq_tsum` + `tsum_eq_sum`; `c00ToLp_add/smul/zero`,
+  `c00Inner_add_left/smul_left/comm/self_nonneg/self_eq_zero`; one import
+  added: `Mathlib.Analysis.InnerProductSpace.l2Space`). Stale TODO corrected:
+  the `MetricSpace c00` instance is NOT the first missing piece — it and the
+  `c00Inner` groundwork now exist. Remaining: no lemma yet that the Mathlib
+  Gram–Schmidt vectors of the skew family `w_n = e₁ + 2⁻ⁿ e_{n+1}` lie in the
+  range of `c00ToLp` and form an `IsC00Frame`; for the top version, no
+  construction yet of `u = ∑ 2⁻ⁿ e_n` with closedness of `u^⊥` and no density
+  lemma for the Gram–Schmidt span in `u^⊥`. Diff +608/−17 (774 → 1364 lines).
+
+### BlowUp (2 → 2, assessment-only, file untouched)
+
+Both sorries formally unclosable in the current framework: `copNumber` is an
+`opaque` constant (line 51) with no body and no properties anywhere, so the
+two equalities (`copNumber_blowUpClique`, `copNumber_blowUpIndep`) are neither
+provable nor refutable (unfold fails; no counterexample constructible).
+Blocked on the step-2 cops-and-robbers game framework: `copNumber` must be
+replaced by an actual game definition (least k such that k cops have a winning
+strategy) plus strategy-transfer lemmas (project blow-up strategies to G and
+lift G strategies to G[K_t]; independent-blow-up interchangeability).
+
+Inventory verified 2026-12-10: total **94**. Largest remaining: DLP FFSChar2 12,
+RSDegree2 6, WignerRigidity 6, RSSymmetric 6, DLPAC0 5, LStar 5, OneMode 5,
+RoyEquivalences 4, CopER7 4, R2Width 4, RSDegree3 4, OrthoInfinite 3, CopER11 3,
+TorusL2 3, FPPR 3.

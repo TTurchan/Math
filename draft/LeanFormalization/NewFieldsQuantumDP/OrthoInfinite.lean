@@ -1,5 +1,6 @@
 import Mathlib.Tactic
 import Mathlib.Analysis.Normed.Lp.lpSpace
+import Mathlib.Analysis.InnerProductSpace.l2Space
 
 /-
   Infinite dimensions: (O7_∞^rel) coefficients unique; c₀₀ fails (O7)
@@ -27,6 +28,12 @@ import Mathlib.Analysis.Normed.Lp.lpSpace
   (O7) (Thm 3, skew Gram-Schmidt frame for which `e₂` is not a
   finite frame sum) and does not satisfy (O7_∞^top) (Thm 4);
   uniqueness without (O7) (Q1′) remains OPEN.
+
+  Correction (wave 24): Corollary 2 as formalised is FALSE — see
+  `o7infrel_iff_o7_false` (the list formalisation of (O7_∞^rel)
+  is strictly stronger than the source note's set version);
+  Proposition 4(a) as stated is FALSE — see
+  `coord_principle_iff_so_false`.
 -/
 
 namespace OrthoInfinite
@@ -413,13 +420,465 @@ theorem o7infrel_coeff_unique {F : Type*} [Field F] (O : OrthoSpace F)
   rw [hlam'_eq e₀ (List.mem_append_right _ (List.mem_singleton_self _))] at heq
   exact heq
 
-/-- Corollary 2 of the source note ((O7_∞^rel) collapses to (O7)
-under (O0)-(O8) — PROVED): under (O0)-(O8), (O7_∞^rel) is
-equivalent to (O7), and the witnessing family is the finite
-(O7)-expansion. -/
-theorem o7infrel_iff_o7 {F : Type*} [Field F] (O : OrthoSpace F)
-    (h8 : SatisfiesO8 O) : O7InfRel O ↔ SatisfiesO7 O := by
-  sorry -- TODO (step 2): (O7) ⇒ (O7_∞^rel) by taking `r_S` to be the sum over `T ∖ S` of the finite expansion (Lemma 2.1); the converse is W6a Prop. 3.1, and uniqueness is `o7infrel_coeff_unique`.
+/-- A scalar multiple is zero only if the scalar or the vector is
+zero (from `smul_mul`, `smul_one`, `smul_zero'`). -/
+theorem smul_eq_zero_of {F : Type*} [Field F] (O : OrthoSpace F) {a : F} {x : O.V}
+    (h : O.smul a x = O.zero) : a = 0 ∨ x = O.zero := by
+  by_cases ha : a = 0
+  · exact Or.inl ha
+  · right
+    have h1 : O.smul a⁻¹ (O.smul a x) = O.smul a⁻¹ O.zero := congrArg (O.smul a⁻¹) h
+    rw [← O.smul_mul, inv_mul_cancel₀ ha, O.smul_one, O.smul_zero'] at h1
+    exact h1
+
+/-- A two-term compatible sum `[x, x]` forces `x = 0` (the first
+copy must be `⊥` the second). -/
+theorem isSumOf_pair_self {F : Type*} [Field F] (O : OrthoSpace F) {x : O.V} {p : O.V}
+    (h : IsSumOf O [x, x] p) : x = O.zero := by
+  cases h with
+  | cons hperp hsum =>
+    cases hsum with
+    | cons _ hnil =>
+      cases hnil
+      have hxx : O.perp x x := by
+        have hper := hperp
+        rwa [O.add_zero] at hper
+      exact O.perp_irrefl x hxx
+
+/-- Corollary 2 of the source note as stated is FALSE, for a
+formalisation reason: `O7InfRelFamily` quantifies over *lists*
+`supp`, including lists with a repeated element. Taking
+`supp = [f, f]` for a nonzero frame element `f` forces
+`lam f • f = 0` (the two copies must be `⊥`, so
+`lam f • f ⊥ lam f • f`), hence `lam f = 0` for every nonzero
+`f ∈ S`. The source note quantifies over finite *sets*, where
+`[f, f]` is just `{f}`; the list formalisation is strictly
+stronger. In particular `O7InfRel` (as formalised) forces every
+vector to be `0` (apply the vanishing below with `supp = [f]`,
+then maximality of the frame), while `SatisfiesO7` holds in
+nontrivial models — see `o7infrel_iff_o7_false` for the real-line
+counterexample. Minimal repair: quantify `O7InfRelFamily` over
+`List.Nodup supp` (or over finsets); then (O7) ⇒ (O7_∞^rel) is
+the list-splitting argument of the old TODO, and the converse
+remains false in general — W6a Prop. 3.1 is finite-dimensional
+only, and in `ℓ²`/`c₀₀` (O7_∞^rel) holds with infinitely
+supported families while (O7) fails (see Theorem 3 of
+`analysis-ortho-infinite-dimensions.md`). -/
+theorem o7infrel_family_vanishes {F : Type*} [Field F] (O : OrthoSpace F)
+    {S : Set O.V} {v : O.V} {lam : O.V → F} (hlam : O7InfRelFamily O S v lam)
+    {f : O.V} (hf : f ∈ S) (hf0 : f ≠ O.zero) : lam f = 0 := by
+  obtain ⟨r, ⟨p, hp, hpr⟩, hr⟩ := hlam [f, f] (by
+    intro g hg
+    have hgf : g = f := by
+      rcases List.mem_cons.mp hg with h | h
+      · exact h
+      · exact List.mem_singleton.mp h
+    subst hgf
+    exact hf)
+  have hzero : O.smul (lam f) f = O.zero := isSumOf_pair_self O hp
+  rcases smul_eq_zero_of O hzero with h | h
+  · exact h
+  · exact absurd h hf0
+
+/-- The real line as an ortho-space, with `x ⊥ y` iff `x * y = 0`.
+This is the counterexample model for Corollary 2: it satisfies
+(O7) and (O8) but not the list-formalised (O7_∞^rel). (Marked
+reducible so that the carrier `realOrtho.V` unfolds to `ℝ`
+during instance synthesis and `rw`'s type-correctness checks.) -/
+@[reducible] def realOrtho : OrthoSpace ℝ where
+  V := ℝ
+  zero := 0
+  perp := fun x y => x * y = 0
+  add := fun x y => x + y
+  smul := fun a x => a * x
+  smul_one := fun x => one_mul x
+  smul_mul := fun a b x => mul_assoc a b x
+  smul_zero := fun x => zero_mul x
+  smul_zero' := fun a => mul_zero a
+  perp_symm := fun x y h => by
+    have h' : x * y = 0 := h
+    show y * x = 0
+    rw [mul_comm]
+    exact h'
+  perp_zero := fun x => mul_zero x
+  perp_irrefl := fun x h => mul_self_eq_zero.mp h
+  add_comm := fun x y _ => add_comm x y
+  add_zero := fun x => add_zero x
+  add_assoc := fun x y z hxy hyz hxz =>
+    ⟨by
+      have hxz' : x * z = 0 := hxz
+      have hyz' : y * z = 0 := hyz
+      show (x + y) * z = 0
+      rw [add_mul, hxz', hyz', add_zero],
+     by
+      have hxy' : x * y = 0 := hxy
+      have hxz' : x * z = 0 := hxz
+      show x * (y + z) = 0
+      rw [mul_add, hxy', hxz', add_zero],
+     add_assoc x y z⟩
+  smul_perp := fun a b x y h => by
+    have h' : x * y = 0 := h
+    show (a * x) * (b * y) = 0
+    have h2 : (a * x) * (b * y) = (a * b) * (x * y) := by ring
+    rw [h2, h', mul_zero]
+  smul_add := fun a x y _ => mul_add a x y
+
+/-- The frame `{0, 1}` of the real line. -/
+def realFrame : Set ℝ := {v | v = 0 ∨ v = 1}
+
+theorem real_frame : IsFrame realOrtho realFrame := by
+  constructor
+  · intro f hf g hg hne
+    have hfg : (f : ℝ) * (g : ℝ) = 0 := by
+      simp only [realFrame, Set.mem_ofPred_eq] at hf hg
+      rcases hf with rfl | rfl <;> rcases hg with rfl | rfl <;> simp_all
+    exact hfg
+  · intro T hST hpair
+    apply Set.Subset.antisymm _ hST
+    intro w hw
+    by_cases hw0 : (w : ℝ) = 0
+    · exact Or.inl hw0
+    · have h1 : (1 : ℝ) ∈ T := hST (Or.inr rfl)
+      have hw1 : (w : ℝ) = 1 := by
+        by_contra hne
+        have hp := hpair w hw (1 : ℝ) h1 hne
+        have hp' : (w : ℝ) * (1 : ℝ) = 0 := hp
+        rw [mul_one] at hp'
+        exact hw0 hp'
+      exact Or.inr hw1
+
+/-- Every frame of the real line is `{0, c}` for a nonzero `c`. -/
+theorem realOrtho_frame_eq {S : Set ℝ} (hS : IsFrame realOrtho S) :
+    ∃ c : ℝ, c ≠ 0 ∧ S = {v | v = 0 ∨ v = c} := by
+  have hex : ∃ c ∈ S, c ≠ 0 := by
+    by_contra hcon
+    push Not at hcon
+    have hsub : S ⊆ {v : ℝ | v = 0 ∨ v = 1} := by
+      intro w hw
+      exact Or.inl (hcon w hw)
+    have hpair : ∀ x ∈ ({v : ℝ | v = 0 ∨ v = 1}),
+        ∀ y ∈ ({v : ℝ | v = 0 ∨ v = 1}), x ≠ y → realOrtho.perp x y := by
+      intro x hx y hy hne
+      show x * y = 0
+      simp only [Set.mem_ofPred_eq] at hx hy
+      rcases hx with rfl | rfl <;> rcases hy with rfl | rfl <;> simp_all
+    have hEq := hS.2 _ hsub hpair
+    have h1 : (1 : ℝ) ∈ S := by
+      rw [← hEq]
+      exact Or.inr rfl
+    exact one_ne_zero (hcon 1 h1)
+  obtain ⟨c, hcS, hc0⟩ := hex
+  refine ⟨c, hc0, ?_⟩
+  apply Set.Subset.antisymm
+  · intro w hw
+    by_cases hw0 : w = 0
+    · exact Or.inl hw0
+    · by_cases hwc : w = c
+      · exact Or.inr hwc
+      · have hp := hS.1 w hw c hcS hwc
+        have hp' : w * c = 0 := hp
+        rcases mul_eq_zero.mp hp' with h | h
+        · exact absurd h hw0
+        · exact absurd h hc0
+  · intro w hw
+    simp only [Set.mem_ofPred_eq] at hw
+    rcases hw with rfl | rfl
+    · by_contra h0
+      have hpairT : ∀ x ∈ insert (0 : ℝ) S, ∀ y ∈ insert (0 : ℝ) S,
+          x ≠ y → realOrtho.perp x y := by
+        intro x hx y hy hne
+        show x * y = 0
+        by_cases hx0 : x = 0
+        · rw [hx0]
+          simp
+        · by_cases hy0 : y = 0
+          · rw [hy0]
+            simp
+          · have hxS : x ∈ S := by
+              rcases Set.mem_insert_iff.mp hx with h | h
+              · exact absurd h hx0
+              · exact h
+            have hyS : y ∈ S := by
+              rcases Set.mem_insert_iff.mp hy with h | h
+              · exact absurd h hy0
+              · exact h
+            exact hS.1 x hxS y hyS hne
+      have hEq := hS.2 _ (Set.subset_insert (0 : ℝ) S) hpairT
+      have h0' : (0 : ℝ) ∈ S := by
+        rw [← hEq]
+        exact Set.mem_insert (0 : ℝ) S
+      exact h0 h0'
+    · exact hcS
+
+/-- A one-term compatible sum is the term itself. -/
+theorem isSumOf_singleton {F : Type*} [Field F] (O : OrthoSpace F) (x : O.V) :
+    IsSumOf O [x] x := by
+  have h := IsSumOf.cons (O.perp_zero x) IsSumOf.nil
+  rwa [O.add_zero] at h
+
+/-- A compatible sum is determined by the list: it is the fold of `add`. -/
+theorem IsSumOf_eq_foldr {F : Type*} [Field F] (O : OrthoSpace F)
+    {l : List O.V} {w : O.V} (h : IsSumOf O l w) :
+    w = l.foldr O.add O.zero := by
+  induction h with
+  | nil => rfl
+  | cons hperp hsum ih =>
+    rw [List.foldr_cons, ih]
+
+/-- Splitting a compatible sum into head and tail (general `O`). -/
+theorem IsSumOf_cons_inv {F : Type*} [Field F] (O : OrthoSpace F)
+    {x : O.V} {xs : List O.V} {w : O.V} (h : IsSumOf O (x :: xs) w) :
+    ∃ w' : O.V, O.perp x w' ∧ IsSumOf O xs w' ∧ w = O.add x w' := by
+  cases h with
+  | cons hperp hsum => exact ⟨_, hperp, hsum, rfl⟩
+
+/-- The `add`-fold of a real list is its sum. -/
+theorem realOrtho_foldr_eq_sum (l : List ℝ) :
+    l.foldr realOrtho.add realOrtho.zero = l.sum := by
+  induction l with
+  | nil => rfl
+  | cons x xs ih =>
+    show realOrtho.add x (xs.foldr realOrtho.add realOrtho.zero) = x + xs.sum
+    rw [ih]
+
+/-- A compatible sum in the real line is the ordinary sum of the list. -/
+theorem realOrtho_isSumOf_sum (l : List ℝ) (w : ℝ) (h : IsSumOf realOrtho l w) :
+    w = l.sum := by
+  rw [IsSumOf_eq_foldr realOrtho h, realOrtho_foldr_eq_sum l]
+
+/-- The sum of a constant list is `length • value`. -/
+theorem list_sum_eq_length_mul :
+    ∀ {t : ℝ} (T : List ℝ), (∀ x ∈ T, x = t) → T.sum = (T.length : ℝ) * t := by
+  intro t T
+  induction T with
+  | nil =>
+    intro _
+    simp
+  | cons x xs ih =>
+    intro h
+    have hx : x = t := h x List.mem_cons_self
+    have hxs : ∀ y ∈ xs, y = t := fun y hy => h y (List.mem_cons.mpr (Or.inr hy))
+    rw [List.sum_cons, hx, ih hxs, List.length_cons]
+    push_cast
+    ring
+
+/-- A compatible sum of copies of a single nonzero value has at most
+one term (the first copy is `⊥` the sum of the rest). -/
+theorem realOrtho_isSumOf_const_length (l : List ℝ) (w t : ℝ)
+    (h : IsSumOf realOrtho l w) (hall : ∀ x ∈ l, x = t) (ht : t ≠ 0) :
+    l.length ≤ 1 := by
+  cases l with
+  | nil => simp
+  | cons x xs =>
+    obtain ⟨w', hperp, hsum, rfl⟩ := IsSumOf_cons_inv realOrtho h
+    have hx : x = t := hall x List.mem_cons_self
+    have hxs : ∀ y ∈ xs, y = t := fun y hy => hall y (List.mem_cons.mpr (Or.inr hy))
+    have hw' : w' = (xs.length : ℝ) * t := by
+      rw [realOrtho_isSumOf_sum xs w' hsum, list_sum_eq_length_mul xs hxs]
+    have h0 : x * w' = 0 := hperp
+    rw [hx, hw'] at h0
+    rcases mul_eq_zero.mp h0 with h1 | h1
+    · exact absurd h1 ht
+    · rcases mul_eq_zero.mp h1 with h2 | h2
+      · have hlen0 : xs.length = 0 := Nat.cast_eq_zero.mp h2
+        have hxs0 : xs = [] := List.length_eq_zero_iff.mp hlen0
+        subst hxs0
+        simp
+      · exact absurd h2 ht
+
+/-- The real line satisfies (O7): over the frame `{0, c}` every
+vector is `(v / c) • c`. (Stated over `ℝ` so that arithmetic
+elaborates on `ℝ` rather than on the projection `realOrtho.V`.) -/
+theorem realOrtho_o7_aux (S : Set ℝ) (hS : IsFrame realOrtho S) (v : ℝ) :
+    ∃ lam : ℝ → ℝ, IsFrameExpansion realOrtho S v lam := by
+  classical
+  obtain ⟨c, hc0, hSeq⟩ := realOrtho_frame_eq hS
+  refine ⟨Function.update (fun _ => (0 : ℝ)) c (v / c), [c], ?_, ?_, ?_⟩
+  · intro f hf
+    have hfc : f = c := List.mem_singleton.mp hf
+    subst f
+    exact ⟨by rw [hSeq]; exact Or.inr rfl, hc0⟩
+  · intro f hf
+    have hfc : f ≠ c := by
+      intro h
+      exact hf (List.mem_singleton.mpr h)
+    rw [Function.update_of_ne hfc]
+  · have hsm : realOrtho.smul (v / c) c = v := div_mul_cancel₀ v hc0
+    have hsum : IsSumOf realOrtho [v] v := isSumOf_singleton realOrtho v
+    have hmap : ([c].map fun f =>
+        realOrtho.smul (Function.update (fun _ => (0 : ℝ)) c (v / c) f) f) = [v] := by
+      simp only [List.map_cons, List.map_nil, Function.update_self,
+        div_mul_cancel₀ v hc0]
+    rw [hmap]
+    exact hsum
+
+theorem realOrtho_o7 : SatisfiesO7 realOrtho := by
+  intro S hS v
+  exact realOrtho_o7_aux S hS v
+
+/-- The real line satisfies (O8): over the frame `{0, c}` the
+coefficient of `c` is forced by `v = (length) * (lam c * c)` and
+the at-most-one-term lemma above. (Stated over `ℝ`, as in
+`realOrtho_o7_aux`.) -/
+theorem realOrtho_o8_aux (S : Set ℝ) (hS : IsFrame realOrtho S) (v : ℝ)
+    (lam mu : ℝ → ℝ)
+    (hexp1 : IsFrameExpansion realOrtho S v lam)
+    (hexp2 : IsFrameExpansion realOrtho S v mu)
+    (f : ℝ) (hfS : f ∈ S) (hf0 : f ≠ 0) : lam f = mu f := by
+  obtain ⟨c, hc0, hSeq⟩ := realOrtho_frame_eq hS
+  have hfc : f = c := by
+    rw [hSeq] at hfS
+    simp only [Set.mem_ofPred_eq] at hfS
+    rcases hfS with h | h
+    · exact absurd h hf0
+    · exact h
+  subst f
+  obtain ⟨T1, hT1, hvan1, hsum1⟩ := hexp1
+  obtain ⟨T2, hT2, hvan2, hsum2⟩ := hexp2
+  have hT1c : ∀ x ∈ T1, x = c := by
+    intro x hx
+    have hxS := (hT1 x hx).1
+    rw [hSeq] at hxS
+    simp only [Set.mem_ofPred_eq] at hxS
+    rcases hxS with h | h
+    · exact absurd h (hT1 x hx).2
+    · exact h
+  have hT2c : ∀ x ∈ T2, x = c := by
+    intro x hx
+    have hxS := (hT2 x hx).1
+    rw [hSeq] at hxS
+    simp only [Set.mem_ofPred_eq] at hxS
+    rcases hxS with h | h
+    · exact absurd h (hT2 x hx).2
+    · exact h
+  have hmap1 : ∀ y ∈ T1.map (fun g => realOrtho.smul (lam g) g), y = lam c * c := by
+    intro y hy
+    obtain ⟨g, hgT, rfl⟩ := List.mem_map.mp hy
+    have hgc : g = c := hT1c g hgT
+    subst hgc
+    rfl
+  have hmap2 : ∀ y ∈ T2.map (fun g => realOrtho.smul (mu g) g), y = mu c * c := by
+    intro y hy
+    obtain ⟨g, hgT, rfl⟩ := List.mem_map.mp hy
+    have hgc : g = c := hT2c g hgT
+    subst hgc
+    rfl
+  have hv1 : v = (T1.length : ℝ) * (lam c * c) := by
+    rw [realOrtho_isSumOf_sum _ _ hsum1, list_sum_eq_length_mul _ hmap1,
+      List.length_map]
+  have hv2 : v = (T2.length : ℝ) * (mu c * c) := by
+    rw [realOrtho_isSumOf_sum _ _ hsum2, list_sum_eq_length_mul _ hmap2,
+      List.length_map]
+  by_cases ht1 : lam c * c = 0
+  · have hlam : lam c = 0 := by
+      rcases mul_eq_zero.mp ht1 with h | h
+      · exact h
+      · exact absurd h hc0
+    have hv0 : v = 0 := by rw [hv1, ht1, mul_zero]
+    by_cases ht2 : mu c * c = 0
+    · have hmu : mu c = 0 := by
+        rcases mul_eq_zero.mp ht2 with h | h
+        · exact h
+        · exact absurd h hc0
+      rw [hlam, hmu]
+    · have hT2ne : T2 ≠ [] := by
+        intro h
+        subst h
+        have hmu : mu c = 0 := hvan2 c (by simp)
+        exact ht2 (by rw [hmu, zero_mul])
+      have hlen2pos : 1 ≤ T2.length :=
+        List.length_pos_iff.mpr hT2ne
+      have hne : (T2.length : ℝ) * (mu c * c) ≠ 0 := by
+        apply mul_ne_zero
+        · exact Nat.cast_ne_zero.mpr (by omega)
+        · exact ht2
+      rw [hv2] at hv0
+      exact absurd hv0 hne
+  · have hlen1 : T1.length ≤ 1 := by
+      have h := realOrtho_isSumOf_const_length _ _ _ hsum1 hmap1 ht1
+      rwa [List.length_map] at h
+    have hT1ne : T1 ≠ [] := by
+      intro h
+      subst h
+      have hlam : lam c = 0 := hvan1 c (by simp)
+      exact ht1 (by rw [hlam, zero_mul])
+    have hlen1eq : T1.length = 1 := by
+      have hpos : 1 ≤ T1.length :=
+        List.length_pos_iff.mpr hT1ne
+      omega
+    have hv1' : v = lam c * c := by
+      rw [hv1, hlen1eq]
+      simp
+    have ht2 : mu c * c ≠ 0 := by
+      intro h
+      have hv0 : v = 0 := by rw [hv2, h, mul_zero]
+      rw [hv0] at hv1'
+      exact ht1 hv1'.symm
+    have hlen2 : T2.length ≤ 1 := by
+      have h := realOrtho_isSumOf_const_length _ _ _ hsum2 hmap2 ht2
+      rwa [List.length_map] at h
+    have hT2ne : T2 ≠ [] := by
+      intro h
+      subst h
+      have hmu : mu c = 0 := hvan2 c (by simp)
+      exact ht2 (by rw [hmu, zero_mul])
+    have hlen2eq : T2.length = 1 := by
+      have hpos : 1 ≤ T2.length :=
+        List.length_pos_iff.mpr hT2ne
+      omega
+    have hv2' : v = mu c * c := by
+      rw [hv2, hlen2eq]
+      simp
+    have heq : lam c * c = mu c * c := hv1'.symm.trans hv2'
+    exact mul_right_cancel₀ hc0 heq
+
+theorem realOrtho_o8 : SatisfiesO8 realOrtho := by
+  intro S hS v lam mu hexp1 hexp2 f hfS hf0
+  exact realOrtho_o8_aux S hS v lam mu hexp1 hexp2 f hfS hf0
+
+/-- The real line does NOT satisfy the list-formalised (O7_∞^rel):
+for the frame `{0, 1}` and `v = 1`, the family applied to
+`supp = [1, 1]` forces `lam 1 = 0`, but applied to `supp = [1]`
+it then forces `1 ⊥ 1`. -/
+theorem realOrtho_not_o7infrel : ¬ O7InfRel realOrtho := by
+  intro hinf
+  obtain ⟨lam, hlam⟩ := hinf realFrame real_frame (1 : ℝ)
+  obtain ⟨r, ⟨p, hp, hpr⟩, hr⟩ := hlam [(1 : ℝ), (1 : ℝ)] (by
+    intro f hf
+    rcases List.mem_cons.mp hf with h | h
+    · exact Or.inr h
+    · exact Or.inr (List.mem_singleton.mp h))
+  have hzero : lam (1 : ℝ) * (1 : ℝ) = 0 := isSumOf_pair_self realOrtho hp
+  obtain ⟨r2, ⟨p2, hp2, hpr2⟩, hr2⟩ := hlam [(1 : ℝ)] (by
+    intro f hf
+    exact Or.inr (List.mem_singleton.mp hf))
+  have hp20 : p2 = realOrtho.zero := by
+    simp only [List.map_cons, List.map_nil] at hp2
+    rw [hzero] at hp2
+    have h := IsSumOf_eq_foldr realOrtho hp2
+    rw [List.foldr_cons, List.foldr_nil, realOrtho.add_zero] at h
+    exact h
+  have hr2eq : r2 = (1 : ℝ) := by
+    rw [hp20] at hpr2
+    have h := IsSumOf_pair_eq realOrtho hpr2
+    have h2 : (1 : ℝ) = r2 := by
+      rw [h]
+      exact (realOrtho.add_comm realOrtho.zero r2
+        (realOrtho.perp_symm r2 realOrtho.zero (realOrtho.perp_zero r2))).trans
+        (realOrtho.add_zero r2)
+    exact h2.symm
+  have hperp : (r2 : ℝ) * (1 : ℝ) = 0 :=
+    hr2 (1 : ℝ) (List.mem_singleton_self (1 : ℝ))
+  rw [hr2eq, mul_one] at hperp
+  exact one_ne_zero hperp
+
+/-- Corollary 2 as stated is FALSE: the real line satisfies (O8)
+and (O7) but not the list-formalised (O7_∞^rel). (The source
+note's set-based statement is a different, weaker claim; see
+`o7infrel_family_vanishes` for the formalisation gap.) -/
+theorem o7infrel_iff_o7_false :
+    ∃ O : OrthoSpace.{0, 0} ℝ, SatisfiesO8 O ∧ SatisfiesO7 O ∧ ¬ O7InfRel O :=
+  ⟨realOrtho, realOrtho_o8, realOrtho_o7, realOrtho_not_o7infrel⟩
 
 -- Corollary 3 of the source note: uniqueness is per-frame, with
 -- no cross-frame input — the proof of Theorem 1 uses (O7_∞^rel)
@@ -440,15 +899,36 @@ def SumOrthogonality {F : Type*} [Field F] (O : OrthoSpace F) : Prop :=
   ∀ (S : Set O.V), IsFrame O S → ∀ (w : O.V) (f : O.V), f ∈ S →
     O.perp w f → ∀ lam : O.V → F, IsFrameExpansion O S w lam → lam f = 0
 
+/-- The coordinate principle (Lemma C) restricted to nonzero `e`:
+the source note's Proposition 4(a) implicitly concerns nonzero
+`e` — its (⇐) proof expands `r'` over a frame containing `e`,
+which requires `e ≠ 0` — and it is stated under (O0)–(O8),
+neither of which is a hypothesis of the un-restricted formal
+statement. -/
+def CoordinatePrincipleNZ {F : Type*} [Field F] (O : OrthoSpace F) : Prop :=
+  ∀ (e v : O.V) (a b : F) (r r' : O.V), e ≠ O.zero →
+    O.perp r e → O.perp r' e →
+    IsSumOf O [O.smul a e, r] v → IsSumOf O [O.smul b e, r'] v → a = b
+
 /-- Proposition 4 of the source note (Lemma C is equivalent to SO;
-both fail — PROVED). (a) Lemma C holds for all `v, e` iff (SO)
-holds. (b) Lemma C and (SO) both fail in the wild `𝔽₃²` model C
-(W2, mask 001101): frame `((0,1),(1,0))`, `v = (1,1)` has
-`v = 1·(1,0) + (0,1)` with `(0,1) ⊥ (1,0)` and
-`v = 0·(1,0) + v` with `v ⊥ (1,0)`. -/
-theorem coord_principle_iff_so {F : Type*} [Field F] (O : OrthoSpace F) :
-    CoordinatePrinciple O ↔ SumOrthogonality O := by
-  sorry -- TODO (step 2): (⇒) write `w = γ_j f_j + u` with `u ⊥ f_j` and apply Lemma C against `w = 0·f_j + w`; (⇐) expand `r'` over a frame containing `e` and `r` and apply (O8).
+both fail — PROVED for part (b)). (a) As stated in the file below
+(`coord_principle_iff_so`, since removed) the equivalence is FALSE:
+Lemma C fails at `e = 0` in *every* ortho-space — see
+`coord_principle_iff_so_false`. The honest restatement, with
+`e ≠ 0` and under (O7) + (O8) (the context of the source note's
+proof), is `coord_principle_iff_so_nz` below. (b) Lemma C and (SO)
+both fail in the wild `𝔽₃²` model C (W2, mask 001101): frame
+`((0,1),(1,0))`, `v = (1,1)` has `v = 1·(1,0) + (0,1)` with
+`(0,1) ⊥ (1,0)` and `v = 0·(1,0) + v` with `v ⊥ (1,0)`.
+
+Proposition 4(a), restated honestly: with `e ≠ 0` and under (O7)
++ (O8), the (nonzero) coordinate principle is equivalent to (SO).
+The original statement (without `e ≠ 0`, without (O7)/(O8)) is
+FALSE as stated — see `coord_principle_iff_so_false`. -/
+theorem coord_principle_iff_so_nz {F : Type*} [Field F] (O : OrthoSpace F)
+    (h7 : SatisfiesO7 O) (h8 : SatisfiesO8 O) :
+    CoordinatePrincipleNZ O ↔ SumOrthogonality O := by
+  sorry -- TODO (restated; step 2 obstruction): (⇒) split the finite expansion of `w` at `f_j` — needs an IsSumOf list-splitting lemma (`IsSumOf (l₁ ++ l₂)` determines the two partial sums, plus dedup of the support list) — to write `w = γ_j f_j + u` with `u ⊥ f_j`, then apply Lemma C against `w = 0·f_j + w`; the case `f_j = 0` is trivial since support elements are nonzero. (⇐) expand `r'` over a frame containing `e` and `r` (`exists_frame_superset`; `{e, r}` is pairwise compatible since `r ⊥ e` and `e ≠ r` as `e ≠ 0`), apply (SO) to get `γ_e = 0`, and reassemble `v = βe + r'` as a frame expansion over that frame via `IsSumOf_append`; then (O8) against the expansion `v = αe + 1·r` gives `α = β`; the case `r = 0` is handled separately with support `[e]`.
 
 /-- `coord_principle_iff_so` is FALSE as stated. `CoordinatePrinciple`
 fails at `e = 0` in *every* ortho-space: with `e = 0`, `a = 1`,
@@ -698,6 +1178,7 @@ inductive IsC00Sum : List c00 → c00 → Prop
   | cons {x : c00} {xs : List c00} {w : c00} :
       c00Perp x w → IsC00Sum xs w → IsC00Sum (x :: xs) (c00Add x w)
 
+
 /-- Theorem 3 of the source note (`c₀₀` fails (O7) — PROVED,
 correcting W6a §2). There is a frame `ℱ` of `c₀₀` and a vector
 `e₂ ∈ c₀₀` that is not a finite compatible sum of scalar multiples
@@ -711,7 +1192,21 @@ theorem c00_fails_o7 :
       ¬ ∃ (supp : List c00) (lam : c00 → ℝ),
         (∀ f ∈ supp, f ∈ F) ∧
         IsC00Sum (supp.map fun f => c00Smul (lam f) f) e2 := by
-  sorry -- TODO (step 2): build the skew Gram-Schmidt frame and run the coordinate argument above; needs Mathlib Gram-Schmidt / orthonormal-basis machinery for `ℓ²` restricted to `c₀₀`.
+  sorry -- TODO (wave 24): still open. Obstructions, one sentence each:
+    -- (1) No lemma yet that the Mathlib Gram–Schmidt vectors
+    -- (`gramSchmidtNormed` in `lp (fun _ : ℕ => ℝ) 2`, which needs
+    -- `LinearOrder ℕ` + `LocallyFiniteOrder ℕ`) of the skew family
+    -- `w_n = e₁ + 2⁻ⁿ e_{n+1}` lie in the range of `c00ToLp` (finite
+    -- support) and form an `IsC00Frame` (maximality via the coordinate
+    -- argument). (2) No finite-span coordinate argument yet: from an
+    -- `IsC00Sum` over a list, extract `e₂ ∈ span{w₁,…,w_N}` and force
+    -- `c_n = 0` for `n ≥ 2` by `c00Inner`-orthogonality against the
+    -- Gram–Schmidt vectors (the coordinate-extraction step is
+    -- `lp.inner_single_left`-style, not yet carried out for
+    -- `c00ToLp`-images). Groundwork proved in this file (wave 24):
+    -- `c00Inner_eq_lp_inner`, `c00Inner_add_left`,
+    -- `c00Inner_smul_left`, `c00Inner_comm`, `c00Inner_self_nonneg`,
+    -- `c00Inner_self_eq_zero`.
 
 /-- The `ℓ²` metric on `c₀₀`, via the embedding into `ℓ²(ℕ, ℝ)`
 (step 2: the step-1 draft used `Metric.closure` on `c₀₀` with no
@@ -737,6 +1232,89 @@ noncomputable instance : MetricSpace c00 :=
         ((c00ToLp g : lp (fun _ : ℕ => ℝ) 2) : ℕ → ℝ) := congrArg _ h
     exact h2) inferInstance
 
+/-- Groundwork for Theorems 3–4 (wave 24): `c00Inner` is the
+restriction of the `ℓ²` inner product, and it is bilinear.
+These are the exact lemmas a `c₀₀` ortho-space instance (for the
+(O7_∞^rel)/(O8) analysis, and for the Gram–Schmidt frame of
+Theorem 3) would need: symmetry gives `perp_symm`, the
+self-vanishing lemma gives `perp_irrefl`, and additivity in each
+argument gives the `add_assoc`/`smul_perp` perp conclusions. -/
+theorem c00Inner_eq_lp_inner (f g : c00) :
+    c00Inner f g = inner ℝ (c00ToLp f) (c00ToLp g) := by
+  have hvan : ∀ n ∉ (Set.Finite.union f.2 g.2).toFinset,
+      (inner ℝ ((c00ToLp f) n) ((c00ToLp g) n)) = 0 := by
+    intro n hn
+    have hnf : f.1 n = 0 := by
+      by_contra h
+      exact hn ((Set.Finite.union f.2 g.2).mem_toFinset.mpr (Set.mem_union_left _ h))
+    have hng : g.1 n = 0 := by
+      by_contra h
+      exact hn ((Set.Finite.union f.2 g.2).mem_toFinset.mpr (Set.mem_union_right _ h))
+    have e1 : (c00ToLp f) n = 0 := hnf
+    have e2 : (c00ToLp g) n = 0 := hng
+    rw [e1, e2]
+    simp
+  rw [lp.inner_eq_tsum, tsum_eq_sum hvan]
+  show (∑ n ∈ (Set.Finite.union f.2 g.2).toFinset, f.1 n * g.1 n) =
+    ∑ n ∈ (Set.Finite.union f.2 g.2).toFinset,
+      inner ℝ ((c00ToLp f) n) ((c00ToLp g) n)
+  apply Finset.sum_congr rfl
+  intro n _
+  show f.1 n * g.1 n = inner ℝ (f.1 n : ℝ) (g.1 n : ℝ)
+  simp [RCLike.inner_apply, mul_comm]
+
+theorem c00ToLp_add (f g : c00) :
+    c00ToLp (c00Add f g) = c00ToLp f + c00ToLp g := by
+  apply Subtype.ext
+  funext n
+  rfl
+
+theorem c00ToLp_smul (a : ℝ) (f : c00) :
+    c00ToLp (c00Smul a f) = a • c00ToLp f := by
+  apply Subtype.ext
+  funext n
+  rfl
+
+theorem c00ToLp_zero : c00ToLp ⟨fun _ => 0, by simp⟩ = 0 := by
+  apply Subtype.ext
+  funext n
+  rfl
+
+theorem c00Inner_add_left (f g h : c00) :
+    c00Inner (c00Add f g) h = c00Inner f h + c00Inner g h := by
+  rw [c00Inner_eq_lp_inner, c00Inner_eq_lp_inner, c00Inner_eq_lp_inner,
+    c00ToLp_add, inner_add_left]
+
+theorem c00Inner_smul_left (a : ℝ) (f g : c00) :
+    c00Inner (c00Smul a f) g = a * c00Inner f g := by
+  rw [c00Inner_eq_lp_inner, c00Inner_eq_lp_inner, c00ToLp_smul, inner_smul_left]
+  simp
+
+theorem c00Inner_comm (f g : c00) : c00Inner f g = c00Inner g f := by
+  rw [c00Inner_eq_lp_inner, c00Inner_eq_lp_inner, real_inner_comm]
+
+theorem c00Inner_self_nonneg (f : c00) : 0 ≤ c00Inner f f := by
+  rw [c00Inner_eq_lp_inner]
+  exact inner_self_nonneg (𝕜 := ℝ) (x := c00ToLp f)
+
+theorem c00Inner_self_eq_zero {f : c00} :
+    c00Inner f f = 0 ↔ f = ⟨fun _ => 0, by simp⟩ := by
+  rw [c00Inner_eq_lp_inner, inner_self_eq_zero]
+  constructor
+  · intro h
+    have hinj : Function.Injective c00ToLp := by
+      intro a b hab
+      apply Subtype.ext
+      have h2 : ((c00ToLp a : lp (fun _ : ℕ => ℝ) 2) : ℕ → ℝ) =
+          ((c00ToLp b : lp (fun _ : ℕ => ℝ) 2) : ℕ → ℝ) := congrArg _ hab
+      exact h2
+    apply hinj
+    rw [h]
+    exact c00ToLp_zero.symm
+  · intro h
+    rw [h]
+    exact c00ToLp_zero
+
 /-- Theorem 4 of the source note (`c₀₀` fails (O7_∞^top) — PROVED,
 correcting W6a §7). There is a frame `ℱ'` of `c₀₀` and a vector
 `e₁ ∈ c₀₀` not in the norm-closure of the finite compatible sums
@@ -750,7 +1328,20 @@ theorem c00_fails_o7inf_top :
       e1 ∉ closure { v : c00 | ∃ (supp : List c00) (lam : c00 → ℝ),
         (∀ f ∈ supp, f ∈ F) ∧
         IsC00Sum (supp.map fun f => c00Smul (lam f) f) v } := by
-  sorry -- TODO (step 2): the `u^⊥` hyperplane frame above; needs the `ℓ²` norm/topology on `c₀₀` (here only the `c00Norm` skeleton is defined — a `MetricSpace c00` instance from `c00Inner` is the first missing piece).
+  sorry -- TODO (wave 24): still open; the stale step-2 note below is
+    -- corrected — a `MetricSpace c00` instance (induced from `c00ToLp`)
+    -- and the `c00Inner` groundwork now exist in this file. Obstructions,
+    -- one sentence each: (1) No construction yet of
+    -- `u = ∑ 2⁻ⁿ e_n ∈ lp (fun _ : ℕ => ℝ) 2` with `⟪e₁, u⟫ ≠ 0` and of
+    -- the closedness of `u^⊥` in `ℓ²` (it is the kernel of the continuous
+    -- linear functional `⟪·, u⟫`, via `InnerProductSpace` continuity —
+    -- not yet instantiated for this `u`). (2) No density lemma yet: the
+    -- Gram–Schmidt span of `v_n = e_n - 2^{-(n-1)} e₁` is dense in
+    -- `u^⊥`, which needs a `HilbertBasis`/`OrthonormalBasis` completeness
+    -- argument in `ℓ²` plus the pullback that finite `c00`-sums are dense
+    -- in `u^⊥ ∩ c00` under `c00ToLp`. (3) No computation yet of the
+    -- `closure` of the finite-sum set in the induced metric on `c00`
+    -- (as opposed to the `ℓ²` closure of its `c00ToLp`-image).
 
 /-- Q1′ (OPEN — no theorem, no sorry): uniqueness of (O7_∞^rel)
 coefficients WITHOUT (O7). Does (O0)-(O6),(O8) + (O7_∞^rel)

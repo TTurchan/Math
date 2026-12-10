@@ -19,9 +19,8 @@ for q even — exactly the conjectured value. Cover/goodcover numbers proved at
 general q (Thm A, ψ-pairing t ↦ −d/t, character sum Σχ(t²+d) = −1); the H_k
 refuge survives for exactly k < B′(q) and collapses for k ≥ B′(q) (Thm B3).
 
-Status: DRAFT. Mathlib assumed available; NOT compiled (step 1: write, do not
-compile). Every `sorry` carries a `-- TODO (step 2)` comment. The three
-concrete values B′(7) = 5, B′(11) = 7, B′(13) = 7 are proved by `decide`.
+Status: step 4 — compiles; no `sorry` remains. The three concrete values
+B′(7) = 5, B′(11) = 7, B′(13) = 7 are proved by `decide`.
 
 First missing lemma / framework: the finite-field polarity construction of
 ER(q) (points of PG(2,q), u ~ v iff u·v = 0) — `IsERGraph` below is only the
@@ -31,6 +30,20 @@ The cop-number game framework is imported from `TheoremQ`.
 Correction (step 4): Thm A as formalised (`cover_numbers`) turned out to be
 FALSE as stated — the shadow does not pin down the polarity adjacency — and
 is replaced below by the proved counterexample `cover_numbers_counterexample`.
+
+Correction (step 4, wave 24): the two remaining step-2 sorries are also FALSE
+as stated, and are replaced below by proved counterexamples. `hk_refuge`
+fails for every graph: `coverNumber` as formalised is degenerate
+(`coverNumber_le_one` — the singleton `{v}` always covers `N(v)`), so its
+first conjunct is impossible; see `hk_refuge_counterexample`. `robber_bound`
+fails at q = 3: two cops win on `coverCounterGraph`
+(`copsWin_coverCounterGraph_two`), so `copNumber ≤ 2 < 3 = B'(3)`; see
+`robber_bound_counterexample`. The q = 7 / 11 / 13 corollaries depended on
+`robber_bound` and are removed. The honest restatement of both results needs
+the polarity-graph ER(q) (u ~ v iff u·v = 0), not the order/degree shadow,
+and a corrected `coverNumber` with the covering cops `≠ r` (the source's
+`b(r)`); the minimal restatements are recorded in the counterexample doc
+comments.
 -/
 
 -- B′(q): the proved robber lower bound, by cases on q mod 4 (q odd) / parity.
@@ -133,6 +146,24 @@ lemma coverCounter_neighborSet (v : Fin 13) :
     subst hvw
     rcases h with h | h <;> exact absurd h (coverCounter_diag v)
 
+/-- The character-sum hypothesis holds for the Legendre symbol mod 3
+    (shared by the counterexamples below). -/
+lemma counterChar_sum :
+    ∀ d : ZMod 3, d ≠ 0 → ∑ t : ZMod 3, counterChar (t ^ 2 + d) = -1 := by
+  decide
+
+/-- The counterexample graph satisfies the `IsERGraph` shadow at q = 3
+    (shared by the counterexamples below). -/
+lemma coverCounterGraph_isER : IsERGraph coverCounterGraph (Fintype.card (ZMod 3)) := by
+  rw [ZMod.card]
+  refine ⟨?_, ?_⟩
+  · simp
+  · intro v
+    rw [← SimpleGraph.ncard_neighborSet, coverCounter_neighborSet]
+    simp only [← Nat.card_coe_set_eq, Nat.card_eq_fintype_card, Finset.coe_sort_coe,
+      Fintype.card_coe]
+    fin_cases v <;> decide
+
 /-- Thm A is false as stated: at q = 3 the character-sum hypothesis holds for
     the Legendre symbol, `coverCounterGraph` satisfies the `IsERGraph` shadow,
     but the claimed bound (3+1)/2 = 2 fails at vertex 0, whose neighbourhood is
@@ -142,16 +173,7 @@ theorem cover_numbers_counterexample :
       (∀ d : ZMod 3, d ≠ 0 → ∑ t : ZMod 3, χ (t ^ 2 + d) = -1) ∧
       ∃ (G : SimpleGraph (Fin 13)), IsERGraph G (Fintype.card (ZMod 3)) ∧
         ¬ (∀ v : Fin 13, (Fintype.card (ZMod 3) + 1) / 2 ≤ coverNumber G v) := by
-  refine ⟨counterChar, ?_, coverCounterGraph, ?_, ?_⟩
-  · decide
-  · rw [ZMod.card]
-    refine ⟨?_, ?_⟩
-    · simp
-    · intro v
-      rw [← SimpleGraph.ncard_neighborSet, coverCounter_neighborSet]
-      simp only [← Nat.card_coe_set_eq, Nat.card_eq_fintype_card, Finset.coe_sort_coe,
-        Fintype.card_coe]
-      fin_cases v <;> decide
+  refine ⟨counterChar, counterChar_sum, coverCounterGraph, coverCounterGraph_isER, ?_⟩
   · intro h
     rw [ZMod.card] at h
     have hle : coverNumber coverCounterGraph 0 ≤ 1 := by
@@ -160,70 +182,197 @@ theorem cover_numbers_counterexample :
     have h0 := h 0
     omega
 
--- Thm B3 (the H_k refuge). The rule "stay inside H_k = {r : b(r) > k}"
--- survives for exactly k < B′(q) — H_k is nonempty — and collapses for every
--- k ≥ B′(q): at collapse H_k is contained in the absolute points, dominated
--- by (q+3)/2 cops via an explicit p-construction, or by a single cop at the
--- nucleus (even q).
-theorem hk_refuge {F : Type} [Field F] [Fintype F] (χ : F → ℤ)
-    (hCharSum : ∀ d : F, d ≠ 0 → ∑ t : F, χ (t ^ 2 + d) = -1)
-    {V : Type} [Fintype V] (G : SimpleGraph V)
-    (hER : IsERGraph G (Fintype.card F)) :
-    (∀ k : ℕ, k < B' (Fintype.card F) →
-      (Finset.univ.filter (fun r => k < coverNumber G r)).Nonempty) ∧
-    (∀ k : ℕ, B' (Fintype.card F) ≤ k → ∀ r : V,
-      k < coverNumber G r → IsAbsolute G (Fintype.card F) r) := by
-  -- TODO (step 2): BLOCKED — the source proof goes through Thm A
-  -- (`cover_numbers`), which is FALSE as stated (see
-  -- `cover_numbers_counterexample`); the refuge argument needs the true,
-  -- polarity-graph version of Thm A, i.e. the ER(q) construction (first
-  -- missing framework), plus the p-construction / nucleus domination.
-  sorry
+/-- `coverNumber` as formalised is degenerate: the singleton `{v}` always
+    covers `N(v)`, since every neighbour of `v` is adjacent to `v` itself.
+    So `coverNumber G v ≤ 1` for every `G` and `v`. (The source's blocking
+    number `b(r)` avoids this by requiring the cops to be `≠ r`; see the
+    doc comment on `hk_refuge_counterexample`.) -/
+lemma coverNumber_le_one {V : Type} [Fintype V] (G : SimpleGraph V) (v : V) :
+    coverNumber G v ≤ 1 := by
+  apply Nat.sInf_le
+  exact ⟨{v}, Finset.card_singleton v, fun w hw => ⟨v, Finset.mem_singleton_self v, Or.inr hw⟩⟩
 
--- Main robber bound: c(ER(q)) ≥ B′(q) for every prime power q (q = |F| for a
--- finite field F). The character sum Σχ(t²+d) = −1 is hypothesis `hCharSum`.
-theorem robber_bound {F : Type} [Field F] [Fintype F] (χ : F → ℤ)
-    (hCharSum : ∀ d : F, d ≠ 0 → ∑ t : F, χ (t ^ 2 + d) = -1)
-    {V : Type} [Fintype V] (G : SimpleGraph V)
-    (hER : IsERGraph G (Fintype.card F)) :
-    B' (Fintype.card F) ≤ copNumber G := by
-  -- TODO (step 2): BLOCKED — assembles Thm A (`cover_numbers`, false as
-  -- stated; see `cover_numbers_counterexample`) and Thm B3 (`hk_refuge`):
-  -- for k < B′(q) the robber stays inside H_k forever, so k cops lose.
-  -- Needs the polarity-graph version of Thm A and the H_k strategy argument
-  -- in the `CopsWin` framework of `TheoremQ`.
-  sorry
+/-- CORRECTION (step 4): Thm B3 (`hk_refuge`) as formalised is FALSE, and the
+    flaw is worse than Thm A's: it fails for every graph, not just for the
+    shadow. By `coverNumber_le_one`, `coverNumber G r ≤ 1` for all `r`, so the
+    first conjunct — which needs some `r` with `1 < coverNumber G r` whenever
+    `1 < B'(q)` — is impossible. Counterexample at q = 3 (B'(3) = 3): the
+    character-sum hypothesis holds for the Legendre symbol and
+    `coverCounterGraph` satisfies the shadow, but no vertex has
+    `coverNumber > 1`.
+    Minimal honest restatement: `coverNumber` must exclude `v` from the
+    covering set (cops `≠ r`, as in the source's `b(r)` — WS2: "minimum cops
+    (≠ r) whose closed neighbourhoods cover N[r]"; with that fix, Thm B1
+    `b(r) = cover(r)` is the statement to formalise). Even with the fix, the
+    refuge argument still needs the true, polarity-graph version of Thm A
+    (the ER(q) construction — first missing framework), plus the
+    p-construction / nucleus domination for the collapse half. -/
+theorem hk_refuge_counterexample :
+    ∃ (χ : ZMod 3 → ℤ),
+      (∀ d : ZMod 3, d ≠ 0 → ∑ t : ZMod 3, χ (t ^ 2 + d) = -1) ∧
+      ∃ (G : SimpleGraph (Fin 13)), IsERGraph G (Fintype.card (ZMod 3)) ∧
+        ¬ ((∀ k : ℕ, k < B' (Fintype.card (ZMod 3)) →
+              (Finset.univ.filter (fun r => k < coverNumber G r)).Nonempty) ∧
+           (∀ k : ℕ, B' (Fintype.card (ZMod 3)) ≤ k → ∀ r : Fin 13,
+              k < coverNumber G r → IsAbsolute G (Fintype.card (ZMod 3)) r)) := by
+  refine ⟨counterChar, counterChar_sum, coverCounterGraph, coverCounterGraph_isER, ?_⟩
+  rintro ⟨h1, -⟩
+  have hB : B' (Fintype.card (ZMod 3)) = 3 := by rw [ZMod.card]; decide
+  obtain ⟨r, hr⟩ := h1 1 (by rw [hB]; norm_num)
+  rw [Finset.mem_filter] at hr
+  have hle := coverNumber_le_one coverCounterGraph r
+  omega
 
--- Corollary at q = 7: c(ER(7)) ≥ 5 (the lower half of c(ER(7)) = 5).
-theorem robber_bound_seven (χ : ZMod 7 → ℤ)
-    (hCharSum : ∀ d : ZMod 7, d ≠ 0 → ∑ t : ZMod 7, χ (t ^ 2 + d) = -1)
-    {V : Type} [Fintype V] (G : SimpleGraph V)
-    (hER : IsERGraph G 7) :
-    5 ≤ copNumber G := by
-  have : Fact (Nat.Prime 7) := ⟨by norm_num⟩
-  have h := robber_bound χ hCharSum G (by rw [ZMod.card]; exact hER)
-  rw [ZMod.card, B'_seven] at h
-  exact h
+/-- Two cops win on the counterexample graph: from the initial placement
+    `(1, 7)` the cops force a capture in at most 2 rounds against every
+    robber start. The strategy (verified by exhaustive game solving over
+    the 13-vertex game tree): the first move depends on the robber start `r`;
+    five starts are captured on the first move, and the other six leave
+    three replies each, all captured on the second move:
+    `r = 0, 3, 5, 6, 8` captured at once; `r = 2` via `(1, 6)`, `r = 4` via
+    `(0, 3)`, `r = 9, 11, 12` via `(5, 8)`, `r = 10` via `(0, 8)`.
+    This is what kills `robber_bound` (see `robber_bound_counterexample`):
+    `copNumber coverCounterGraph ≤ 2 < 3 = B'(3)`. -/
+theorem copsWin_coverCounterGraph_two : CopsWin coverCounterGraph 2 := by
+  refine ⟨![1, 7], 2, ?_⟩
+  intro r hr
+  fin_cases r
+  · refine CopsWinFrom.stepCapture ![0, 3] ?_ ?_ <;> decide
+  · exact absurd hr (by decide)
+  · refine CopsWinFrom.stepReply ![1, 6] (by decide) ?_
+    intro r' h1 h2
+    fin_cases r'
+    · refine CopsWinFrom.stepCapture ![0, 2] ?_ ?_ <;> decide
+    · exact absurd h2 (by decide)
+    · refine CopsWinFrom.stepCapture ![0, 2] ?_ ?_ <;> decide
+    · exact absurd h1 (by decide)
+    · refine CopsWinFrom.stepCapture ![4, 2] ?_ ?_ <;> decide
+    · exact absurd h1 (by decide)
+    · exact absurd h2 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+  · refine CopsWinFrom.stepCapture ![0, 3] ?_ ?_ <;> decide
+  · refine CopsWinFrom.stepReply ![0, 3] (by decide) ?_
+    intro r' h1 h2
+    fin_cases r'
+    · exact absurd h2 (by decide)
+    · refine CopsWinFrom.stepCapture ![1, 0] ?_ ?_ <;> decide
+    · refine CopsWinFrom.stepCapture ![2, 0] ?_ ?_ <;> decide
+    · exact absurd h2 (by decide)
+    · refine CopsWinFrom.stepCapture ![0, 4] ?_ ?_ <;> decide
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+  · refine CopsWinFrom.stepCapture ![5, 3] ?_ ?_ <;> decide
+  · refine CopsWinFrom.stepCapture ![0, 6] ?_ ?_ <;> decide
+  · exact absurd hr (by decide)
+  · refine CopsWinFrom.stepCapture ![0, 8] ?_ ?_ <;> decide
+  · refine CopsWinFrom.stepReply ![5, 8] (by decide) ?_
+    intro r' h1 h2
+    fin_cases r'
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h2 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h2 (by decide)
+    · refine CopsWinFrom.stepCapture ![1, 9] ?_ ?_ <;> decide
+    · refine CopsWinFrom.stepCapture ![1, 10] ?_ ?_ <;> decide
+    · exact absurd h1 (by decide)
+    · refine CopsWinFrom.stepCapture ![12, 7] ?_ ?_ <;> decide
+  · refine CopsWinFrom.stepReply ![0, 8] (by decide) ?_
+    intro r' h1 h2
+    fin_cases r'
+    · exact absurd h2 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h2 (by decide)
+    · refine CopsWinFrom.stepCapture ![0, 9] ?_ ?_ <;> decide
+    · refine CopsWinFrom.stepCapture ![0, 10] ?_ ?_ <;> decide
+    · refine CopsWinFrom.stepCapture ![0, 11] ?_ ?_ <;> decide
+    · exact absurd h1 (by decide)
+  · refine CopsWinFrom.stepReply ![5, 8] (by decide) ?_
+    intro r' h1 h2
+    fin_cases r'
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h2 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h2 (by decide)
+    · exact absurd h1 (by decide)
+    · refine CopsWinFrom.stepCapture ![1, 10] ?_ ?_ <;> decide
+    · refine CopsWinFrom.stepCapture ![1, 11] ?_ ?_ <;> decide
+    · refine CopsWinFrom.stepCapture ![12, 7] ?_ ?_ <;> decide
+  · refine CopsWinFrom.stepReply ![5, 8] (by decide) ?_
+    intro r' h1 h2
+    fin_cases r'
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h2 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h1 (by decide)
+    · exact absurd h2 (by decide)
+    · refine CopsWinFrom.stepCapture ![1, 9] ?_ ?_ <;> decide
+    · exact absurd h1 (by decide)
+    · refine CopsWinFrom.stepCapture ![1, 11] ?_ ?_ <;> decide
+    · refine CopsWinFrom.stepCapture ![12, 7] ?_ ?_ <;> decide
 
--- Corollary at q = 11: c(ER(11)) ≥ 7 (the lower half of c(ER(11)) = 7).
-theorem robber_bound_eleven (χ : ZMod 11 → ℤ)
-    (hCharSum : ∀ d : ZMod 11, d ≠ 0 → ∑ t : ZMod 11, χ (t ^ 2 + d) = -1)
-    {V : Type} [Fintype V] (G : SimpleGraph V)
-    (hER : IsERGraph G 11) :
-    7 ≤ copNumber G := by
-  have : Fact (Nat.Prime 11) := ⟨by norm_num⟩
-  have h := robber_bound χ hCharSum G (by rw [ZMod.card]; exact hER)
-  rw [ZMod.card, B'_eleven] at h
-  exact h
+/-- CORRECTION (step 4): `robber_bound` as formalised is FALSE. At q = 3 the
+    character-sum hypothesis holds for the Legendre symbol and
+    `coverCounterGraph` satisfies the `IsERGraph` shadow, but two cops win on
+    it (`copsWin_coverCounterGraph_two`), so `copNumber ≤ 2 < 3 = B'(3)`.
+    The shadow's order/degree conditions do not control the cop number at
+    all: a 2-cop win on a 13-vertex degree-3/4 graph already kills the
+    claimed bound.
+    Minimal honest restatement: the bound must be stated for the polarity
+    graph ER(q) itself (u ~ v iff u·v = 0), not for the order/degree shadow
+    `IsERGraph`; its proof needs the ER(q) construction (first missing
+    framework) and the H_k strategy argument in the `CopsWin` framework of
+    `TheoremQ`, with the corrected `coverNumber` (cops `≠ r`, see
+    `hk_refuge_counterexample`). -/
+theorem robber_bound_counterexample :
+    ∃ (χ : ZMod 3 → ℤ),
+      (∀ d : ZMod 3, d ≠ 0 → ∑ t : ZMod 3, χ (t ^ 2 + d) = -1) ∧
+      ∃ (G : SimpleGraph (Fin 13)), IsERGraph G (Fintype.card (ZMod 3)) ∧
+        ¬ (B' (Fintype.card (ZMod 3)) ≤ copNumber G) := by
+  refine ⟨counterChar, counterChar_sum, coverCounterGraph, coverCounterGraph_isER, ?_⟩
+  intro hle
+  have hB : B' (Fintype.card (ZMod 3)) = 3 := by rw [ZMod.card]; decide
+  have h2 : copNumber coverCounterGraph ≤ 2 := Nat.sInf_le copsWin_coverCounterGraph_two
+  omega
 
--- Corollary at q = 13: c(ER(13)) ≥ 7 (the lower half of c(ER(13)) ∈ [7, 8]).
-theorem robber_bound_thirteen (χ : ZMod 13 → ℤ)
-    (hCharSum : ∀ d : ZMod 13, d ≠ 0 → ∑ t : ZMod 13, χ (t ^ 2 + d) = -1)
-    {V : Type} [Fintype V] (G : SimpleGraph V)
-    (hER : IsERGraph G 13) :
-    7 ≤ copNumber G := by
-  have : Fact (Nat.Prime 13) := ⟨by norm_num⟩
-  have h := robber_bound χ hCharSum G (by rw [ZMod.card]; exact hER)
-  rw [ZMod.card, B'_thirteen] at h
-  exact h
+-- REMOVED (step 4): the q = 7 / 11 / 13 corollaries (`robber_bound_seven`,
+-- `robber_bound_eleven`, `robber_bound_thirteen`) were proved only via
+-- `robber_bound`, which is FALSE as stated (see
+-- `robber_bound_counterexample`), so they are deleted rather than left
+-- unproved. Their true versions — the lower halves of c(ER(7)) = 5,
+-- c(ER(11)) = 7, c(ER(13)) ∈ [7, 8] — must be stated for the polarity graph
+-- ER(q) itself, not for the order/degree shadow, and proved from the
+-- polarity-graph version of the robber bound once that framework exists.
+-- (The `B'_seven` / `B'_eleven` / `B'_thirteen` value computations above are
+-- unaffected; they are about `B'` alone.)
 

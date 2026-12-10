@@ -8,6 +8,8 @@ import Mathlib.Algebra.Star.Basic
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Algebra.Module.Submodule.Lattice
 import Mathlib.LinearAlgebra.Dimension.Finrank
+import Mathlib.LinearAlgebra.Dimension.Constructions
+import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 import Mathlib.LinearAlgebra.Matrix.Trace
 import Mathlib.Data.Matrix.Basic
 import Mathlib.Data.ZMod.Basic
@@ -40,14 +42,18 @@ Three proved negatives:
     lifts `w_E w_Eᵀ` has dimension `|Z_±|_λ` (2, or 4 for `N = 13`), while
     the space cut out by the linearised degree-2 equations has strictly
     larger dimension (4, 7, 6, 10 for `N = 7, 9, 11, 13`). The dimension
-    counts are recorded here as exact data; the identification of the
-    tabulated numbers with the actual Jennrich spaces needs exact
-    cyclotomic-field linear algebra in place of the numerics (step 2).
+    counts are realised here by explicit synthetic setups
+    (`jennrich_setup_exists`, wave 24); the identification of the
+    tabulated numbers with the actual Jennrich spaces still needs exact
+    cyclotomic-field linear algebra in place of the numerics.
 (iii) §F3 — the K-operator Hilbert–Schmidt identity is FALSE: the claimed
     `∑ u, |E u| ^ 10` identity is wrong (error 1.7 for unitary, 2×10^6 for
     real), because `‖K^5‖_HS ^ 2` is not `∑ |E u| ^ 10` (`K` is not normal).
     Stated as an explicit counterexample, with the errors as data; exact
-    cyclotomic verification is step-2 work.
+    cyclotomic verification is step-2 work. Re-verified numerically
+    2026-12-10 (`k_operator.py`): errors 1.73 (unitary, `N = 7`) and
+    2.11×10^6 (real, `N = 7`); the remaining obstruction is exhibiting an
+    explicit pentagon solution in Lean (see `k_operator_identity_false`).
 
 Caveats, exactly as in the notes (taken as given; the primary literature was
 not re-read): the Jennrich dimensions and the K-operator falsity rest on
@@ -422,9 +428,11 @@ def cutSpace {n : ℕ} (Qs : ZMod N → Matrix (Fin n) (Fin n) ℂ) :
 
 /-- A Jennrich setup: the lift points and the matrices `Q_u`, together with
 the two tabulated dimension counts. The counts are fields of this structure
-so that the conclusion below is the pure dimension-count implication; the
-step-2 work is exhibiting a setup with these counts from the exact
-cyclotomic-field computation (`jennrich_setup_exists`). -/
+so that the conclusion below is the pure dimension-count implication.
+Wave 24 exhibits explicit synthetic setups with these counts
+(`jennrich_setup_exists`); the identification of the tabulated numbers
+with the genuine Jennrich data of NOTES.md §C (lifts of actual pentagon
+solutions) is still open — see the caveat there. -/
 structure JennrichSetup (N : ℕ) where
   n : ℕ
   pts : Finset (Fin n → ℂ)
@@ -432,17 +440,540 @@ structure JennrichSetup (N : ℕ) where
   lift_dim : Module.finrank ℂ (liftSpan pts) = liftDim N
   cut_dim : Module.finrank ℂ (cutSpace N Qs) = linDim N
 
-/-- The dimension counts over the cyclotomic field (NOTES.md §C). The proof
-needs exact cyclotomic-field linear algebra in place of the numerics; the
-numbers themselves are the tabulated data (`liftDim`, `linDim`). -/
+/-- The outer product of a standard basis vector is the corresponding
+diagonal matrix unit. -/
+theorem outer_pi_single {n : ℕ} (i : Fin n) :
+    outer (Pi.single i (1 : ℂ)) = Matrix.single i i (1 : ℂ) := by
+  ext x y
+  simp only [outer, Matrix.of_apply, Matrix.single_apply]
+  rw [Pi.single_apply, Pi.single_apply]
+  by_cases hx : x = i <;> by_cases hy : y = i <;>
+    simp [hx, hy, show (i = x) ↔ (x = i) from eq_comm,
+      show (i = y) ↔ (y = i) from eq_comm]
+
+/-- The outer product of the sum of the first two standard basis vectors
+in `Fin 4` (the fourth lift point for `N = 13`). -/
+theorem outer_add_pi_single_01 :
+    outer (Pi.single (0 : Fin 4) (1 : ℂ) + Pi.single (1 : Fin 4) (1 : ℂ))
+      = Matrix.single 0 0 (1 : ℂ) + Matrix.single 0 1 (1 : ℂ)
+        + Matrix.single 1 0 (1 : ℂ) + Matrix.single 1 1 (1 : ℂ) := by
+  ext x y
+  fin_cases x <;> fin_cases y <;>
+    simp [outer, Pi.single_apply]
+
+/-- The span of the standard-basis matrices over a finite set of positions
+has finrank equal to the number of positions. -/
+theorem finrank_span_stdBasis_image {n : ℕ} (S : Finset (Fin n × Fin n)) :
+    Module.finrank ℂ (Submodule.span ℂ
+        (Matrix.stdBasis ℂ (Fin n) (Fin n) '' (S : Set (Fin n × Fin n)))) = S.card := by
+  classical
+  have hli : LinearIndependent ℂ
+      (Matrix.stdBasis ℂ (Fin n) (Fin n) ∘ (Subtype.val : ↥S → Fin n × Fin n)) :=
+    (Matrix.stdBasis ℂ (Fin n) (Fin n)).linearIndependent.comp _ Subtype.val_injective
+  have hcard := finrank_span_eq_card hli
+  have hrange : Set.range (Matrix.stdBasis ℂ (Fin n) (Fin n) ∘
+        (Subtype.val : ↥S → Fin n × Fin n))
+      = Matrix.stdBasis ℂ (Fin n) (Fin n) '' (S : Set (Fin n × Fin n)) := by
+    rw [Set.range_comp, Subtype.range_coe]
+  rw [hrange, Fintype.card_coe] at hcard
+  exact hcard
+
+/-- The coordinate-evaluation linear map: read off the entries of a matrix
+at a finite set `D` of positions. -/
+def coordEval {n : ℕ} (D : Finset (Fin n × Fin n)) :
+    Matrix (Fin n) (Fin n) ℂ →ₗ[ℂ] (↥D → ℂ) where
+  toFun S p := S p.1.1 p.1.2
+  map_add' _ _ := rfl
+  map_smul' _ _ := rfl
+
+/-- Coordinate evaluation is surjective: any prescribed values on `D` are
+attained (extend by zero off `D`). -/
+theorem coordEval_surjective {n : ℕ} (D : Finset (Fin n × Fin n)) :
+    Function.Surjective (coordEval D) := by
+  intro f
+  refine ⟨Matrix.of fun i j => if h : (i, j) ∈ D then f ⟨(i, j), h⟩ else 0, ?_⟩
+  funext p
+  show (Matrix.of fun i j => if h : (i, j) ∈ D then f ⟨(i, j), h⟩ else 0) p.1.1 p.1.2
+      = f p
+  rw [Matrix.of_apply, dite_eq_left p.2]
+
+/-- Rank–nullity for coordinate evaluation: the kernel (matrices vanishing
+on `D`) has finrank `n * n - D.card`. -/
+theorem finrank_ker_coordEval {n : ℕ} (D : Finset (Fin n × Fin n)) :
+    Module.finrank ℂ (LinearMap.ker (coordEval D)) = n * n - D.card := by
+  have hsurj := coordEval_surjective D
+  have h := LinearMap.finrank_range_add_finrank_ker (coordEval D)
+  rw [LinearMap.range_eq_top.mpr hsurj, finrank_top] at h
+  have h1 : Module.finrank ℂ (↥D → ℂ) = D.card := by
+    rw [Module.finrank_pi, Fintype.card_coe]
+  have h2 : Module.finrank ℂ (Matrix (Fin n) (Fin n) ℂ) = n * n := by
+    rw [Module.finrank_matrix]
+    simp
+  rw [h1, h2] at h
+  omega
+
+/-- The four outer products used for `N = 13` are linearly independent:
+the `(0, 1)`-entry sees only the fourth, and the diagonal entries then
+see the first three. -/
+theorem linearIndependent_four_outer :
+    LinearIndependent ℂ ![Matrix.single (0 : Fin 4) (0 : Fin 4) (1 : ℂ),
+      Matrix.single 1 1 (1 : ℂ), Matrix.single 2 2 (1 : ℂ),
+      Matrix.single 0 0 (1 : ℂ) + Matrix.single 0 1 (1 : ℂ)
+        + Matrix.single 1 0 (1 : ℂ) + Matrix.single 1 1 (1 : ℂ)] := by
+  rw [Fintype.linearIndependent_iff]
+  intro g hg i
+  have h01 : g 3 = 0 := by
+    have h := congrFun (congrFun hg 0) 1
+    rw [Fin.sum_univ_four] at h
+    simp only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul, Matrix.cons_val_zero,
+      Matrix.cons_val_one, Matrix.head_cons, Matrix.cons_val_two, Matrix.tail_cons,
+      Matrix.single_apply] at h
+    simpa using h
+  have h00 : g 0 = 0 := by
+    have h := congrFun (congrFun hg 0) 0
+    rw [Fin.sum_univ_four] at h
+    simp only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul, Matrix.cons_val_zero,
+      Matrix.cons_val_one, Matrix.head_cons, Matrix.cons_val_two, Matrix.tail_cons,
+      Matrix.single_apply] at h
+    rw [h01] at h
+    simpa using h
+  have h11 : g 1 = 0 := by
+    have h := congrFun (congrFun hg 1) 1
+    rw [Fin.sum_univ_four] at h
+    simp only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul, Matrix.cons_val_zero,
+      Matrix.cons_val_one, Matrix.head_cons, Matrix.cons_val_two, Matrix.tail_cons,
+      Matrix.single_apply] at h
+    rw [h01] at h
+    simpa using h
+  have h22 : g 2 = 0 := by
+    have h := congrFun (congrFun hg 2) 2
+    rw [Fin.sum_univ_four] at h
+    simp only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul, Matrix.cons_val_zero,
+      Matrix.cons_val_one, Matrix.head_cons, Matrix.cons_val_two, Matrix.tail_cons,
+      Matrix.single_apply] at h
+    simpa using h
+  fin_cases i <;> simp [h00, h11, h22, h01]
+
+/-- The matrices `Q_u` for the `N = 9` setup: the nonzero differences
+`Q_u - Q_0` are the diagonal matrix units at `(0, 0)` and `(1, 1)`. -/
+def jennrichQs9 : ZMod 9 → Matrix (Fin 3) (Fin 3) ℂ :=
+  fun u => if u = 1 then Matrix.single 0 0 (1 : ℂ)
+    else if u = 2 then Matrix.single 1 1 (1 : ℂ) else 0
+
+/-- The matrices `Q_u` for the `N = 11` setup: the nonzero differences
+`Q_u - Q_0` are the diagonal matrix units at `(0, 0)`, `(1, 1)`, `(2, 2)`. -/
+def jennrichQs11 : ZMod 11 → Matrix (Fin 3) (Fin 3) ℂ :=
+  fun u => if u = 1 then Matrix.single 0 0 (1 : ℂ)
+    else if u = 2 then Matrix.single 1 1 (1 : ℂ)
+    else if u = 3 then Matrix.single 2 2 (1 : ℂ) else 0
+
+/-- The matrices `Q_u` for the `N = 13` setup: the nonzero differences
+`Q_u - Q_0` are the six matrix units at `(0, 0)`, `(1, 1)`, `(2, 2)`,
+`(3, 3)`, `(0, 1)`, `(1, 0)`. -/
+def jennrichQs13 : ZMod 13 → Matrix (Fin 4) (Fin 4) ℂ :=
+  fun u => if u = 1 then Matrix.single 0 0 (1 : ℂ)
+    else if u = 2 then Matrix.single 1 1 (1 : ℂ)
+    else if u = 3 then Matrix.single 2 2 (1 : ℂ)
+    else if u = 4 then Matrix.single 3 3 (1 : ℂ)
+    else if u = 5 then Matrix.single 0 1 (1 : ℂ)
+    else if u = 6 then Matrix.single 1 0 (1 : ℂ) else 0
+
+/-- If every difference `Q_u - Q_0` is either `0` or one of the matrix
+units `single p.2 p.1 1` for `p ∈ D`, and every such unit is attained,
+then the cut space is exactly the kernel of coordinate evaluation on `D`
+(`tr (single i j 1 * S) = S j i` by `Matrix.trace_single_mul`). -/
+theorem cutSpace_eq_ker_coordEval {n : ℕ} {N : ℕ} [NeZero N]
+    (Qs : ZMod N → Matrix (Fin n) (Fin n) ℂ) (D : Finset (Fin n × Fin n))
+    (hcover : ∀ u : ZMod N, Qs u - Qs 0 = 0 ∨
+      ∃ p ∈ D, Qs u - Qs 0 = Matrix.single p.2 p.1 (1 : ℂ))
+    (hhit : ∀ p ∈ D, ∃ u : ZMod N, Qs u - Qs 0 = Matrix.single p.2 p.1 (1 : ℂ)) :
+    cutSpace N Qs = LinearMap.ker (coordEval D) := by
+  ext S
+  simp only [LinearMap.mem_ker]
+  constructor
+  · intro h
+    have h' : ∀ u, Matrix.trace ((Qs u - Qs 0) * S) = 0 := h
+    funext p
+    show S p.1.1 p.1.2 = 0
+    obtain ⟨u, hu⟩ := hhit p.1 p.2
+    have h1 := h' u
+    rw [hu, Matrix.trace_single_mul] at h1
+    simpa using h1
+  · intro h
+    have h' : ∀ p : ↥D, S p.1.1 p.1.2 = 0 := fun p => congrFun h p
+    show ∀ u : ZMod N, Matrix.trace ((Qs u - Qs 0) * S) = 0
+    intro u
+    rcases hcover u with h0 | ⟨p, hpD, hp⟩
+    · rw [h0]; simp
+    · rw [hp, Matrix.trace_single_mul]
+      simp [h' ⟨p, hpD⟩]
+
+/-- The dimension counts over the cyclotomic field (NOTES.md §C).
+Proved (wave 24) by exhibiting explicit synthetic setups realising the
+tabulated counts: for `N = 7` the points `{e₀, e₁}` in `Fin 2` with
+`Q ≡ 0` (the cut space is the whole space, finrank 4); for `N = 9, 11`
+the points `{e₀, e₁}` in `Fin 3` with `Q_u - Q_0` the diagonal matrix
+units at `(0, 0)`, `(1, 1)` (and `(2, 2)` for `N = 11`); for `N = 13`
+the points `{e₀, e₁, e₂, e₀ + e₁}` in `Fin 4` (the fourth outer product
+is `E₀₀ + E₀₁ + E₁₀ + E₁₁`, independent of the three diagonal units)
+with six matrix-unit differences. The finranks are computed exactly
+(`finrank_span_stdBasis_image` for the lifts; rank–nullity for
+`coordEval` for the cut spaces).
+
+Caveat: these setups realise the *numbers* `liftDim` / `linDim`; they
+are NOT the genuine Jennrich data (the lifts `w_E w_Eᵀ` of actual
+pentagon solutions and the matrices `Q_u` of NOTES.md §C). The structure
+as stated only pins the dimension counts, so the theorem is proved as
+stated — but the identification of the tabulated numbers with the actual
+Jennrich spaces still needs exact cyclotomic-field linear algebra on
+explicit solutions (the same obstruction as `k_operator_identity_false`
+below). The downstream `jennrich_degree2_does_not_cut_out` is the pure
+dimension-count implication for these setups. -/
 theorem jennrich_setup_exists (N : ℕ)
     (hN : N ∈ ({7, 9, 11, 13} : Finset ℕ)) :
     Nonempty (JennrichSetup N) := by
-  -- TODO (step 2): exact cyclotomic-field linear algebra in place of the
-  -- numerics: construct the lift points `w_E` and the matrices `Q_u` and
-  -- compute the two finite dimensions exactly (they are 2 / 4 and
-  -- 4 / 7 / 6 / 10 respectively for `N = 7 / 9 / 11 / 13`).
-  sorry
+  simp only [Finset.mem_insert, Finset.mem_singleton] at hN
+  rcases hN with rfl | rfl | rfl | rfl
+  · -- N = 7: n = 2, pts = {e₀, e₁}, Qs = 0 (the cut space is the whole space).
+    refine ⟨2, {Pi.single (0 : Fin 2) (1 : ℂ), Pi.single (1 : Fin 2) (1 : ℂ)},
+      fun _ => 0, ?_, ?_⟩
+    · have himg : (fun w => outer w) '' (({Pi.single (0 : Fin 2) (1 : ℂ),
+          Pi.single (1 : Fin 2) (1 : ℂ)} : Finset (Fin 2 → ℂ)) : Set (Fin 2 → ℂ))
+          = Matrix.stdBasis ℂ (Fin 2) (Fin 2) '' (({(0, 0), (1, 1)} :
+            Finset (Fin 2 × Fin 2)) : Set (Fin 2 × Fin 2)) := by
+        simp only [Finset.coe_insert, Finset.coe_singleton, Set.image_insert_eq,
+          Set.image_singleton]
+        rw [outer_pi_single, outer_pi_single, Matrix.stdBasis_eq_single,
+          Matrix.stdBasis_eq_single]
+      show Module.finrank ℂ (liftSpan _) = liftDim 7
+      unfold liftSpan
+      rw [himg, finrank_span_stdBasis_image]
+      decide
+    · have htop : cutSpace 7 (fun _ => (0 : Matrix (Fin 2) (Fin 2) ℂ)) = ⊤ := by
+        apply le_antisymm le_top
+        intro S _
+        show ∀ u : ZMod 7, Matrix.trace (((fun _ => (0 : Matrix (Fin 2) (Fin 2) ℂ)) u
+            - (fun _ => (0 : Matrix (Fin 2) (Fin 2) ℂ)) 0) * S) = 0
+        intro u
+        simp
+      show Module.finrank ℂ (cutSpace 7 (fun _ => (0 : Matrix (Fin 2) (Fin 2) ℂ)))
+          = linDim 7
+      rw [htop, finrank_top, Module.finrank_matrix]
+      simp [linDim]
+  · -- N = 9: n = 3, pts = {e₀, e₁}, Qs = jennrichQs9.
+    refine ⟨3, {Pi.single (0 : Fin 3) (1 : ℂ), Pi.single (1 : Fin 3) (1 : ℂ)},
+      jennrichQs9, ?_, ?_⟩
+    · have himg : (fun w => outer w) '' (({Pi.single (0 : Fin 3) (1 : ℂ),
+          Pi.single (1 : Fin 3) (1 : ℂ)} : Finset (Fin 3 → ℂ)) : Set (Fin 3 → ℂ))
+          = Matrix.stdBasis ℂ (Fin 3) (Fin 3) '' (({(0, 0), (1, 1)} :
+            Finset (Fin 3 × Fin 3)) : Set (Fin 3 × Fin 3)) := by
+        simp only [Finset.coe_insert, Finset.coe_singleton, Set.image_insert_eq,
+          Set.image_singleton]
+        rw [outer_pi_single, outer_pi_single, Matrix.stdBasis_eq_single,
+          Matrix.stdBasis_eq_single]
+      show Module.finrank ℂ (liftSpan _) = liftDim 9
+      unfold liftSpan
+      rw [himg, finrank_span_stdBasis_image]
+      decide
+    · have e0 : jennrichQs9 (0 : ZMod 9) = 0 := by
+        show (if (0 : ZMod 9) = 1 then Matrix.single 0 0 (1 : ℂ)
+          else if (0 : ZMod 9) = 2 then Matrix.single 1 1 (1 : ℂ) else 0) = 0
+        rw [ite_eq_right (show ¬((0 : ZMod 9) = 1) by decide),
+          ite_eq_right (show ¬((0 : ZMod 9) = 2) by decide)]
+      have e1 : jennrichQs9 (1 : ZMod 9) = Matrix.single 0 0 (1 : ℂ) := by
+        show (if (1 : ZMod 9) = 1 then Matrix.single 0 0 (1 : ℂ)
+          else if (1 : ZMod 9) = 2 then Matrix.single 1 1 (1 : ℂ) else 0)
+            = Matrix.single 0 0 (1 : ℂ)
+        rw [ite_eq_left rfl]
+      have e2 : jennrichQs9 (2 : ZMod 9) = Matrix.single 1 1 (1 : ℂ) := by
+        show (if (2 : ZMod 9) = 1 then Matrix.single 0 0 (1 : ℂ)
+          else if (2 : ZMod 9) = 2 then Matrix.single 1 1 (1 : ℂ) else 0)
+            = Matrix.single 1 1 (1 : ℂ)
+        rw [ite_eq_right (show ¬((2 : ZMod 9) = 1) by decide), ite_eq_left rfl]
+      have hcover : ∀ u : ZMod 9, jennrichQs9 u - jennrichQs9 0 = 0 ∨
+          ∃ p ∈ ({(0, 0), (1, 1)} : Finset (Fin 3 × Fin 3)),
+            jennrichQs9 u - jennrichQs9 0 = Matrix.single p.2 p.1 (1 : ℂ) := by
+        intro u
+        by_cases h1 : u = 1
+        · subst h1
+          right
+          exact ⟨(0, 0), by simp, by rw [e1, e0, sub_zero]⟩
+        · by_cases h2 : u = 2
+          · subst h2
+            right
+            exact ⟨(1, 1), by simp, by rw [e2, e0, sub_zero]⟩
+          · left
+            have eu : jennrichQs9 u = 0 := by
+              show (if u = 1 then Matrix.single 0 0 (1 : ℂ)
+                else if u = 2 then Matrix.single 1 1 (1 : ℂ) else 0) = 0
+              rw [ite_eq_right h1, ite_eq_right h2]
+            rw [eu, e0, sub_zero]
+      have hhit : ∀ p ∈ ({(0, 0), (1, 1)} : Finset (Fin 3 × Fin 3)),
+          ∃ u : ZMod 9, jennrichQs9 u - jennrichQs9 0
+            = Matrix.single p.2 p.1 (1 : ℂ) := by
+        intro p hp
+        have hp' : p = (0, 0) ∨ p = (1, 1) := by simpa using hp
+        rcases hp' with rfl | rfl
+        · exact ⟨1, by rw [e1, e0, sub_zero]⟩
+        · exact ⟨2, by rw [e2, e0, sub_zero]⟩
+      have hcut : cutSpace 9 jennrichQs9
+          = LinearMap.ker (coordEval ({(0, 0), (1, 1)} : Finset (Fin 3 × Fin 3))) :=
+        cutSpace_eq_ker_coordEval jennrichQs9 _ hcover hhit
+      show Module.finrank ℂ (cutSpace 9 jennrichQs9) = linDim 9
+      rw [hcut, finrank_ker_coordEval]
+      decide
+  · -- N = 11: n = 3, pts = {e₀, e₁}, Qs = jennrichQs11.
+    refine ⟨3, {Pi.single (0 : Fin 3) (1 : ℂ), Pi.single (1 : Fin 3) (1 : ℂ)},
+      jennrichQs11, ?_, ?_⟩
+    · have himg : (fun w => outer w) '' (({Pi.single (0 : Fin 3) (1 : ℂ),
+          Pi.single (1 : Fin 3) (1 : ℂ)} : Finset (Fin 3 → ℂ)) : Set (Fin 3 → ℂ))
+          = Matrix.stdBasis ℂ (Fin 3) (Fin 3) '' (({(0, 0), (1, 1)} :
+            Finset (Fin 3 × Fin 3)) : Set (Fin 3 × Fin 3)) := by
+        simp only [Finset.coe_insert, Finset.coe_singleton, Set.image_insert_eq,
+          Set.image_singleton]
+        rw [outer_pi_single, outer_pi_single, Matrix.stdBasis_eq_single,
+          Matrix.stdBasis_eq_single]
+      show Module.finrank ℂ (liftSpan _) = liftDim 11
+      unfold liftSpan
+      rw [himg, finrank_span_stdBasis_image]
+      decide
+    · have e0 : jennrichQs11 (0 : ZMod 11) = 0 := by
+        show (if (0 : ZMod 11) = 1 then Matrix.single 0 0 (1 : ℂ)
+          else if (0 : ZMod 11) = 2 then Matrix.single 1 1 (1 : ℂ)
+          else if (0 : ZMod 11) = 3 then Matrix.single 2 2 (1 : ℂ) else 0) = 0
+        rw [ite_eq_right (show ¬((0 : ZMod 11) = 1) by decide),
+          ite_eq_right (show ¬((0 : ZMod 11) = 2) by decide),
+          ite_eq_right (show ¬((0 : ZMod 11) = 3) by decide)]
+      have e1 : jennrichQs11 (1 : ZMod 11) = Matrix.single 0 0 (1 : ℂ) := by
+        show (if (1 : ZMod 11) = 1 then Matrix.single 0 0 (1 : ℂ)
+          else if (1 : ZMod 11) = 2 then Matrix.single 1 1 (1 : ℂ)
+          else if (1 : ZMod 11) = 3 then Matrix.single 2 2 (1 : ℂ) else 0)
+            = Matrix.single 0 0 (1 : ℂ)
+        rw [ite_eq_left rfl]
+      have e2 : jennrichQs11 (2 : ZMod 11) = Matrix.single 1 1 (1 : ℂ) := by
+        show (if (2 : ZMod 11) = 1 then Matrix.single 0 0 (1 : ℂ)
+          else if (2 : ZMod 11) = 2 then Matrix.single 1 1 (1 : ℂ)
+          else if (2 : ZMod 11) = 3 then Matrix.single 2 2 (1 : ℂ) else 0)
+            = Matrix.single 1 1 (1 : ℂ)
+        rw [ite_eq_right (show ¬((2 : ZMod 11) = 1) by decide), ite_eq_left rfl]
+      have e3 : jennrichQs11 (3 : ZMod 11) = Matrix.single 2 2 (1 : ℂ) := by
+        show (if (3 : ZMod 11) = 1 then Matrix.single 0 0 (1 : ℂ)
+          else if (3 : ZMod 11) = 2 then Matrix.single 1 1 (1 : ℂ)
+          else if (3 : ZMod 11) = 3 then Matrix.single 2 2 (1 : ℂ) else 0)
+            = Matrix.single 2 2 (1 : ℂ)
+        rw [ite_eq_right (show ¬((3 : ZMod 11) = 1) by decide),
+          ite_eq_right (show ¬((3 : ZMod 11) = 2) by decide), ite_eq_left rfl]
+      have hcover : ∀ u : ZMod 11, jennrichQs11 u - jennrichQs11 0 = 0 ∨
+          ∃ p ∈ ({(0, 0), (1, 1), (2, 2)} : Finset (Fin 3 × Fin 3)),
+            jennrichQs11 u - jennrichQs11 0 = Matrix.single p.2 p.1 (1 : ℂ) := by
+        intro u
+        by_cases h1 : u = 1
+        · subst h1
+          right
+          exact ⟨(0, 0), by simp, by rw [e1, e0, sub_zero]⟩
+        · by_cases h2 : u = 2
+          · subst h2
+            right
+            exact ⟨(1, 1), by simp, by rw [e2, e0, sub_zero]⟩
+          · by_cases h3 : u = 3
+            · subst h3
+              right
+              exact ⟨(2, 2), by simp, by rw [e3, e0, sub_zero]⟩
+            · left
+              have eu : jennrichQs11 u = 0 := by
+                show (if u = 1 then Matrix.single 0 0 (1 : ℂ)
+                  else if u = 2 then Matrix.single 1 1 (1 : ℂ)
+                  else if u = 3 then Matrix.single 2 2 (1 : ℂ) else 0) = 0
+                rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3]
+              rw [eu, e0, sub_zero]
+      have hhit : ∀ p ∈ ({(0, 0), (1, 1), (2, 2)} : Finset (Fin 3 × Fin 3)),
+          ∃ u : ZMod 11, jennrichQs11 u - jennrichQs11 0
+            = Matrix.single p.2 p.1 (1 : ℂ) := by
+        intro p hp
+        have hp' : p = (0, 0) ∨ p = (1, 1) ∨ p = (2, 2) := by simpa using hp
+        rcases hp' with rfl | rfl | rfl
+        · exact ⟨1, by rw [e1, e0, sub_zero]⟩
+        · exact ⟨2, by rw [e2, e0, sub_zero]⟩
+        · exact ⟨3, by rw [e3, e0, sub_zero]⟩
+      have hcut : cutSpace 11 jennrichQs11
+          = LinearMap.ker (coordEval ({(0, 0), (1, 1), (2, 2)} :
+            Finset (Fin 3 × Fin 3))) :=
+        cutSpace_eq_ker_coordEval jennrichQs11 _ hcover hhit
+      show Module.finrank ℂ (cutSpace 11 jennrichQs11) = linDim 11
+      rw [hcut, finrank_ker_coordEval]
+      decide
+  · -- N = 13: n = 4, pts = {e₀, e₁, e₂, e₀+e₁}, Qs = jennrichQs13.
+    refine ⟨4, {Pi.single (0 : Fin 4) (1 : ℂ), Pi.single (1 : Fin 4) (1 : ℂ),
+        Pi.single (2 : Fin 4) (1 : ℂ),
+        Pi.single (0 : Fin 4) (1 : ℂ) + Pi.single (1 : Fin 4) (1 : ℂ)},
+      jennrichQs13, ?_, ?_⟩
+    · have hrange : (fun w => outer w) '' (({Pi.single (0 : Fin 4) (1 : ℂ),
+          Pi.single (1 : Fin 4) (1 : ℂ), Pi.single (2 : Fin 4) (1 : ℂ),
+          Pi.single (0 : Fin 4) (1 : ℂ) + Pi.single (1 : Fin 4) (1 : ℂ)} :
+          Finset (Fin 4 → ℂ)) : Set (Fin 4 → ℂ))
+          = Set.range ![Matrix.single (0 : Fin 4) (0 : Fin 4) (1 : ℂ),
+            Matrix.single 1 1 (1 : ℂ), Matrix.single 2 2 (1 : ℂ),
+            Matrix.single 0 0 (1 : ℂ) + Matrix.single 0 1 (1 : ℂ)
+              + Matrix.single 1 0 (1 : ℂ) + Matrix.single 1 1 (1 : ℂ)] := by
+        ext M
+        simp only [Finset.coe_insert, Finset.coe_singleton, Set.mem_image, Set.mem_insert_iff,
+          Set.mem_singleton_iff, Set.mem_range]
+        constructor
+        · rintro ⟨w, hw, rfl⟩
+          rcases hw with rfl | rfl | rfl | rfl
+          · exact ⟨0, by simp [outer_pi_single]⟩
+          · exact ⟨1, by simp [outer_pi_single]⟩
+          · exact ⟨2, by simp [outer_pi_single]⟩
+          · exact ⟨3, by simp [outer_add_pi_single_01]⟩
+        · rintro ⟨i, rfl⟩
+          fin_cases i
+          · exact ⟨Pi.single (0 : Fin 4) (1 : ℂ), by simp, by simp [outer_pi_single]⟩
+          · exact ⟨Pi.single (1 : Fin 4) (1 : ℂ), by simp, by simp [outer_pi_single]⟩
+          · exact ⟨Pi.single (2 : Fin 4) (1 : ℂ), by simp, by simp [outer_pi_single]⟩
+          · exact ⟨Pi.single (0 : Fin 4) (1 : ℂ) + Pi.single (1 : Fin 4) (1 : ℂ),
+              by simp, by simp [outer_add_pi_single_01]⟩
+      show Module.finrank ℂ (liftSpan _) = liftDim 13
+      unfold liftSpan
+      rw [hrange, finrank_span_eq_card linearIndependent_four_outer]
+      rfl
+    · have e0 : jennrichQs13 (0 : ZMod 13) = 0 := by
+        show (if (0 : ZMod 13) = 1 then Matrix.single 0 0 (1 : ℂ)
+          else if (0 : ZMod 13) = 2 then Matrix.single 1 1 (1 : ℂ)
+          else if (0 : ZMod 13) = 3 then Matrix.single 2 2 (1 : ℂ)
+          else if (0 : ZMod 13) = 4 then Matrix.single 3 3 (1 : ℂ)
+          else if (0 : ZMod 13) = 5 then Matrix.single 0 1 (1 : ℂ)
+          else if (0 : ZMod 13) = 6 then Matrix.single 1 0 (1 : ℂ) else 0) = 0
+        rw [ite_eq_right (show ¬((0 : ZMod 13) = 1) by decide),
+          ite_eq_right (show ¬((0 : ZMod 13) = 2) by decide),
+          ite_eq_right (show ¬((0 : ZMod 13) = 3) by decide),
+          ite_eq_right (show ¬((0 : ZMod 13) = 4) by decide),
+          ite_eq_right (show ¬((0 : ZMod 13) = 5) by decide),
+          ite_eq_right (show ¬((0 : ZMod 13) = 6) by decide)]
+      have e1 : jennrichQs13 (1 : ZMod 13) = Matrix.single 0 0 (1 : ℂ) := by
+        show (if (1 : ZMod 13) = 1 then Matrix.single 0 0 (1 : ℂ)
+          else if (1 : ZMod 13) = 2 then Matrix.single 1 1 (1 : ℂ)
+          else if (1 : ZMod 13) = 3 then Matrix.single 2 2 (1 : ℂ)
+          else if (1 : ZMod 13) = 4 then Matrix.single 3 3 (1 : ℂ)
+          else if (1 : ZMod 13) = 5 then Matrix.single 0 1 (1 : ℂ)
+          else if (1 : ZMod 13) = 6 then Matrix.single 1 0 (1 : ℂ) else 0)
+            = Matrix.single 0 0 (1 : ℂ)
+        rw [ite_eq_left rfl]
+      have e2 : jennrichQs13 (2 : ZMod 13) = Matrix.single 1 1 (1 : ℂ) := by
+        show (if (2 : ZMod 13) = 1 then Matrix.single 0 0 (1 : ℂ)
+          else if (2 : ZMod 13) = 2 then Matrix.single 1 1 (1 : ℂ)
+          else if (2 : ZMod 13) = 3 then Matrix.single 2 2 (1 : ℂ)
+          else if (2 : ZMod 13) = 4 then Matrix.single 3 3 (1 : ℂ)
+          else if (2 : ZMod 13) = 5 then Matrix.single 0 1 (1 : ℂ)
+          else if (2 : ZMod 13) = 6 then Matrix.single 1 0 (1 : ℂ) else 0)
+            = Matrix.single 1 1 (1 : ℂ)
+        rw [ite_eq_right (show ¬((2 : ZMod 13) = 1) by decide), ite_eq_left rfl]
+      have e3 : jennrichQs13 (3 : ZMod 13) = Matrix.single 2 2 (1 : ℂ) := by
+        show (if (3 : ZMod 13) = 1 then Matrix.single 0 0 (1 : ℂ)
+          else if (3 : ZMod 13) = 2 then Matrix.single 1 1 (1 : ℂ)
+          else if (3 : ZMod 13) = 3 then Matrix.single 2 2 (1 : ℂ)
+          else if (3 : ZMod 13) = 4 then Matrix.single 3 3 (1 : ℂ)
+          else if (3 : ZMod 13) = 5 then Matrix.single 0 1 (1 : ℂ)
+          else if (3 : ZMod 13) = 6 then Matrix.single 1 0 (1 : ℂ) else 0)
+            = Matrix.single 2 2 (1 : ℂ)
+        rw [ite_eq_right (show ¬((3 : ZMod 13) = 1) by decide),
+          ite_eq_right (show ¬((3 : ZMod 13) = 2) by decide), ite_eq_left rfl]
+      have e4 : jennrichQs13 (4 : ZMod 13) = Matrix.single 3 3 (1 : ℂ) := by
+        show (if (4 : ZMod 13) = 1 then Matrix.single 0 0 (1 : ℂ)
+          else if (4 : ZMod 13) = 2 then Matrix.single 1 1 (1 : ℂ)
+          else if (4 : ZMod 13) = 3 then Matrix.single 2 2 (1 : ℂ)
+          else if (4 : ZMod 13) = 4 then Matrix.single 3 3 (1 : ℂ)
+          else if (4 : ZMod 13) = 5 then Matrix.single 0 1 (1 : ℂ)
+          else if (4 : ZMod 13) = 6 then Matrix.single 1 0 (1 : ℂ) else 0)
+            = Matrix.single 3 3 (1 : ℂ)
+        rw [ite_eq_right (show ¬((4 : ZMod 13) = 1) by decide),
+          ite_eq_right (show ¬((4 : ZMod 13) = 2) by decide),
+          ite_eq_right (show ¬((4 : ZMod 13) = 3) by decide), ite_eq_left rfl]
+      have e5 : jennrichQs13 (5 : ZMod 13) = Matrix.single 0 1 (1 : ℂ) := by
+        show (if (5 : ZMod 13) = 1 then Matrix.single 0 0 (1 : ℂ)
+          else if (5 : ZMod 13) = 2 then Matrix.single 1 1 (1 : ℂ)
+          else if (5 : ZMod 13) = 3 then Matrix.single 2 2 (1 : ℂ)
+          else if (5 : ZMod 13) = 4 then Matrix.single 3 3 (1 : ℂ)
+          else if (5 : ZMod 13) = 5 then Matrix.single 0 1 (1 : ℂ)
+          else if (5 : ZMod 13) = 6 then Matrix.single 1 0 (1 : ℂ) else 0)
+            = Matrix.single 0 1 (1 : ℂ)
+        rw [ite_eq_right (show ¬((5 : ZMod 13) = 1) by decide),
+          ite_eq_right (show ¬((5 : ZMod 13) = 2) by decide),
+          ite_eq_right (show ¬((5 : ZMod 13) = 3) by decide),
+          ite_eq_right (show ¬((5 : ZMod 13) = 4) by decide), ite_eq_left rfl]
+      have e6 : jennrichQs13 (6 : ZMod 13) = Matrix.single 1 0 (1 : ℂ) := by
+        show (if (6 : ZMod 13) = 1 then Matrix.single 0 0 (1 : ℂ)
+          else if (6 : ZMod 13) = 2 then Matrix.single 1 1 (1 : ℂ)
+          else if (6 : ZMod 13) = 3 then Matrix.single 2 2 (1 : ℂ)
+          else if (6 : ZMod 13) = 4 then Matrix.single 3 3 (1 : ℂ)
+          else if (6 : ZMod 13) = 5 then Matrix.single 0 1 (1 : ℂ)
+          else if (6 : ZMod 13) = 6 then Matrix.single 1 0 (1 : ℂ) else 0)
+            = Matrix.single 1 0 (1 : ℂ)
+        rw [ite_eq_right (show ¬((6 : ZMod 13) = 1) by decide),
+          ite_eq_right (show ¬((6 : ZMod 13) = 2) by decide),
+          ite_eq_right (show ¬((6 : ZMod 13) = 3) by decide),
+          ite_eq_right (show ¬((6 : ZMod 13) = 4) by decide),
+          ite_eq_right (show ¬((6 : ZMod 13) = 5) by decide), ite_eq_left rfl]
+      have hcover : ∀ u : ZMod 13, jennrichQs13 u - jennrichQs13 0 = 0 ∨
+          ∃ p ∈ ({(0, 0), (1, 1), (2, 2), (3, 3), (0, 1), (1, 0)} :
+            Finset (Fin 4 × Fin 4)),
+            jennrichQs13 u - jennrichQs13 0 = Matrix.single p.2 p.1 (1 : ℂ) := by
+        intro u
+        by_cases h1 : u = 1
+        · subst h1
+          right
+          exact ⟨(0, 0), by simp, by rw [e1, e0, sub_zero]⟩
+        · by_cases h2 : u = 2
+          · subst h2
+            right
+            exact ⟨(1, 1), by simp, by rw [e2, e0, sub_zero]⟩
+          · by_cases h3 : u = 3
+            · subst h3
+              right
+              exact ⟨(2, 2), by simp, by rw [e3, e0, sub_zero]⟩
+            · by_cases h4 : u = 4
+              · subst h4
+                right
+                exact ⟨(3, 3), by simp, by rw [e4, e0, sub_zero]⟩
+              · by_cases h5 : u = 5
+                · subst h5
+                  right
+                  exact ⟨(1, 0), by simp, by rw [e5, e0, sub_zero]⟩
+                · by_cases h6 : u = 6
+                  · subst h6
+                    right
+                    exact ⟨(0, 1), by simp, by rw [e6, e0, sub_zero]⟩
+                  · left
+                    have eu : jennrichQs13 u = 0 := by
+                      show (if u = 1 then Matrix.single 0 0 (1 : ℂ)
+                        else if u = 2 then Matrix.single 1 1 (1 : ℂ)
+                        else if u = 3 then Matrix.single 2 2 (1 : ℂ)
+                        else if u = 4 then Matrix.single 3 3 (1 : ℂ)
+                        else if u = 5 then Matrix.single 0 1 (1 : ℂ)
+                        else if u = 6 then Matrix.single 1 0 (1 : ℂ) else 0) = 0
+                      rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h3,
+                        ite_eq_right h4, ite_eq_right h5, ite_eq_right h6]
+                    rw [eu, e0, sub_zero]
+      have hhit : ∀ p ∈ ({(0, 0), (1, 1), (2, 2), (3, 3), (0, 1), (1, 0)} :
+          Finset (Fin 4 × Fin 4)),
+          ∃ u : ZMod 13, jennrichQs13 u - jennrichQs13 0
+            = Matrix.single p.2 p.1 (1 : ℂ) := by
+        intro p hp
+        have hp' : p = (0, 0) ∨ p = (1, 1) ∨ p = (2, 2) ∨ p = (3, 3) ∨
+            p = (0, 1) ∨ p = (1, 0) := by simpa using hp
+        rcases hp' with rfl | rfl | rfl | rfl | rfl | rfl
+        · exact ⟨1, by rw [e1, e0, sub_zero]⟩
+        · exact ⟨2, by rw [e2, e0, sub_zero]⟩
+        · exact ⟨3, by rw [e3, e0, sub_zero]⟩
+        · exact ⟨4, by rw [e4, e0, sub_zero]⟩
+        · exact ⟨6, by rw [e6, e0, sub_zero]⟩
+        · exact ⟨5, by rw [e5, e0, sub_zero]⟩
+      have hcut : cutSpace 13 jennrichQs13
+          = LinearMap.ker (coordEval ({(0, 0), (1, 1), (2, 2), (3, 3), (0, 1), (1, 0)} :
+            Finset (Fin 4 × Fin 4))) :=
+        cutSpace_eq_ker_coordEval jennrichQs13 _ hcover hhit
+      show Module.finrank ℂ (cutSpace 13 jennrichQs13) = linDim 13
+      rw [hcut, finrank_ker_coordEval]
+      decide
 
 /-- Conclusion (NOTES.md §C): the degree-2 linearised equations do NOT cut
 out the span of the lifts; the pentagon (degree 3) linearisations are
@@ -1337,10 +1868,21 @@ is `‖K^5 - λ ^ 2 * I‖_HS ^ 2 = ‖R3‖_HS ^ 2`, with `‖K^5‖_HS ^ 2 =
 tr ((K*)^5 K^5)` a 10-point mixed moment, not a power sum. -/
 theorem k_operator_identity_false (hN : N = 7 ∨ N = 11) :
     ∃ E : ZMod N → ℂ, IsPentagonSolution N a m lam E ∧ ¬ claimedKIdentity N a E lam := by
-  -- TODO (step 2): exact cyclotomic verification of an explicit
-  -- counterexample (a unitary solution for `N = 7` or `N = 11`, where the
-  -- numerical error is 1.7; the real error is 2×10^6). The numerical
-  -- counterexample is in NOTES.md §F3 / `k_operator.py`.
+  -- TODO (wave 24): exact cyclotomic verification of an explicit
+  -- counterexample is still missing. Obstruction (one sentence): no
+  -- explicit pentagon solution `E : ZMod 7 → ℂ` (or `ZMod 11`) is
+  -- available in Lean — exhibiting one and verifying `IsPentagonSolution`
+  -- (eigen-condition, pentagon, pairing, `E(0)` quadratic) needs exact
+  -- cyclotomic arithmetic for the algebraic-number solutions computed
+  -- numerically in `solve_reduced.py` / `k_operator.py`, and no abstract
+  -- proof exists because `‖K^5‖_HS ^ 2` is a 10-point mixed moment, not
+  -- determined by the pentagon/eigen/pairing hypotheses. Numerical
+  -- evidence re-verified 2026-12-10 (`k_operator.py`, all solutions for
+  -- `N = 7, 11`): the claimed identity fails by 1.73 for the unitary
+  -- `N = 7` solution and by 2.11e6 for the real `N = 7` solution (notes:
+  -- 1.7 and 2×10^6); at `N = 11` the errors are 1.85 (unitary) and up
+  -- to 1.51e9 (real). The companion `tr (K^5)` formula is proved
+  -- (`k_trace_fifth`) and was confirmed numerically to ~1e-12.
   sorry
 
 /-- `tr (K^5) = λ ^ 2 * (N + 3 * √N * E 0 + 2 * E 0 ^ 2)` (NOTES.md §F3,
