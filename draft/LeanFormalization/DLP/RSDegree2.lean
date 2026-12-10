@@ -68,6 +68,65 @@ noncomputable def rsCorr (ℓ : ℕ) (χ : ZMod ℓ → ℤ) (P : Finset (Finset
 noncomputable def rsLogFactor (ℓ n : ℕ) : ℝ :=
   ((n : ℝ) + 3) * (3 + Real.log (ℓ : ℝ)) ^ 3
 
+/- Helper: shifting a range sum by `h` does not change it, when the summand
+   vanishes below `h` and at/above `M`. -/
+lemma sum_range_shift {g : ℕ → ℂ} {M h : ℕ} (hhM : h ≤ M)
+    (hlo : ∀ j, j < h → g j = 0) (hhi : ∀ j, M ≤ j → g j = 0) :
+    ∑ i ∈ Finset.range M, g (i + h) = ∑ j ∈ Finset.range M, g j := by
+  have hsplit : ∑ j ∈ Finset.range M, g j
+      = ∑ j ∈ Finset.range (M - h), g (h + j) := by
+    conv_lhs => rw [show M = h + (M - h) by omega, Finset.sum_range_add]
+    rw [Finset.sum_eq_zero (fun j hj => hlo j (Finset.mem_range.mp hj)), zero_add]
+  rw [hsplit]
+  conv_lhs => rw [show M = (M - h) + h by omega, Finset.sum_range_add]
+  have hzero : ∑ i ∈ Finset.range h, g (M - h + i + h) = 0 := by
+    apply Finset.sum_eq_zero
+    intro i _
+    have he : M - h + i + h = M + i := by omega
+    rw [he]
+    exact hhi _ (by omega)
+  rw [hzero, add_zero]
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [add_comm]
+
+/- Helper: a sum over the integer interval `[-H, X]` is a range sum. -/
+lemma sum_Icc_negH_eq_sum_range {H X : ℕ} (f : ℤ → ℂ) :
+    ∑ v ∈ Finset.Icc (-(H : ℤ)) (X : ℤ), f v
+      = ∑ j ∈ Finset.range (X + H + 1), f ((j : ℤ) - (H : ℤ)) := by
+  apply Finset.sum_nbij' (fun v => (v + (H : ℤ)).toNat) (fun j => (j : ℤ) - (H : ℤ))
+  · intro v hv
+    rw [Finset.mem_Icc] at hv
+    show (v + (H : ℤ)).toNat ∈ Finset.range (X + H + 1)
+    rw [Finset.mem_range]
+    have hnn : (0 : ℤ) ≤ v + (H : ℤ) := by omega
+    have hcast : ((v + (H : ℤ)).toNat : ℤ) = v + (H : ℤ) := Int.toNat_of_nonneg hnn
+    have hle : ((v + (H : ℤ)).toNat : ℤ) < (X : ℤ) + (H : ℤ) + 1 := by
+      rw [hcast]; omega
+    exact_mod_cast hle
+  · intro j hj
+    rw [Finset.mem_range] at hj
+    show (j : ℤ) - (H : ℤ) ∈ Finset.Icc (-(H : ℤ)) (X : ℤ)
+    rw [Finset.mem_Icc]
+    constructor <;> omega
+  · intro v hv
+    rw [Finset.mem_Icc] at hv
+    show ((v + (H : ℤ)).toNat : ℤ) - (H : ℤ) = v
+    have hnn : (0 : ℤ) ≤ v + (H : ℤ) := by omega
+    rw [Int.toNat_of_nonneg hnn]
+    omega
+  · intro j hj
+    rw [Finset.mem_range] at hj
+    show ((j : ℤ) - (H : ℤ) + (H : ℤ)).toNat = j
+    rw [show (j : ℤ) - (H : ℤ) + (H : ℤ) = (j : ℤ) by ring, Int.toNat_natCast]
+  · intro v hv
+    rw [Finset.mem_Icc] at hv
+    show f v = f (((v + (H : ℤ)).toNat : ℤ) - (H : ℤ))
+    have hnn : (0 : ℤ) ≤ v + (H : ℤ) := by omega
+    rw [Int.toNat_of_nonneg hnn]
+    congr 1
+    omega
+
 /- Lemma V (van der Corput differencing, §6.1). With
    C(h) = ∑_v a_v * conj(a_{v+h}) over the integers,
    |S(X)|^2 ≤ ((X+H)/H) * ∑_{|h|<H} |C(h)|. -/
@@ -78,9 +137,299 @@ theorem lemmaV_vanDerCorput {ℓ X H : ℕ} (hH : 1 ≤ H ∧ H ≤ X)
         ∑ h ∈ Finset.range (2 * H),
           ‖∑ v ∈ Finset.Icc (-(H : ℤ)) (X : ℤ),
             a v * (starRingEnd ℂ) (a (v + (h : ℤ) - H))‖ := by
-  -- TODO (step 2): Cauchy–Schwarz in u plus the change of variables
-  -- v = u + h1; a is supported in [0, X) so the Icc sum is the full sum.
-  sorry -- TODO (step 2): see the comment directly above
+
+  set S : ℂ := ∑ u ∈ Finset.range X, a (u : ℤ) with hSdef
+  set B : ℕ → ℂ := fun i => a ((i : ℤ) - (H : ℤ)) with hBdef
+  set w : ℕ → ℂ := fun i => ∑ h ∈ Finset.range H, B (i + h) with hwdef
+  set C : ℤ → ℂ := fun d => ∑ v ∈ Finset.Icc (-(H : ℤ)) (X : ℤ),
+    a v * (starRingEnd ℂ) (a (v + d)) with hCdef
+  have hH1 : 1 ≤ H := hH.1
+  have hHX : H ≤ X := hH.2
+  have hHpos : (0 : ℝ) < (H : ℝ) := by exact_mod_cast hH1
+  -- Step 1: shift identity
+  have hshift : ∀ h ∈ Finset.range H, ∑ i ∈ Finset.range (X + H), B (i + h) = S := by
+    intro h hh
+    have hhH : h < H := Finset.mem_range.mp hh
+    have hloa : ∀ j, j < h → (fun j => a ((j : ℤ) - (H : ℤ))) j = 0 := by
+      intro j hj
+      show a ((j : ℤ) - (H : ℤ)) = 0
+      apply ha
+      left
+      have hj' : (j : ℤ) < (h : ℤ) := by exact_mod_cast hj
+      have hh' : (h : ℤ) < (H : ℤ) := by exact_mod_cast hhH
+      omega
+    have hhia : ∀ j, X + H ≤ j → (fun j => a ((j : ℤ) - (H : ℤ))) j = 0 := by
+      intro j hj
+      show a ((j : ℤ) - (H : ℤ)) = 0
+      apply ha
+      right
+      have hj' : (X : ℤ) + (H : ℤ) ≤ (j : ℤ) := by exact_mod_cast hj
+      omega
+    have hsh := sum_range_shift (M := X + H) (h := h)
+      (g := fun j => a ((j : ℤ) - (H : ℤ))) (by omega) hloa hhia
+    have e1 : ∑ i ∈ Finset.range (X + H), B (i + h)
+        = ∑ i ∈ Finset.range (X + H), a (((i + h : ℕ) : ℤ) - (H : ℤ)) :=
+      Finset.sum_congr rfl (fun i _ => rfl)
+    have hsh' : ∑ i ∈ Finset.range (X + H), a (((i + h : ℕ) : ℤ) - (H : ℤ))
+        = ∑ j ∈ Finset.range (X + H), a ((j : ℤ) - (H : ℤ)) := hsh
+    rw [e1, hsh']
+    conv_lhs => rw [show X + H = H + X by omega, Finset.sum_range_add]
+    rw [Finset.sum_eq_zero (fun j hj => by
+      have hj' : j < H := Finset.mem_range.mp hj
+      show a ((j : ℤ) - (H : ℤ)) = 0
+      apply ha
+      left
+      have hj'' : (j : ℤ) < (H : ℤ) := by exact_mod_cast hj'
+      omega), zero_add]
+    rw [hSdef]
+    apply Finset.sum_congr rfl
+    intro j _
+    congr 1
+    push_cast
+    ring
+  -- Step 2: H • S = ∑ w
+  have hHS : (H : ℂ) * S = ∑ i ∈ Finset.range (X + H), w i := by
+    calc (H : ℂ) * S = (Finset.range H).card • S := by
+            rw [Finset.card_range, nsmul_eq_mul]
+      _ = ∑ h ∈ Finset.range H, S := by rw [Finset.sum_const]
+      _ = ∑ h ∈ Finset.range H, ∑ i ∈ Finset.range (X + H), B (i + h) := by
+            apply Finset.sum_congr rfl
+            intro h hh
+            exact (hshift h hh).symm
+      _ = ∑ i ∈ Finset.range (X + H), ∑ h ∈ Finset.range H, B (i + h) :=
+            Finset.sum_comm
+      _ = ∑ i ∈ Finset.range (X + H), w i :=
+            Finset.sum_congr rfl (fun i _ => rfl)
+  -- Step 3: Cauchy–Schwarz in i
+  have hCS : ((H : ℝ) ^ 2) * ‖S‖ ^ 2
+      ≤ ((X : ℝ) + H) * ∑ i ∈ Finset.range (X + H), ‖w i‖ ^ 2 := by
+    have h1 : ‖(H : ℂ) * S‖ ^ 2 ≤ (∑ i ∈ Finset.range (X + H), ‖w i‖) ^ 2 := by
+      rw [hHS]
+      exact pow_le_pow_left₀ (norm_nonneg _)
+        (norm_sum_le (Finset.range (X + H)) w) 2
+    have h2 := Finset.sum_mul_sq_le_sq_mul_sq (Finset.range (X + H))
+      (fun i => ‖w i‖) (fun _ => (1 : ℝ))
+    simp only [mul_one, one_pow] at h2
+    rw [Finset.sum_const, Finset.card_range] at h2
+    simp only [nsmul_eq_mul, mul_one] at h2
+    push_cast at h2
+    have h3 : ‖(H : ℂ) * S‖ = (H : ℝ) * ‖S‖ := by
+      rw [norm_mul, Complex.norm_natCast]
+    rw [h3] at h1
+    have h4 : ((H : ℝ) * ‖S‖) ^ 2 = (H : ℝ) ^ 2 * ‖S‖ ^ 2 := by ring
+    rw [h4] at h1
+    exact le_trans h1 (by rw [mul_comm]; exact h2)
+  -- Step 4: expansion identity
+  have hCeq : ∀ h1 ∈ Finset.range H, ∀ h2 ∈ Finset.range H,
+      ∑ i ∈ Finset.range (X + H), B (i + h1) * (starRingEnd ℂ) (B (i + h2))
+        = C ((h2 : ℤ) - (h1 : ℤ)) := by
+    intro h1 hh1 h2 hh2
+    have hh1' : h1 < H := Finset.mem_range.mp hh1
+    have hh2' : h2 < H := Finset.mem_range.mp hh2
+    set g : ℕ → ℂ := fun j => a ((j : ℤ) - (H : ℤ))
+      * (starRingEnd ℂ) (a ((j : ℤ) - (H : ℤ) + ((h2 : ℤ) - (h1 : ℤ)))) with hgdef
+    have hL : ∑ i ∈ Finset.range (X + H), B (i + h1) * (starRingEnd ℂ) (B (i + h2))
+        = ∑ i ∈ Finset.range (X + H), g (i + h1) := by
+      apply Finset.sum_congr rfl
+      intro i _
+      show a (((i + h1 : ℕ) : ℤ) - (H : ℤ)) * (starRingEnd ℂ) (a (((i + h2 : ℕ) : ℤ) - (H : ℤ)))
+          = a (((i + h1 : ℕ) : ℤ) - (H : ℤ))
+            * (starRingEnd ℂ) (a (((i + h1 : ℕ) : ℤ) - (H : ℤ) + ((h2 : ℤ) - (h1 : ℤ))))
+      congr 1
+      congr 1
+      congr 1
+      push_cast
+      ring
+    have hsh : ∑ i ∈ Finset.range (X + H), g (i + h1)
+        = ∑ j ∈ Finset.range (X + H), g j := by
+      apply sum_range_shift (M := X + H) (h := h1) (g := g)
+      · omega
+      · intro j hj
+        have hneg : (j : ℤ) - (H : ℤ) < 0 := by
+          have hj' : (j : ℤ) < (h1 : ℤ) := by exact_mod_cast hj
+          have hh1'' : (h1 : ℤ) < (H : ℤ) := by exact_mod_cast hh1'
+          omega
+        show a ((j : ℤ) - (H : ℤ)) * (starRingEnd ℂ)
+            (a ((j : ℤ) - (H : ℤ) + ((h2 : ℤ) - (h1 : ℤ)))) = 0
+        rw [ha _ (Or.inl hneg), zero_mul]
+      · intro j hj
+        have hge : (X : ℤ) ≤ (j : ℤ) - (H : ℤ) := by
+          have hj' : (X : ℤ) + (H : ℤ) ≤ (j : ℤ) := by exact_mod_cast hj
+          omega
+        show a ((j : ℤ) - (H : ℤ)) * (starRingEnd ℂ)
+            (a ((j : ℤ) - (H : ℤ) + ((h2 : ℤ) - (h1 : ℤ)))) = 0
+        rw [ha _ (Or.inr hge), zero_mul]
+    have hR : C ((h2 : ℤ) - (h1 : ℤ)) = ∑ j ∈ Finset.range (X + H), g j := by
+      have hCrange : C ((h2 : ℤ) - (h1 : ℤ)) = ∑ j ∈ Finset.range (X + H + 1), g j := by
+        show (∑ v ∈ Finset.Icc (-(H : ℤ)) (X : ℤ),
+              a v * (starRingEnd ℂ) (a (v + ((h2 : ℤ) - (h1 : ℤ)))))
+            = ∑ j ∈ Finset.range (X + H + 1), g j
+        rw [sum_Icc_negH_eq_sum_range]
+      rw [hCrange, Finset.sum_range_succ]
+      have hgM : g (X + H) = 0 := by
+        show a (((X + H : ℕ) : ℤ) - (H : ℤ)) * (starRingEnd ℂ)
+            (a (((X + H : ℕ) : ℤ) - (H : ℤ) + ((h2 : ℤ) - (h1 : ℤ)))) = 0
+        rw [show (((X + H : ℕ) : ℤ) - (H : ℤ)) = (X : ℤ) by push_cast; ring,
+          ha _ (Or.inr (le_refl _)), zero_mul]
+      rw [hgM, add_zero]
+    rw [hL, hsh, ← hR]
+  have hexp : (∑ i ∈ Finset.range (X + H), ‖w i‖ ^ 2 : ℝ)
+      ≤ ∑ h1 ∈ Finset.range H, ∑ h2 ∈ Finset.range H, ‖C ((h2 : ℤ) - (h1 : ℤ))‖ := by
+    have hid : ((∑ i ∈ Finset.range (X + H), ‖w i‖ ^ 2 : ℝ) : ℂ)
+        = ∑ h1 ∈ Finset.range H, ∑ h2 ∈ Finset.range H, C ((h2 : ℤ) - (h1 : ℤ)) := by
+      have per : ∀ i, (((‖w i‖ : ℝ) : ℂ) ^ 2) = w i * (starRingEnd ℂ) (w i) := by
+        intro i
+        rw [← Complex.ofReal_pow, ← Complex.normSq_eq_norm_sq, Complex.mul_conj]
+      rw [Complex.ofReal_sum]
+      calc ∑ i ∈ Finset.range (X + H), ((‖w i‖ ^ 2 : ℝ) : ℂ)
+          = ∑ i ∈ Finset.range (X + H), (((‖w i‖ : ℝ) : ℂ) ^ 2) := by
+            apply Finset.sum_congr rfl
+            intro i _
+            rw [Complex.ofReal_pow]
+        _ = ∑ i ∈ Finset.range (X + H), w i * (starRingEnd ℂ) (w i) :=
+            Finset.sum_congr rfl (fun i _ => per i)
+        _ = ∑ i ∈ Finset.range (X + H), ∑ h1 ∈ Finset.range H,
+              ∑ h2 ∈ Finset.range H,
+              B (i + h1) * (starRingEnd ℂ) (B (i + h2)) := by
+            apply Finset.sum_congr rfl
+            intro i _
+            rw [show w i = ∑ h ∈ Finset.range H, B (i + h) from rfl,
+              map_sum, Finset.sum_mul_sum]
+        _ = ∑ h1 ∈ Finset.range H, ∑ h2 ∈ Finset.range H,
+              ∑ i ∈ Finset.range (X + H),
+              B (i + h1) * (starRingEnd ℂ) (B (i + h2)) := by
+            rw [Finset.sum_comm]
+            apply Finset.sum_congr rfl
+            intro h1 _
+            rw [Finset.sum_comm]
+        _ = ∑ h1 ∈ Finset.range H, ∑ h2 ∈ Finset.range H, C ((h2 : ℤ) - (h1 : ℤ)) := by
+            apply Finset.sum_congr rfl
+            intro h1 hh1
+            apply Finset.sum_congr rfl
+            intro h2 hh2
+            exact hCeq h1 hh1 h2 hh2
+    have hnorm := congrArg (fun z : ℂ => ‖z‖) hid
+    rw [Complex.norm_real, Real.norm_eq_abs] at hnorm
+    rw [abs_of_nonneg (Finset.sum_nonneg (fun i _ => by positivity))] at hnorm
+    rw [hnorm]
+    calc ‖∑ h1 ∈ Finset.range H, ∑ h2 ∈ Finset.range H, C ((h2 : ℤ) - (h1 : ℤ))‖
+        ≤ ∑ h1 ∈ Finset.range H, ‖∑ h2 ∈ Finset.range H, C ((h2 : ℤ) - (h1 : ℤ))‖ :=
+          norm_sum_le _ _
+      _ ≤ ∑ h1 ∈ Finset.range H, ∑ h2 ∈ Finset.range H, ‖C ((h2 : ℤ) - (h1 : ℤ))‖ :=
+          Finset.sum_le_sum (fun h1 _ => norm_sum_le _ _)
+  -- Step 5: fiber count
+  have hfib : ∑ h1 ∈ Finset.range H, ∑ h2 ∈ Finset.range H, ‖C ((h2 : ℤ) - (h1 : ℤ))‖
+      ≤ (H : ℝ) * ∑ k ∈ Finset.range (2 * H), ‖C ((k : ℤ) - (H : ℤ))‖ := by
+    have hinner : ∀ h1 ∈ Finset.range H,
+        ∑ h2 ∈ Finset.range H, ‖C ((h2 : ℤ) - (h1 : ℤ))‖
+          ≤ ∑ k ∈ Finset.range (2 * H), ‖C ((k : ℤ) - (H : ℤ))‖ := by
+      intro h1 hh1
+      have hh1' : h1 < H := Finset.mem_range.mp hh1
+      set φ : ℕ → ℕ := fun h2 => ((h2 : ℤ) - (h1 : ℤ) + (H : ℤ)).toNat with hφdef
+      have hnnφ : ∀ h2 : ℕ, (0 : ℤ) ≤ (h2 : ℤ) - (h1 : ℤ) + (H : ℤ) := by
+        intro h2
+        have h1le : (h1 : ℤ) ≤ (H : ℤ) := by exact_mod_cast (le_of_lt hh1')
+        have h2nn : (0 : ℤ) ≤ (h2 : ℤ) := by exact_mod_cast Nat.zero_le h2
+        omega
+      have hφinj : Set.InjOn φ (Finset.range H) := by
+        intro a ha b hb hab
+        have h1' : (((a : ℤ) - (h1 : ℤ) + (H : ℤ)).toNat : ℤ)
+            = (a : ℤ) - (h1 : ℤ) + (H : ℤ) := Int.toNat_of_nonneg (hnnφ a)
+        have h2' : (((b : ℤ) - (h1 : ℤ) + (H : ℤ)).toNat : ℤ)
+            = (b : ℤ) - (h1 : ℤ) + (H : ℤ) := Int.toNat_of_nonneg (hnnφ b)
+        have hab' := congrArg (fun n : ℕ => (n : ℤ)) hab
+        simp only [hφdef] at hab'
+        rw [h1', h2'] at hab'
+        have hcast : (a : ℤ) = (b : ℤ) := by omega
+        exact_mod_cast hcast
+      have hφmem : ∀ h2 ∈ Finset.range H, φ h2 ∈ Finset.range (2 * H) := by
+        intro h2 hh2
+        have hh2' : h2 < H := Finset.mem_range.mp hh2
+        rw [Finset.mem_range]
+        have hcast : ((φ h2 : ℕ) : ℤ) = (h2 : ℤ) - (h1 : ℤ) + (H : ℤ) := by
+          show (((h2 : ℤ) - (h1 : ℤ) + (H : ℤ)).toNat : ℤ) = _
+          exact Int.toNat_of_nonneg (hnnφ h2)
+        have hlt : ((φ h2 : ℕ) : ℤ) < (2 * H : ℤ) := by
+          rw [hcast]
+          have hh1'' : (h1 : ℤ) < (H : ℤ) := by exact_mod_cast hh1'
+          have hh2'' : (h2 : ℤ) < (H : ℤ) := by exact_mod_cast hh2'
+          have h2nn : (0 : ℤ) ≤ (h2 : ℤ) := by exact_mod_cast Nat.zero_le h2
+          omega
+        exact_mod_cast hlt
+      have himg : ∑ h2 ∈ Finset.range H, ‖C ((h2 : ℤ) - (h1 : ℤ))‖
+          = ∑ k ∈ (Finset.range H).image φ, ‖C ((k : ℤ) - (H : ℤ))‖ := by
+        rw [Finset.sum_image hφinj]
+        apply Finset.sum_congr rfl
+        intro h2 hh2
+        have hcast : ((φ h2 : ℕ) : ℤ) = (h2 : ℤ) - (h1 : ℤ) + (H : ℤ) := by
+          show (((h2 : ℤ) - (h1 : ℤ) + (H : ℤ)).toNat : ℤ) = _
+          exact Int.toNat_of_nonneg (hnnφ h2)
+        congr 2
+        rw [hcast]
+        ring
+      rw [himg]
+      apply Finset.sum_le_sum_of_subset_of_nonneg
+      · intro k hk
+        rw [Finset.mem_image] at hk
+        obtain ⟨h2, hh2, rfl⟩ := hk
+        exact hφmem h2 hh2
+      · intro k _ _
+        exact norm_nonneg _
+    calc ∑ h1 ∈ Finset.range H, ∑ h2 ∈ Finset.range H, ‖C ((h2 : ℤ) - (h1 : ℤ))‖
+        ≤ ∑ h1 ∈ Finset.range H, ∑ k ∈ Finset.range (2 * H), ‖C ((k : ℤ) - (H : ℤ))‖ :=
+          Finset.sum_le_sum (fun h1 hh1 => hinner h1 hh1)
+      _ = (H : ℝ) * ∑ k ∈ Finset.range (2 * H), ‖C ((k : ℤ) - (H : ℤ))‖ := by
+          rw [Finset.sum_const, Finset.card_range, nsmul_eq_mul]
+  -- Step 6: combine and divide by H^2
+  have hmain : ((H : ℝ) ^ 2) * ‖S‖ ^ 2 ≤ ((X : ℝ) + H) * (H : ℝ) *
+      ∑ k ∈ Finset.range (2 * H), ‖C ((k : ℤ) - (H : ℤ))‖ := by
+    calc ((H : ℝ) ^ 2) * ‖S‖ ^ 2
+        ≤ ((X : ℝ) + H) * ∑ i ∈ Finset.range (X + H), ‖w i‖ ^ 2 := hCS
+      _ ≤ ((X : ℝ) + H) * (∑ h1 ∈ Finset.range H, ∑ h2 ∈ Finset.range H,
+            ‖C ((h2 : ℤ) - (h1 : ℤ))‖) :=
+          mul_le_mul_of_nonneg_left hexp (by positivity)
+      _ ≤ ((X : ℝ) + H) * ((H : ℝ) * ∑ k ∈ Finset.range (2 * H),
+            ‖C ((k : ℤ) - (H : ℤ))‖) :=
+          mul_le_mul_of_nonneg_left hfib (by positivity)
+      _ = ((X : ℝ) + H) * (H : ℝ) * ∑ k ∈ Finset.range (2 * H),
+            ‖C ((k : ℤ) - (H : ℤ))‖ := by ring
+  have hfinal : ‖S‖ ^ 2 ≤ ((X : ℝ) + H) / H *
+      ∑ k ∈ Finset.range (2 * H), ‖C ((k : ℤ) - (H : ℤ))‖ := by
+    rw [div_mul_eq_mul_div, le_div_iff₀ hHpos]
+    have hdiv : (H : ℝ) * ‖S‖ ^ 2 ≤ ((X : ℝ) + H) *
+        ∑ k ∈ Finset.range (2 * H), ‖C ((k : ℤ) - (H : ℤ))‖ := by
+      have h1 : (H : ℝ) * ((H : ℝ) * ‖S‖ ^ 2)
+          ≤ (H : ℝ) * (((X : ℝ) + H) *
+            ∑ k ∈ Finset.range (2 * H), ‖C ((k : ℤ) - (H : ℤ))‖) := by
+        have e1 : (H : ℝ) * ((H : ℝ) * ‖S‖ ^ 2) = (H : ℝ) ^ 2 * ‖S‖ ^ 2 := by ring
+        have e2 : (H : ℝ) * (((X : ℝ) + H) *
+            ∑ k ∈ Finset.range (2 * H), ‖C ((k : ℤ) - (H : ℤ))‖)
+            = ((X : ℝ) + H) * (H : ℝ) *
+              ∑ k ∈ Finset.range (2 * H), ‖C ((k : ℤ) - (H : ℤ))‖ := by ring
+        rw [e1, e2]
+        exact hmain
+      exact le_of_mul_le_mul_left h1 hHpos
+    rw [mul_comm (‖S‖ ^ 2) (H : ℝ)]
+    exact hdiv
+  have hgoal : ∑ k ∈ Finset.range (2 * H), ‖C ((k : ℤ) - (H : ℤ))‖
+      = ∑ h ∈ Finset.range (2 * H),
+          ‖∑ v ∈ Finset.Icc (-(H : ℤ)) (X : ℤ),
+            a v * (starRingEnd ℂ) (a (v + (h : ℤ) - H))‖ := by
+    apply Finset.sum_congr rfl
+    intro k _
+    congr 1
+    show (∑ v ∈ Finset.Icc (-(H : ℤ)) (X : ℤ),
+            a v * (starRingEnd ℂ) (a (v + ((k : ℤ) - (H : ℤ)))))
+        = ∑ v ∈ Finset.Icc (-(H : ℤ)) (X : ℤ),
+            a v * (starRingEnd ℂ) (a (v + (k : ℤ) - H))
+    apply Finset.sum_congr rfl
+    intro v _
+    congr 1
+    congr 1
+    congr 1
+    ring
+  rw [hgoal] at hfinal
+  exact hfinal
 
 /- Discrete Fourier coefficient of a function psi on Z/N, used to state
    the Fourier l1 bounds (Lemmas F1/F2/C2). -/

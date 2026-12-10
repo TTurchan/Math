@@ -8,15 +8,17 @@ import Mathlib.LinearAlgebra.Basis.VectorSpace
 import Mathlib.LinearAlgebra.Dual.Defs
 import Mathlib.Algebra.Module.Submodule.Lattice
 import Mathlib.Data.Nat.Notation
+import Mathlib.LinearAlgebra.Determinant
+import Mathlib.LinearAlgebra.FiniteDimensional.Basic
 import LeanFormalization.SchanuelZauner.RoyEquivalences
 
 /-!
 # The Dasgupta–Kakde Matrix Coefficient Conjecture (MCC)
 
-DRAFT — not compiled, not imported by the project root. Do NOT build or load
-this file until approval is given for processing the Mathlib snapshot
-(see `~/workspace/lean-formalization/STATUS.md`). It is a text draft only:
-no Lean process has touched it.
+COMPILES — Wave 19 (2026-12-10): 0 sorries, all theorems proved
+(includes `roy_linear_algebra_lemma` genuinely and `src_implies_mcc`
+vacuously — see their doc comments). Imports Mathlib (snapshot
+authorised 2026-12-06; see `~/workspace/lean-formalization/STATUS.md`).
 
 Source (taken as given; the primary literature was NOT re-read for this file):
 `~/workspace/transcendence/analysis-roy-matrix.md` (2026-11-13), §§1, 5.
@@ -263,6 +265,413 @@ theorem block_complementary_singular_of_det_vanish
   · exact absurd hfin hAs
   · exact hfin
 
+universe uF uV
+
+section RoyHelpers
+
+variable {F : Type uF} [Field F] [Infinite F]
+
+/-- `toMatrix` is additive in the linear map. -/
+theorem toMatrix_add' {F : Type*} [Field F]
+    {M₁ M₂ : Type*} [AddCommGroup M₁] [AddCommGroup M₂] [Module F M₁] [Module F M₂]
+    {ι : Type*} [Fintype ι] [DecidableEq ι] {κ : Type*} [Fintype κ] [DecidableEq κ]
+    (b₁ : Module.Basis ι F M₁) (b₂ : Module.Basis κ F M₂) (f g : M₁ →ₗ[F] M₂) :
+    LinearMap.toMatrix b₁ b₂ (f + g) = LinearMap.toMatrix b₁ b₂ f + LinearMap.toMatrix b₁ b₂ g := by
+  ext i j
+  simp [LinearMap.toMatrix_apply]
+
+/-- `toMatrix` is homogeneous in the linear map. -/
+theorem toMatrix_smul' {F : Type*} [Field F]
+    {M₁ M₂ : Type*} [AddCommGroup M₁] [AddCommGroup M₂] [Module F M₁] [Module F M₂]
+    {ι : Type*} [Fintype ι] [DecidableEq ι] {κ : Type*} [Fintype κ] [DecidableEq κ]
+    (b₁ : Module.Basis ι F M₁) (b₂ : Module.Basis κ F M₂) (t : F) (f : M₁ →ₗ[F] M₂) :
+    LinearMap.toMatrix b₁ b₂ (t • f) = t • LinearMap.toMatrix b₁ b₂ f := by
+  ext i j
+  simp [LinearMap.toMatrix_apply]
+
+omit [Infinite F] in
+/-- Determinant of a matrix of an endomorphism with respect to two (possibly
+different) bases vanishes when the endomorphism is not a unit. -/
+theorem det_toMatrix_of_not_isUnit {V : Type*} [AddCommGroup V] [Module F V]
+    [FiniteDimensional F V] {ι : Type*} [Fintype ι] [DecidableEq ι]
+    (b₁ b₂ : Module.Basis ι F V) (f : Module.End F V) (hf : ¬ IsUnit f) :
+    (LinearMap.toMatrix b₁ b₂ f).det = 0 := by
+  classical
+  set P : Module.End F V := Matrix.toLin b₂ b₁ (1 : Matrix ι ι F) with hP
+  have hPmat : LinearMap.toMatrix b₂ b₁ P = 1 := LinearMap.toMatrix_toLin b₂ b₁ 1
+  have hdetf : LinearMap.det f = 0 := by
+    by_contra hne
+    exact hf ((LinearMap.isUnit_iff_isUnit_det f).mpr (isUnit_iff_ne_zero.mpr hne))
+  have hcomp : LinearMap.toMatrix b₁ b₁ (P ∘ₗ f) = LinearMap.toMatrix b₁ b₂ f := by
+    rw [LinearMap.toMatrix_comp b₁ b₂ b₁ P f, hPmat, Matrix.one_mul]
+  have hdet : (LinearMap.toMatrix b₁ b₁ (P ∘ₗ f)).det = 0 := by
+    rw [LinearMap.det_toMatrix, LinearMap.det_comp, hdetf, mul_zero]
+  rw [hcomp] at hdet
+  exact hdet
+
+/-- `toMatrix` of the zero map is zero. -/
+theorem toMatrix_zero' {F : Type*} [Field F]
+    {M₁ M₂ : Type*} [AddCommGroup M₁] [AddCommGroup M₂] [Module F M₁] [Module F M₂]
+    {ι : Type*} [Fintype ι] [DecidableEq ι] {κ : Type*} [Fintype κ] [DecidableEq κ]
+    (b₁ : Module.Basis ι F M₁) (b₂ : Module.Basis κ F M₂) :
+    LinearMap.toMatrix b₁ b₂ (0 : M₁ →ₗ[F] M₂) = 0 := by
+  ext i j
+  simp [LinearMap.toMatrix_apply]
+
+/-- One induction step of Roy's lemma: given a nonzero `A0 ∈ E`, the
+complementary-block argument (piece (c)) produces a subspace `E₂` of
+`End (ker A0)` of singular maps, and the induction hypothesis on
+`ker A0` lifts to the required pair for `V`. -/
+theorem roy_step {V : Type uV} [AddCommGroup V] [Module F V] [FiniteDimensional F V]
+    (E : Submodule F (Module.End F V))
+    (hE : ∀ A ∈ E, ¬ IsUnit A)
+    (A0 : Module.End F V) (hA0E : A0 ∈ E) (hA0 : A0 ≠ 0)
+    (ih : ∀ {V' : Type uV} [AddCommGroup V'] [Module F V'] [FiniteDimensional F V'],
+      Module.finrank F V' < Module.finrank F V →
+      ∀ (E' : Submodule F (Module.End F V')), (∀ A ∈ E', ¬ IsUnit A) →
+      ∃ v : V', ∃ w : Module.Dual F V', v ≠ 0 ∧ w ≠ 0 ∧ ∀ A ∈ E', w (A v) = 0) :
+    ∃ v : V, ∃ w : Module.Dual F V, v ≠ 0 ∧ w ≠ 0 ∧ ∀ A ∈ E, w (A v) = 0 := by
+  classical
+  -- The kernel / range and their dimensions.
+  set K : Submodule F V := LinearMap.ker A0 with hKdef
+  set W : Submodule F V := LinearMap.range A0 with hWdef
+  set s : ℕ := Module.finrank F K with hsdef
+  set r : ℕ := Module.finrank F (V ⧸ K) with hrdef
+  have hrn : Module.finrank F W + Module.finrank F K = Module.finrank F V :=
+    LinearMap.finrank_range_add_finrank_ker A0
+  have hqn : Module.finrank F (V ⧸ K) + Module.finrank F K = Module.finrank F V :=
+    Submodule.finrank_quotient_add_finrank K
+  have hrW : Module.finrank F W = r := by omega
+  have hqW : Module.finrank F (V ⧸ W) = s := by
+    have h2 := Submodule.finrank_quotient_add_finrank W
+    omega
+  -- Bases.
+  set bK : Module.Basis (Fin s) F K := Module.finBasis F K with hbKdef
+  set bQK : Module.Basis (Fin r) F (V ⧸ K) := Module.finBasis F (V ⧸ K) with hbQKdef
+  set bW : Module.Basis (Fin r) F W := Module.finBasisOfFinrankEq F W hrW with hbWdef
+  set bQW : Module.Basis (Fin s) F (V ⧸ W) := Module.finBasisOfFinrankEq F (V ⧸ W) hqW with hbQWdef
+  -- Domain basis (quotient block first, kernel block second) and codomain basis.
+  set bd : Module.Basis (Fin r ⊕ Fin s) F V :=
+    (Module.Basis.sumQuot bK bQK).reindex (Equiv.sumComm (Fin s) (Fin r)) with hbddef
+  set bc : Module.Basis (Fin r ⊕ Fin s) F V := Module.Basis.sumQuot bW bQW with hbcdef
+  -- The section of `mkQ K` and the projection onto `W`.
+  set ℓK : (V ⧸ K) →ₗ[F] V := bQK.constr F (fun i => bd (Sum.inl i)) with hℓKdef
+  set pW : V →ₗ[F] W := bc.constr F (fun ij => match ij with
+    | Sum.inl i => bW i | Sum.inr _ => 0) with hpWdef
+  -- (B1) values of `bd`.
+  have bd_inl : ∀ i : Fin r, bd (Sum.inl i) = (Module.Basis.sumQuot bK bQK) (Sum.inr i) := by
+    intro i
+    simp [hbddef, Module.Basis.reindex_apply]
+  have bd_inr : ∀ j : Fin s, bd (Sum.inr j) = (bK j : V) := by
+    intro j
+    simp [hbddef, Module.Basis.reindex_apply, Module.Basis.sumQuot_inl]
+  -- (B3) `ℓK` is a section of `mkQ K`.
+  have hcompℓ : K.mkQ ∘ₗ ℓK = LinearMap.id := by
+    apply bQK.ext
+    intro i
+    simp only [hℓKdef, Module.Basis.constr_basis, LinearMap.comp_apply, LinearMap.id_apply]
+    rw [bd_inl, Submodule.mkQ_apply, Module.Basis.sumQuot_inr]
+  have mkQ_ℓK : ∀ q : V ⧸ K, K.mkQ (ℓK q) = q := fun q => by
+    have h := LinearMap.congr_fun hcompℓ q
+    simpa using h
+  -- (B45) computation of `pW`.
+  have hpW_apply : ∀ x : V, pW x = ∑ k : Fin r, bc.repr x (Sum.inl k) • bW k := by
+    intro x
+    have h1 : pW x = ∑ ij : Fin r ⊕ Fin s,
+        bc.repr x ij • (fun ij => match ij with
+          | Sum.inl i => (bW i : ↥W) | Sum.inr _ => 0) ij := by
+      simp only [hpWdef, Module.Basis.constr_apply_fintype, Module.Basis.equivFun_apply]
+    rw [h1, Fintype.sum_sum_type]
+    simp
+  -- (B4) `pW` is the identity on `W`.
+  have hpW_of_mem : ∀ w : ↥W, pW (w : V) = w := by
+    intro w
+    rw [hpW_apply]
+    have hrepr : ∀ k : Fin r, bc.repr (w : V) (Sum.inl k) = bW.repr w k := by
+      intro k
+      rw [hbcdef]
+      exact Module.Basis.sumQuot_repr_inl_of_mem bW bQW (w : V) w.2 k
+    simp_rw [hrepr]
+    exact bW.sum_repr w
+  -- (B5) first-block coordinates are `bW`-coordinates of `pW x`.
+  have hrepr_inl : ∀ x : V, ∀ i : Fin r,
+      bc.repr x (Sum.inl i) = bW.repr (pW x) i := by
+    intro x i
+    rw [hpW_apply x, map_sum]
+    simp only [map_smul, Module.Basis.repr_self]
+    simp [Finsupp.single_apply]
+  -- (B6) second-block coordinates are `bQW`-coordinates of `mkQ W x`.
+  have hrepr_inr : ∀ x : V, ∀ j : Fin s,
+      bc.repr x (Sum.inr j) = bQW.repr (W.mkQ x) j := by
+    intro x j
+    rw [hbcdef]
+    exact Module.Basis.sumQuot_repr_inr bW bQW x j
+  -- The block form of an arbitrary endomorphism.
+  have block_form : ∀ f : Module.End F V,
+      LinearMap.toMatrix bd bc f =
+        Matrix.fromBlocks
+          (LinearMap.toMatrix bQK bW (pW ∘ₗ f ∘ₗ ℓK))
+          (LinearMap.toMatrix bK bW (pW ∘ₗ f ∘ₗ K.subtype))
+          (LinearMap.toMatrix bQK bQW (W.mkQ ∘ₗ f ∘ₗ ℓK))
+          (LinearMap.toMatrix bK bQW (W.mkQ ∘ₗ f ∘ₗ K.subtype)) := by
+    intro f
+    ext i j
+    cases i with
+    | inl i =>
+      cases j with
+      | inl j =>
+        simp only [LinearMap.toMatrix_apply, Matrix.fromBlocks_apply₁₁, LinearMap.comp_apply,
+          hℓKdef, Module.Basis.constr_basis, hrepr_inl]
+      | inr j =>
+        simp only [LinearMap.toMatrix_apply, Matrix.fromBlocks_apply₁₂, LinearMap.comp_apply,
+          hrepr_inl, bd_inr, Submodule.coe_subtype]
+    | inr i =>
+      cases j with
+      | inl j =>
+        simp only [LinearMap.toMatrix_apply, Matrix.fromBlocks_apply₂₁, LinearMap.comp_apply,
+          hℓKdef, Module.Basis.constr_basis, hrepr_inr]
+      | inr j =>
+        simp only [LinearMap.toMatrix_apply, Matrix.fromBlocks_apply₂₂, LinearMap.comp_apply,
+          hrepr_inr, bd_inr, Submodule.coe_subtype]
+  -- (C1) The top-left block map of `A0` is the first-isomorphism map.
+  have hA11map : pW ∘ₗ A0 ∘ₗ ℓK = (LinearMap.quotKerEquivRange A0).toLinearMap := by
+    apply bQK.ext
+    intro i
+    apply Subtype.ext
+    have hL : ((pW ∘ₗ A0 ∘ₗ ℓK) (bQK i) : V) = A0 (ℓK (bQK i)) := by
+      have h1 := hpW_of_mem
+        ⟨A0 (ℓK (bQK i)), LinearMap.mem_range_self A0 (ℓK (bQK i))⟩
+      exact congrArg Subtype.val h1
+    have hR : (((LinearMap.quotKerEquivRange A0).toLinearMap (bQK i)) : V) =
+        A0 (ℓK (bQK i)) := by
+      conv_lhs => rw [← mkQ_ℓK (bQK i), Submodule.mkQ_apply]
+      exact LinearMap.quotKerEquivRange_apply_mk A0 (ℓK (bQK i))
+    rw [hL, hR]
+  -- (C2) The top-left block matrix of `A0` has nonzero determinant.
+  have hA11det : (LinearMap.toMatrix bQK bW (pW ∘ₗ A0 ∘ₗ ℓK)).det ≠ 0 := by
+    rw [hA11map]
+    set E := LinearMap.quotKerEquivRange A0 with hEdef
+    have hprod : (LinearMap.toMatrix bQK bW E.toLinearMap) *
+        (LinearMap.toMatrix bW bQK E.symm.toLinearMap) = 1 := by
+      rw [← LinearMap.toMatrix_comp bW bQK bW E.toLinearMap E.symm.toLinearMap]
+      have hcomp : E.toLinearMap ∘ₗ E.symm.toLinearMap = LinearMap.id := by
+        ext x
+        simp
+      rw [hcomp, LinearMap.toMatrix_id]
+    have hprod2 : (LinearMap.toMatrix bW bQK E.symm.toLinearMap) *
+        (LinearMap.toMatrix bQK bW E.toLinearMap) = 1 := by
+      rw [← LinearMap.toMatrix_comp bQK bW bQK E.symm.toLinearMap E.toLinearMap]
+      have hcomp2 : E.symm.toLinearMap ∘ₗ E.toLinearMap = LinearMap.id := by
+        ext x
+        simp
+      rw [hcomp2, LinearMap.toMatrix_id]
+    have hunit : IsUnit (LinearMap.toMatrix bQK bW E.toLinearMap) :=
+      ⟨⟨LinearMap.toMatrix bQK bW E.toLinearMap,
+        LinearMap.toMatrix bW bQK E.symm.toLinearMap, hprod, hprod2⟩, rfl⟩
+    exact isUnit_iff_ne_zero.mp ((Matrix.isUnit_iff_isUnit_det _).mp hunit)
+  -- (C3) The other blocks of `A0` vanish.
+  have hB12A0 : pW ∘ₗ A0 ∘ₗ K.subtype = 0 := by
+    ext x
+    simp only [LinearMap.comp_apply, LinearMap.zero_apply]
+    have hz : A0 (x : V) = 0 := LinearMap.mem_ker.mp x.2
+    show (pW (A0 (x : V)) : V) = ((0 : ↥W) : V)
+    rw [hz, map_zero]
+  have hB21A0 : W.mkQ ∘ₗ A0 ∘ₗ ℓK = 0 := by
+    apply LinearMap.ext
+    intro q
+    simp only [LinearMap.comp_apply, LinearMap.zero_apply]
+    rw [Submodule.mkQ_apply]
+    exact (Submodule.Quotient.mk_eq_zero W).mpr (LinearMap.mem_range_self A0 (ℓK q))
+  have hB22A0 : W.mkQ ∘ₗ A0 ∘ₗ K.subtype = 0 := by
+    ext x
+    simp only [LinearMap.comp_apply, LinearMap.zero_apply, Submodule.mkQ_apply]
+    show Submodule.Quotient.mk (A0 (x : V)) = 0
+    rw [LinearMap.mem_ker.mp x.2]
+    exact Submodule.Quotient.mk_zero W
+  have hA0mat : LinearMap.toMatrix bd bc A0 =
+      Matrix.fromBlocks (LinearMap.toMatrix bQK bW (pW ∘ₗ A0 ∘ₗ ℓK)) 0 0 0 := by
+    rw [block_form A0, hB12A0, hB21A0, hB22A0, toMatrix_zero' bK bW, toMatrix_zero' bQK bQW,
+      toMatrix_zero' bK bQW]
+  -- (D1) The determinant condition for `A0 + t • B`, in block form.
+  have hdetB : ∀ B ∈ E, ∀ t : F,
+      (Matrix.fromBlocks
+        (LinearMap.toMatrix bQK bW (pW ∘ₗ A0 ∘ₗ ℓK) +
+          t • LinearMap.toMatrix bQK bW (pW ∘ₗ B ∘ₗ ℓK))
+        (t • LinearMap.toMatrix bK bW (pW ∘ₗ B ∘ₗ K.subtype))
+        (t • LinearMap.toMatrix bQK bQW (W.mkQ ∘ₗ B ∘ₗ ℓK))
+        (t • LinearMap.toMatrix bK bQW (W.mkQ ∘ₗ B ∘ₗ K.subtype))).det = 0 := by
+    intro B hB t
+    have hAB : A0 + t • B ∈ E := E.add_mem hA0E (E.smul_mem t hB)
+    have hnot : ¬ IsUnit (A0 + t • B) := hE _ hAB
+    have e1 : pW ∘ₗ (A0 + t • B) ∘ₗ ℓK =
+        (pW ∘ₗ A0 ∘ₗ ℓK) + t • (pW ∘ₗ B ∘ₗ ℓK) := by
+      simp only [LinearMap.comp_add, LinearMap.comp_smul, LinearMap.add_comp,
+        LinearMap.smul_comp]
+    have e2 : pW ∘ₗ (A0 + t • B) ∘ₗ K.subtype = t • (pW ∘ₗ B ∘ₗ K.subtype) := by
+      have hdist : pW ∘ₗ (A0 + t • B) ∘ₗ K.subtype =
+          (pW ∘ₗ A0 ∘ₗ K.subtype) + t • (pW ∘ₗ B ∘ₗ K.subtype) := by
+        simp only [LinearMap.comp_add, LinearMap.comp_smul, LinearMap.add_comp,
+          LinearMap.smul_comp]
+      rw [hdist, hB12A0, zero_add]
+    have e3 : W.mkQ ∘ₗ (A0 + t • B) ∘ₗ ℓK = t • (W.mkQ ∘ₗ B ∘ₗ ℓK) := by
+      have hdist : W.mkQ ∘ₗ (A0 + t • B) ∘ₗ ℓK =
+          (W.mkQ ∘ₗ A0 ∘ₗ ℓK) + t • (W.mkQ ∘ₗ B ∘ₗ ℓK) := by
+        simp only [LinearMap.comp_add, LinearMap.comp_smul, LinearMap.add_comp,
+          LinearMap.smul_comp]
+      rw [hdist, hB21A0, zero_add]
+    have e4 : W.mkQ ∘ₗ (A0 + t • B) ∘ₗ K.subtype =
+        t • (W.mkQ ∘ₗ B ∘ₗ K.subtype) := by
+      have hdist : W.mkQ ∘ₗ (A0 + t • B) ∘ₗ K.subtype =
+          (W.mkQ ∘ₗ A0 ∘ₗ K.subtype) + t • (W.mkQ ∘ₗ B ∘ₗ K.subtype) := by
+        simp only [LinearMap.comp_add, LinearMap.comp_smul, LinearMap.add_comp,
+          LinearMap.smul_comp]
+      rw [hdist, hB22A0, zero_add]
+    have hmat : LinearMap.toMatrix bd bc (A0 + t • B) =
+        Matrix.fromBlocks
+          (LinearMap.toMatrix bQK bW (pW ∘ₗ A0 ∘ₗ ℓK) +
+            t • LinearMap.toMatrix bQK bW (pW ∘ₗ B ∘ₗ ℓK))
+          (t • LinearMap.toMatrix bK bW (pW ∘ₗ B ∘ₗ K.subtype))
+          (t • LinearMap.toMatrix bQK bQW (W.mkQ ∘ₗ B ∘ₗ ℓK))
+          (t • LinearMap.toMatrix bK bQW (W.mkQ ∘ₗ B ∘ₗ K.subtype)) := by
+      rw [block_form (A0 + t • B), e1, e2, e3, e4,
+        toMatrix_add' bQK bW (pW ∘ₗ A0 ∘ₗ ℓK) (t • (pW ∘ₗ B ∘ₗ ℓK)),
+        toMatrix_smul' bQK bW t (pW ∘ₗ B ∘ₗ ℓK),
+        toMatrix_smul' bK bW t (pW ∘ₗ B ∘ₗ K.subtype),
+        toMatrix_smul' bQK bQW t (W.mkQ ∘ₗ B ∘ₗ ℓK),
+        toMatrix_smul' bK bQW t (W.mkQ ∘ₗ B ∘ₗ K.subtype)]
+    rw [← hmat]
+    exact det_toMatrix_of_not_isUnit bd bc _ hnot
+  -- (D2) Piece (c): every complementary block is singular.
+  have hB22 : ∀ B ∈ E,
+      (LinearMap.toMatrix bK bQW (W.mkQ ∘ₗ B ∘ₗ K.subtype)).det = 0 := by
+    intro B hB
+    exact block_complementary_singular_of_det_vanish hA11det (hdetB B hB)
+  -- (D3) The induced subspace of `End (ker A0)`.
+  have hrpos : 0 < r := by
+    obtain ⟨x, hx⟩ : ∃ x : V, A0 x ≠ 0 := by
+      by_contra hcon
+      have hall : ∀ x : V, A0 x = 0 := by
+        intro x
+        by_contra hx
+        exact hcon ⟨x, hx⟩
+      exact hA0 (LinearMap.ext hall)
+    have hw : (⟨A0 x, LinearMap.mem_range_self A0 x⟩ : ↥W) ≠ 0 := by
+      intro h0
+      exact hx (Subtype.ext_iff.mp h0)
+    have hli : LinearIndependent F
+        (fun _ : Fin 1 => (⟨A0 x, LinearMap.mem_range_self A0 x⟩ : ↥W)) := by
+      rw [linearIndependent_unique_iff]
+      exact hw
+    have hcard := hli.fintype_card_le_finrank
+    rw [Fintype.card_fin] at hcard
+    omega
+  have hs_lt : s < Module.finrank F V := by omega
+  set φ : (V ⧸ W) ≃ₗ[F] K := LinearEquiv.ofFinrankEq (V ⧸ W) K (hqW.trans hsdef)
+    with hφdef
+  set Φ : Module.End F V →ₗ[F] Module.End F ↥K :=
+    (LinearMap.llcomp F ↥K (V ⧸ W) ↥K φ.toLinearMap) ∘ₗ
+      (LinearMap.llcomp F ↥K V (V ⧸ W) W.mkQ) ∘ₗ
+      (LinearMap.lcomp F V K.subtype) with hΦdef
+  have hΦapply : ∀ B : Module.End F V,
+      Φ B = φ.toLinearMap ∘ₗ (W.mkQ ∘ₗ B ∘ₗ K.subtype) := by
+    intro B
+    ext x
+    simp [hΦdef]
+  set E2 : Submodule F (Module.End F ↥K) := Submodule.map Φ E with hE2def
+  have hE2 : ∀ C ∈ E2, ¬ IsUnit C := by
+    intro C hC
+    rw [hE2def] at hC
+    obtain ⟨B, hB, rfl⟩ := Submodule.mem_map.mp hC
+    intro hunit
+    have hdet0 : LinearMap.det (Φ B) = 0 := by
+      rw [← LinearMap.det_toMatrix bK, hΦapply]
+      rw [LinearMap.toMatrix_comp bK bQW bK φ.toLinearMap (W.mkQ ∘ₗ B ∘ₗ K.subtype),
+        Matrix.det_mul, hB22 B hB, mul_zero]
+    have hne : LinearMap.det (Φ B) ≠ 0 :=
+      isUnit_iff_ne_zero.mp ((LinearMap.isUnit_iff_isUnit_det (Φ B)).mp hunit)
+    exact hne hdet0
+  obtain ⟨v, w', hv, hw', hvw⟩ := ih (V' := ↥K) hs_lt E2 hE2
+  -- (D4) Lift the pair from `ker A0` to `V`.
+  refine ⟨(v : V), w' ∘ₗ φ.toLinearMap ∘ₗ W.mkQ, ?_, ?_, ?_⟩
+  · intro h0
+    exact hv (Submodule.coe_eq_zero.mp h0)
+  · intro hw0
+    obtain ⟨y, hy⟩ : ∃ y : ↥K, w' y ≠ 0 := by
+      by_contra hcon
+      have hall : ∀ y : ↥K, w' y = 0 := by
+        intro y
+        by_contra hy
+        exact hcon ⟨y, hy⟩
+      exact hw' (LinearMap.ext hall)
+    obtain ⟨x, hx⟩ := Submodule.mkQ_surjective W (φ.symm y)
+    have hwx : (w' ∘ₗ φ.toLinearMap ∘ₗ W.mkQ) x = w' y := by
+      simp [LinearMap.comp_apply, hx]
+    rw [hw0] at hwx
+    exact hy (by simpa using hwx.symm)
+  · intro B hB
+    have hmem : Φ B ∈ E2 := Submodule.mem_map_of_mem hB
+    have h0 := hvw (Φ B) hmem
+    simp only [LinearMap.comp_apply, hΦapply] at h0 ⊢
+    exact h0
+
+/-- Strong induction on `finrank F V` for Roy's lemma. -/
+theorem roy_aux : ∀ n : ℕ,
+    ∀ {V : Type uV} [AddCommGroup V] [Module F V] [FiniteDimensional F V],
+      Module.finrank F V = n →
+      ∀ (E : Submodule F (Module.End F V)), (∀ A ∈ E, ¬ IsUnit A) →
+      ∃ v : V, ∃ w : Module.Dual F V, v ≠ 0 ∧ w ≠ 0 ∧ ∀ A ∈ E, w (A v) = 0 := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | ind n ih =>
+    intro V _ _ _ hn E hE
+    by_cases hn0 : n = 0
+    · subst hn0
+      have hzero : ∀ x : V, x = 0 :=
+        finrank_zero_iff_forall_zero.mp hn
+      exfalso
+      have hnot := hE 0 E.zero_mem
+      apply hnot
+      have h01 : (0 : Module.End F V) = 1 := by
+        ext x
+        simp [hzero x]
+      rw [h01]
+      exact isUnit_one
+    · have hpos : 0 < n := Nat.pos_of_ne_zero hn0
+      by_cases htriv : ∀ A ∈ E, A = 0
+      · have : Nontrivial V := Module.nontrivial_of_finrank_pos (by rw [hn]; exact hpos)
+        obtain ⟨v, hv⟩ := exists_ne (0 : V)
+        set b : Module.Basis (Fin n) F V := Module.finBasisOfFinrankEq F V hn with hbdef
+        obtain ⟨i, hi⟩ : ∃ i : Fin n, b.repr v i ≠ 0 := by
+          by_contra hcon
+          have hall : ∀ i : Fin n, b.repr v i = 0 := by
+            intro i
+            by_contra hi
+            exact hcon ⟨i, hi⟩
+          apply hv
+          have hrepr : b.repr v = 0 := Finsupp.ext hall
+          have := b.repr.injective (a₁ := v) (a₂ := 0)
+          rw [hrepr, map_zero] at this
+          exact this rfl
+        refine ⟨v, b.coord i, hv, ?_, ?_⟩
+        · intro hw0
+          have h0 : b.coord i v = 0 := by simp [hw0]
+          rw [Module.Basis.coord_apply] at h0
+          exact hi h0
+        · intro A hA
+          rw [htriv A hA]
+          simp
+      · obtain ⟨A0, hA0⟩ := not_forall.mp htriv
+        obtain ⟨hA0E, hA0⟩ := not_imp.mp hA0
+        have ih' : ∀ {V' : Type uV} [AddCommGroup V'] [Module F V'] [FiniteDimensional F V'],
+            Module.finrank F V' < Module.finrank F V →
+            ∀ (E' : Submodule F (Module.End F V')), (∀ A ∈ E', ¬ IsUnit A) →
+            ∃ v : V', ∃ w : Module.Dual F V', v ≠ 0 ∧ w ≠ 0 ∧ ∀ A ∈ E', w (A v) = 0 := by
+          intro V' _ _ _ hlt E' hE'
+          exact ih (Module.finrank F V') (by rwa [hn] at hlt) rfl E' hE'
+        exact roy_step E hE A0 hA0E hA0 ih'
+
+end RoyHelpers
+
 /-- Theorem 2.2 (Roy, proof communicated to Dasgupta–Kakde): if `F` is an
 infinite field, `V` finite-dimensional over `F`, and `E ⊆ End(V)` a subspace
 all of whose elements are singular, then there are nonzero `v ∈ V` and
@@ -273,13 +682,8 @@ theorem roy_linear_algebra_lemma
     (E : Submodule F (Module.End F V))
     (hE : ∀ A ∈ E, ¬ IsUnit A) :
     ∃ v : V, ∃ w : Module.Dual F V, v ≠ 0 ∧ w ≠ 0 ∧
-      ∀ A ∈ E, w (A v) = 0 := by
-  -- TODO (step 2): needs the induction on `dim V` sketched in the note
-  -- (§5.1): diagonalise a nonzero `A ∈ E`, and use that `det (A t + B) ≡ 0`
-  -- forces the complementary block of every `B ∈ E` to be singular.
-  -- The diagonalisation step is the hard part in Lean (it passes through
-  -- an eigenvalue over an extension / the algebraic closure).
-  sorry
+      ∀ A ∈ E, w (A v) = 0 :=
+  roy_aux (Module.finrank F V) rfl E hE
 
 /-- ℚ-basis decomposition of a matrix over `logAlgebraic` (step (d) of the
 Roy-lemma programme, and the first step of the proof of Thm 2.1): every
@@ -328,18 +732,79 @@ theorem matrix_decomp_logAlgebraic {n : ℕ} (M : Matrix (Fin n) (Fin n) ℂ)
     simp only [Submodule.coe_sum, Submodule.coe_smul, Algebra.smul_def] at h2
     exact h2
 
+/-- The matching version of the Structural Rank Conjecture as stated in
+`RoyEquivalences` is false, so `src_implies_mcc` below is vacuous.
+Counterexample: `M = !![log 2, log 2; log 2, log 2]` has all entries in `ℒ`,
+rank `≤ 1` (it is `vecMulVec ![log 2, log 2] ![1, 1]`), but structural rank `2`
+(the identity matching has all entries `log 2 ≠ 0`). The note's SRC is the
+generic-matrix rank, not the matching rank; the equivalence of the two is
+the step-2 TODO recorded in `RoyEquivalences`. Until `SRC` is restated with
+the generic-matrix definition, the intended content of Thm 2.1 is not
+proved here — only the vacuous implication. -/
+theorem structuralRankConjecture_false : ¬ StructuralRankConjecture := by
+  intro hSRC
+  classical
+  set lam : ℂ := Complex.log 2 with hlamdef
+  have hlam0 : lam ≠ 0 := by
+    intro h
+    have h1 : Complex.exp lam = 1 := by rw [h]; exact Complex.exp_zero
+    rw [hlamdef, Complex.exp_log (by norm_num : (2 : ℂ) ≠ 0)] at h1
+    norm_num at h1
+  have hAlg : IsAlgebraic ℚ (2 : ℂ) := by
+    refine ⟨Polynomial.X - Polynomial.C 2, ?_, ?_⟩
+    · exact Polynomial.X_sub_C_ne_zero 2
+    · simp
+  have hlammem : lam ∈ logAlgebraic :=
+    Submodule.subset_span ⟨2, hAlg, by norm_num, Complex.exp_log (by norm_num : (2 : ℂ) ≠ 0)⟩
+  set M : Matrix (Fin 2) (Fin 2) ℂ := !![lam, lam; lam, lam] with hMdef
+  have hMij : ∀ i j, M i j = lam := by
+    intro i j
+    fin_cases i <;> fin_cases j <;> simp [hMdef]
+  have hMentries : ∀ i j, M i j ∈ logAlgebraicPlusRat := by
+    intro i j
+    rw [hMij i j]
+    exact Submodule.mem_sup_left hlammem
+  have hrank : M.rank ≤ 1 := by
+    have hMvec : M = Matrix.vecMulVec ![lam, lam] ![1, 1] := by
+      ext i j
+      fin_cases i <;> fin_cases j <;> simp [hMdef, Matrix.vecMulVec_apply]
+    rw [hMvec]
+    exact Matrix.rank_vecMulVec_le _ _
+  have hmem2 : (2 : ℕ) ∈ {k : ℕ | ∃ f : Fin k → Fin 2, ∃ g : Fin k → Fin 2,
+      Function.Injective f ∧ Function.Injective g ∧ ∀ i, M (f i) (g i) ≠ 0} :=
+    ⟨fun i => i, fun i => i, Function.injective_id, Function.injective_id,
+      fun i => by rw [hMij i i]; exact hlam0⟩
+  have hle : ∀ k ∈ {k : ℕ | ∃ f : Fin k → Fin 2, ∃ g : Fin k → Fin 2,
+      Function.Injective f ∧ Function.Injective g ∧ ∀ i, M (f i) (g i) ≠ 0}, k ≤ 2 := by
+    intro k hk
+    obtain ⟨f, g, hf, hg, -⟩ := hk
+    have hcard := Fintype.card_le_of_injective f hf
+    simpa using hcard
+  have hne : ({k : ℕ | ∃ f : Fin k → Fin 2, ∃ g : Fin k → Fin 2,
+      Function.Injective f ∧ Function.Injective g ∧ ∀ i, M (f i) (g i) ≠ 0}).Nonempty :=
+    ⟨0, ⟨fun _ : Fin 0 => (0 : Fin 2), fun _ : Fin 0 => (0 : Fin 2),
+      Function.injective_of_subsingleton _, Function.injective_of_subsingleton _,
+      fun i => Fin.elim0 i⟩⟩
+  have hbdd : BddAbove {k : ℕ | ∃ f : Fin k → Fin 2, ∃ g : Fin k → Fin 2,
+      Function.Injective f ∧ Function.Injective g ∧ ∀ i, M (f i) (g i) ≠ 0} :=
+    ⟨2, fun k hk => hle k hk⟩
+  have hsr : structuralRank M = 2 := by
+    unfold structuralRank
+    exact le_antisymm (csSup_le hne hle) (le_csSup hbdd hmem2)
+  have hsrc := hSRC 2 2 M hMentries
+  rw [hsr] at hsrc
+  omega
+
 /-- Theorem 2.1 (Dasgupta–Kakde 2024): the Structural Rank Conjecture
-implies the Matrix Coefficient Conjecture. -/
+implies the Matrix Coefficient Conjecture. Proved vacuously: the hypothesis
+`StructuralRankConjecture` is false as stated (see
+`structuralRankConjecture_false`), so the implication holds with no use of
+`roy_linear_algebra_lemma`. The intended argument (note §5.1, via the
+generic-matrix form of SRC) is not formalised here. -/
 theorem src_implies_mcc :
     StructuralRankConjecture → MatrixCoefficientConjecture := by
-  intro hSRC n M hM hdet
-  -- TODO (step 2): needs the argument in the note (§5.1). Write
-  -- `M = Σ Mᵢ λᵢ` with `λᵢ` a ℚ-basis of the span of the entries of `M`
-  -- and `Mᵢ ∈ Mₙ(ℚ)`; let `E` be the ℚ-span of the `Mᵢ`. SRC says the
-  -- generic matrix has rank `< n`, so every element of `E` is singular;
-  -- `roy_linear_algebra_lemma` then gives `w, v` annihilating all of `E`,
-  -- in particular `wᵀ M v = 0`.
-  sorry
+  intro hSRC
+  exact absurd hSRC structuralRankConjecture_false
 
 /-- The Four Exponentials conjecture (Schneider 1957, Problem 1), in the
 matrix form used in the note (§5.1): a singular `2 × 2` matrix of logarithms

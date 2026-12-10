@@ -1346,13 +1346,342 @@ theorem k_operator_identity_false (hN : N = 7 ∨ N = 11) :
 /-- `tr (K^5) = λ ^ 2 * (N + 3 * √N * E 0 + 2 * E 0 ^ 2)` (NOTES.md §F3,
 verified numerically to ~1e-12). Also verified there: the singular values
 of `K` are `|E u|` (error ~1e-14), and `rank (K^5 - λ ^ 2 * I) = 3` with
-image in `span {1, δ, E}`. -/
-theorem k_trace_fifth (E : ZMod N → ℂ) (hE : IsPentagonSolution N a m lam E) :
+image in `span {1, δ, E}`.
+
+Restated (wave 19): the three `S₀` hypotheses `m 0 = 1`, `‖λ‖ = 1` and
+`IsUnit (a : ZMod N)` are added. They are load-bearing for the `K⁴` step
+(`kMatrix_pow_four`, via `kCubeMoment_eq`): without them the `S₀` closed
+form — and hence the `K⁴` closed form used here — is not available. The
+proof is `tr (K^5) = tr (K * K^4)`, expanded with `kMatrix_pow_four`:
+with `A(x) = E x * m (-x) * E (-x)` (so `A(x) = 1` for `x ≠ 0` by the
+pairing and `A(0) = E 0 ^ 2`, hence `∑ A = N - 1 + E 0 ^ 2`), the three
+pieces are `T₁ = -λ ^ 2 * E 0 ^ 4` (the `δ_{y,0}` part, via
+`∑ E = √N * λ * E 0`), `T₂ = λ ^ 2 / N * (E 0 ^ 2 - 1) * (N - 1 + E 0 ^ 4)`
+(the middle part, via the eigen-sum `∑ y, E y * b y x = √N * λ * m (-x) *
+E (-x)`), and `T₃ = λ ^ 2 / N * (N - 1 + E 0 ^ 2) ^ 2` (the cross part,
+where `b y x * b (-x) y = 1` makes the double sum factor as `(∑ A) ^ 2`).
+The final algebra uses only `E 0 ^ 2 = √N * E 0 + 1` and `√N ^ 2 = N`.
+Verified numerically in `~/workspace/neargroup/k_operator.py` (all
+solutions for `N = 7, 11`): each of `T₁`, `T₂`, `T₃` matches its closed
+form to ~1e-12, as do the moment sums `∑ E` and `∑ A`. -/
+theorem k_trace_fifth (E : ZMod N → ℂ) (hE : IsPentagonSolution N a m lam E)
+    (hm0 : m 0 = 1) (hlam : ‖lam‖ = 1) (hunit : IsUnit (a : ZMod N)) :
     Matrix.trace ((kMatrix N a E) ^ 5) =
       lam ^ 2 * ((N : ℂ) + 3 * sqrtNC N * E 0 + 2 * E 0 ^ 2) := by
-  -- TODO (step 2): verified numerically to ~1e-12 (NOTES.md §F3); prove
-  -- from the pentagon / RW Thm 6 (the explicit R3 formula).
-  sorry
+  have hsqrt : sqrtNC N ≠ 0 := by
+    have h1 : Real.sqrt (N : ℝ) ≠ 0 :=
+      ne_of_gt (Real.sqrt_pos.mpr (by exact_mod_cast NeZero.pos N))
+    show ((Real.sqrt (N : ℝ) : ℂ)) ≠ 0
+    exact_mod_cast h1
+  have hN0 : (N : ℂ) ≠ 0 :=
+    Nat.cast_ne_zero.mpr (Nat.pos_iff_ne_zero.mp (NeZero.pos N))
+  have hNsq : sqrtNC N * sqrtNC N = (N : ℂ) := by
+    show ((Real.sqrt (N : ℝ) : ℂ)) * ((Real.sqrt (N : ℝ) : ℂ)) = (N : ℂ)
+    rw [← Complex.ofReal_mul, Real.mul_self_sqrt (Nat.cast_nonneg N)]
+    exact Complex.ofReal_natCast N
+  have hs2 : sqrtNC N ^ 2 = (N : ℂ) := by rw [sq, hNsq]
+  have hE0 : E 0 ^ 2 = sqrtNC N * E 0 + 1 := hE.2.2.2
+  have hpair := hE.2.2.1
+  -- The `E`-sum, by the eigen-condition at `0` (needs `m 0 = 1`).
+  have hsumE0 : (∑ x, E x) = sqrtNC N * lam * E 0 := by
+    have h1 : fourierMinus N a E 0 = (1 / sqrtNC N) * ∑ x, E x := by
+      show (1 / sqrtNC N) * ∑ x, E x * b N a x (-0) = (1 / sqrtNC N) * ∑ x, E x
+      congr 1
+      exact Finset.sum_congr rfl (fun x _ => by rw [neg_zero, b_zero_right, mul_one])
+    have h2 := hE.1 0
+    rw [h1, hm0] at h2
+    calc (∑ x, E x) = sqrtNC N * ((1 / sqrtNC N) * ∑ x, E x) := by
+            rw [← mul_assoc, mul_one_div_cancel hsqrt, one_mul]
+        _ = sqrtNC N * (lam * E 0) := by rw [h2]; ring
+        _ = sqrtNC N * lam * E 0 := by ring
+  -- The eigen-sum, as in `kMatrix_pow_four`.
+  have hsum_bE : ∀ x : ZMod N,
+      (∑ y, E y * b N a y x) = sqrtNC N * lam * m (-x) * E (-x) := by
+    intro x
+    have h1 : fourierMinus N a E (-x)
+        = (1 / sqrtNC N) * ∑ y, E y * b N a y x := by
+      show (1 / sqrtNC N) * ∑ y, E y * b N a y (-(-x)) = _
+      rw [neg_neg]
+    have h2 := hE.1 (-x)
+    rw [h1] at h2
+    calc (∑ y, E y * b N a y x)
+        = sqrtNC N * ((1 / sqrtNC N) * ∑ y, E y * b N a y x) := by
+          rw [← mul_assoc, mul_one_div_cancel hsqrt, one_mul]
+      _ = sqrtNC N * (lam * m (-x) * E (-x)) := by rw [← h2]
+      _ = sqrtNC N * lam * m (-x) * E (-x) := by ring
+  -- The pairing moment sum `∑ A = N - 1 + E 0 ^ 2`.
+  have hsumA : (∑ x, E x * m (-x) * E (-x)) = (N : ℂ) - 1 + E 0 ^ 2 := by
+    have hterm0 : E 0 * m (-0) * E (-0) = E 0 ^ 2 := by
+      simp only [neg_zero, hm0]
+      ring
+    have hne : ∀ x ∈ Finset.univ.erase (0 : ZMod N),
+        E x * m (-x) * E (-x) = 1 := by
+      intro x hx
+      have hx0 : x ≠ 0 := (Finset.mem_erase.mp hx).1
+      have hp := hpair (-x) (neg_ne_zero.mpr hx0)
+      rw [neg_neg] at hp
+      linear_combination hp
+    have hsplit : (∑ x, E x * m (-x) * E (-x))
+        = E 0 * m (-0) * E (-0)
+          + ∑ x ∈ Finset.univ.erase 0, E x * m (-x) * E (-x) :=
+      (Finset.add_sum_erase Finset.univ _ (Finset.mem_univ 0)).symm
+    have hcardN : (Finset.univ.erase (0 : ZMod N)).card = N - 1 := by
+      rw [Finset.card_erase_of_mem (Finset.mem_univ 0), Finset.card_univ, ZMod.card]
+    have hcard : (∑ x ∈ Finset.univ.erase (0 : ZMod N), (1 : ℂ)) = (N : ℂ) - 1 := by
+      have h1 : ((N - 1 : ℕ) : ℂ) = (N : ℂ) - 1 := by
+        rw [Nat.cast_sub (Nat.one_le_iff_ne_zero.mpr
+          (Nat.pos_iff_ne_zero.mp (NeZero.pos N)))]
+        simp
+      rw [Finset.sum_const, hcardN, nsmul_eq_mul, mul_one]
+      exact h1
+    calc (∑ x, E x * m (-x) * E (-x))
+        = E 0 * m (-0) * E (-0)
+            + ∑ x ∈ Finset.univ.erase 0, E x * m (-x) * E (-x) := hsplit
+      _ = E 0 ^ 2 + ∑ x ∈ Finset.univ.erase (0 : ZMod N), (1 : ℂ) := by
+          rw [hterm0, Finset.sum_congr rfl hne]
+      _ = E 0 ^ 2 + ((N : ℂ) - 1) := by rw [hcard]
+      _ = (N : ℂ) - 1 + E 0 ^ 2 := by ring
+  -- The bicharacter product in the cross part is `1`.
+  have hbprod : ∀ x y : ZMod N, b N a y x * b N a (-x) y = 1 := by
+    intro x y
+    rw [b_symm N a (-x) y, b_add_right N a y x (-x), add_neg_cancel, b_zero_right]
+  have hb0 : ∀ x : ZMod N, b N a 0 x = 1 := by
+    intro x
+    rw [b_symm N a 0 x]
+    exact b_zero_right N a x
+  have hkxy : ∀ x y : ZMod N,
+      (kMatrix N a E) x y = E x * (1 / sqrtNC N) * b N a y x := by
+    intro x y
+    rfl
+  -- `E 0 ^ 4` and the two `E 0 ^ 2` rewrites used in the final algebra.
+  have he4 : E 0 ^ 4 = ((N : ℂ) + 2) * sqrtNC N * E 0 + ((N : ℂ) + 1) := by
+    calc E 0 ^ 4 = (E 0 ^ 2) ^ 2 := by ring
+      _ = (sqrtNC N * E 0 + 1) ^ 2 := by rw [hE0]
+      _ = sqrtNC N ^ 2 * (E 0 ^ 2) + 2 * sqrtNC N * E 0 + 1 := by ring
+      _ = (N : ℂ) * (sqrtNC N * E 0 + 1) + 2 * sqrtNC N * E 0 + 1 := by
+          rw [hs2, hE0]
+      _ = ((N : ℂ) + 2) * sqrtNC N * E 0 + ((N : ℂ) + 1) := by ring
+  have he2m1 : E 0 ^ 2 - 1 = sqrtNC N * E 0 := by rw [hE0]; ring
+  have hN1e4 : (N : ℂ) - 1 + E 0 ^ 4
+      = 2 * (N : ℂ) + ((N : ℂ) + 2) * sqrtNC N * E 0 := by rw [he4]; ring
+  have hsumA2 : (N : ℂ) - 1 + E 0 ^ 2 = (N : ℂ) + sqrtNC N * E 0 := by
+    rw [hE0]; ring
+  -- Trace as a double sum over `K * K^4`.
+  have hpow5 : (kMatrix N a E) ^ 5 = (kMatrix N a E) * (kMatrix N a E) ^ 4 :=
+    pow_succ' _ _
+  have htrace : Matrix.trace ((kMatrix N a E) ^ 5)
+      = ∑ x, ∑ y, (kMatrix N a E) x y * ((kMatrix N a E) ^ 4) y x := by
+    rw [hpow5]
+    simp only [Matrix.trace, Matrix.diag_apply, Matrix.mul_apply]
+  -- `T₁`: the `δ_{y,0}` part.
+  have hT1 : (∑ x, ∑ y, (kMatrix N a E) x y *
+        (-lam * E 0 ^ 3 * (if y = 0 then (1 : ℂ) else 0)))
+      = -lam ^ 2 * E 0 ^ 4 := by
+    have hinner : ∀ x : ZMod N,
+        (∑ y, (kMatrix N a E) x y * (-lam * E 0 ^ 3 * (if y = 0 then (1 : ℂ) else 0)))
+          = E x * (1 / sqrtNC N) * (-lam * E 0 ^ 3) := by
+      intro x
+      rw [Finset.sum_eq_single 0]
+      · rw [ite_eq_left rfl, mul_one, hkxy, hb0]
+        ring
+      · intro y _ hy
+        simp [hy]
+      · simp
+    have hfactor : (∑ x, E x * (1 / sqrtNC N) * (-lam * E 0 ^ 3))
+        = (1 / sqrtNC N) * (-lam * E 0 ^ 3) * (∑ x, E x) := by
+      rw [Finset.mul_sum]
+      refine Finset.sum_congr rfl (fun x _ => ?_)
+      ring
+    calc (∑ x, ∑ y, (kMatrix N a E) x y *
+          (-lam * E 0 ^ 3 * (if y = 0 then (1 : ℂ) else 0)))
+        = ∑ x, E x * (1 / sqrtNC N) * (-lam * E 0 ^ 3) := by
+          exact Finset.sum_congr rfl (fun x _ => hinner x)
+      _ = (1 / sqrtNC N) * (-lam * E 0 ^ 3) * (∑ x, E x) := hfactor
+      _ = (1 / sqrtNC N) * (-lam * E 0 ^ 3) * (sqrtNC N * lam * E 0) := by
+          rw [hsumE0]
+      _ = -lam ^ 2 * E 0 ^ 4 := by
+          have e1 : (1 / sqrtNC N) * (-lam * E 0 ^ 3) * (sqrtNC N * lam * E 0)
+              = ((1 / sqrtNC N) * sqrtNC N) * (-lam ^ 2 * E 0 ^ 4) := by ring
+          rw [e1, one_div_mul_cancel hsqrt, one_mul]
+  -- The inner `y`-sum in `T₂`: `∑ y, b y x * E y * A(y)`.
+  have hW : ∀ x : ZMod N,
+      (∑ y, b N a y x * (E y * (E y * m (-y) * E (-y))))
+        = sqrtNC N * lam * m (-x) * E (-x) + E 0 * (E 0 ^ 2 - 1) := by
+    intro x
+    have hsplit : (∑ y, b N a y x * (E y * (E y * m (-y) * E (-y))))
+        = b N a 0 x * (E 0 * (E 0 * m (-0) * E (-0)))
+          + ∑ y ∈ Finset.univ.erase 0,
+              b N a y x * (E y * (E y * m (-y) * E (-y))) :=
+      (Finset.add_sum_erase Finset.univ _ (Finset.mem_univ 0)).symm
+    have hterm0 : b N a 0 x * (E 0 * (E 0 * m (-0) * E (-0))) = E 0 * E 0 ^ 2 := by
+      rw [hb0, neg_zero, hm0]
+      ring
+    have hne : ∀ y ∈ Finset.univ.erase (0 : ZMod N),
+        b N a y x * (E y * (E y * m (-y) * E (-y))) = b N a y x * E y := by
+      intro y hy
+      have hy0 : y ≠ 0 := (Finset.mem_erase.mp hy).1
+      have hp := hpair (-y) (neg_ne_zero.mpr hy0)
+      rw [neg_neg] at hp
+      have h1 : E y * m (-y) * E (-y) = 1 := by linear_combination hp
+      calc b N a y x * (E y * (E y * m (-y) * E (-y)))
+          = b N a y x * ((E y * m (-y) * E (-y)) * E y) := by ring
+        _ = b N a y x * E y := by rw [h1, one_mul]
+    have herase : (∑ y ∈ Finset.univ.erase 0, b N a y x * E y)
+        = (∑ y, b N a y x * E y) - b N a 0 x * E 0 := by
+      have h := Finset.add_sum_erase Finset.univ (fun y => b N a y x * E y)
+        (Finset.mem_univ 0)
+      rw [← h, add_sub_cancel_left]
+    have hsum : (∑ y, b N a y x * E y) = sqrtNC N * lam * m (-x) * E (-x) := by
+      rw [← hsum_bE x]
+      exact Finset.sum_congr rfl (fun y _ => by rw [mul_comm])
+    rw [hsplit, hterm0, Finset.sum_congr rfl hne, herase, hb0, hsum]
+    ring
+  -- `T₂`: the middle part.
+  have hT2inner : ∀ x : ZMod N,
+      (∑ y, (kMatrix N a E) x y *
+        ((lam / (N : ℂ)) * (E 0 ^ 2 - 1) * E y ^ 2 * m (-y) * E (-y)))
+        = (lam / (N : ℂ)) * (E 0 ^ 2 - 1) * (1 / sqrtNC N) * E x *
+            (sqrtNC N * lam * m (-x) * E (-x) + E 0 * (E 0 ^ 2 - 1)) := by
+    intro x
+    have hfactor : (∑ y, (kMatrix N a E) x y *
+          ((lam / (N : ℂ)) * (E 0 ^ 2 - 1) * E y ^ 2 * m (-y) * E (-y)))
+        = (lam / (N : ℂ)) * (E 0 ^ 2 - 1) * (1 / sqrtNC N) * E x *
+            (∑ y, b N a y x * (E y * (E y * m (-y) * E (-y)))) := by
+      rw [Finset.mul_sum]
+      refine Finset.sum_congr rfl (fun y _ => ?_)
+      rw [hkxy]
+      ring
+    rw [hfactor, hW x]
+  have hT2 : (∑ x, ∑ y, (kMatrix N a E) x y *
+        ((lam / (N : ℂ)) * (E 0 ^ 2 - 1) * E y ^ 2 * m (-y) * E (-y)))
+      = (lam ^ 2 / (N : ℂ)) * (E 0 ^ 2 - 1) * ((N : ℂ) - 1 + E 0 ^ 4) := by
+    have hsumx : (∑ x, E x * (sqrtNC N * lam * m (-x) * E (-x)
+          + E 0 * (E 0 ^ 2 - 1)))
+        = sqrtNC N * lam * ((N : ℂ) - 1 + E 0 ^ 4) := by
+      have e1 : (∑ x, E x * (sqrtNC N * lam * m (-x) * E (-x)
+            + E 0 * (E 0 ^ 2 - 1)))
+          = sqrtNC N * lam * (∑ x, E x * m (-x) * E (-x))
+            + E 0 * (E 0 ^ 2 - 1) * (∑ x, E x) := by
+        calc (∑ x, E x * (sqrtNC N * lam * m (-x) * E (-x)
+              + E 0 * (E 0 ^ 2 - 1)))
+            = ∑ x, (sqrtNC N * lam * (E x * m (-x) * E (-x))
+                + E 0 * (E 0 ^ 2 - 1) * E x) :=
+              Finset.sum_congr rfl (fun x _ => by ring)
+          _ = (∑ x, sqrtNC N * lam * (E x * m (-x) * E (-x)))
+                + (∑ x, E 0 * (E 0 ^ 2 - 1) * E x) := Finset.sum_add_distrib
+          _ = sqrtNC N * lam * (∑ x, E x * m (-x) * E (-x))
+                + E 0 * (E 0 ^ 2 - 1) * (∑ x, E x) := by
+              rw [← Finset.mul_sum, ← Finset.mul_sum]
+      rw [e1, hsumA, hsumE0]
+      ring
+    calc (∑ x, ∑ y, (kMatrix N a E) x y *
+          ((lam / (N : ℂ)) * (E 0 ^ 2 - 1) * E y ^ 2 * m (-y) * E (-y)))
+        = ∑ x, (lam / (N : ℂ)) * (E 0 ^ 2 - 1) * (1 / sqrtNC N) * E x *
+            (sqrtNC N * lam * m (-x) * E (-x) + E 0 * (E 0 ^ 2 - 1)) :=
+          Finset.sum_congr rfl (fun x _ => hT2inner x)
+      _ = (lam / (N : ℂ)) * (E 0 ^ 2 - 1) * (1 / sqrtNC N) *
+            (∑ x, E x * (sqrtNC N * lam * m (-x) * E (-x)
+              + E 0 * (E 0 ^ 2 - 1))) := by
+          rw [Finset.mul_sum]
+          exact Finset.sum_congr rfl (fun x _ => by ring)
+      _ = (lam / (N : ℂ)) * (E 0 ^ 2 - 1) * (1 / sqrtNC N) *
+            (sqrtNC N * lam * ((N : ℂ) - 1 + E 0 ^ 4)) := by rw [hsumx]
+      _ = (lam ^ 2 / (N : ℂ)) * (E 0 ^ 2 - 1) * ((N : ℂ) - 1 + E 0 ^ 4) := by
+          have e2 : (lam / (N : ℂ)) * (E 0 ^ 2 - 1) * (1 / sqrtNC N) *
+                (sqrtNC N * lam * ((N : ℂ) - 1 + E 0 ^ 4))
+              = ((1 / sqrtNC N) * sqrtNC N) *
+                ((lam ^ 2 / (N : ℂ)) * (E 0 ^ 2 - 1) * ((N : ℂ) - 1 + E 0 ^ 4)) := by
+            ring
+          rw [e2, one_div_mul_cancel hsqrt, one_mul]
+  -- `T₃`: the cross part, factoring as `(∑ A) ^ 2`.
+  have hT3inner : ∀ x : ZMod N,
+      (∑ y, (kMatrix N a E) x y *
+        ((lam ^ 2 / sqrtNC N) * E y * m (-y) * E (-y) * b N a (-x) y
+          * E (-x) * m (-x)))
+        = (lam ^ 2 / sqrtNC N) * (1 / sqrtNC N) * (E x * m (-x) * E (-x)) *
+            (∑ y, E y * m (-y) * E (-y)) := by
+    intro x
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl (fun y _ => ?_)
+    rw [hkxy]
+    linear_combination (E x * (1 / sqrtNC N) * (lam ^ 2 / sqrtNC N) * E y * m (-y)
+      * E (-y) * E (-x) * m (-x)) * hbprod x y
+  have hT3 : (∑ x, ∑ y, (kMatrix N a E) x y *
+        ((lam ^ 2 / sqrtNC N) * E y * m (-y) * E (-y) * b N a (-x) y
+          * E (-x) * m (-x)))
+      = (lam ^ 2 / (N : ℂ)) * ((N : ℂ) - 1 + E 0 ^ 2) ^ 2 := by
+    have e1 : (lam ^ 2 / sqrtNC N) * (1 / sqrtNC N) = lam ^ 2 / (N : ℂ) := by
+      rw [div_mul_div_comm, mul_one, hNsq]
+    calc (∑ x, ∑ y, (kMatrix N a E) x y *
+          ((lam ^ 2 / sqrtNC N) * E y * m (-y) * E (-y) * b N a (-x) y
+            * E (-x) * m (-x)))
+        = ∑ x, (lam ^ 2 / sqrtNC N) * (1 / sqrtNC N) * (E x * m (-x) * E (-x)) *
+            (∑ y, E y * m (-y) * E (-y)) :=
+          Finset.sum_congr rfl (fun x _ => hT3inner x)
+      _ = (lam ^ 2 / sqrtNC N) * (1 / sqrtNC N) *
+            (∑ y, E y * m (-y) * E (-y)) * (∑ x, E x * m (-x) * E (-x)) := by
+          rw [Finset.mul_sum]
+          exact Finset.sum_congr rfl (fun x _ => by ring)
+      _ = (lam ^ 2 / sqrtNC N) * (1 / sqrtNC N) *
+            ((N : ℂ) - 1 + E 0 ^ 2) * ((N : ℂ) - 1 + E 0 ^ 2) := by rw [hsumA]
+      _ = (lam ^ 2 / (N : ℂ)) * ((N : ℂ) - 1 + E 0 ^ 2) ^ 2 := by rw [e1]; ring
+  -- Split the trace into the three pieces.
+  have hsplit : (∑ x, ∑ y, (kMatrix N a E) x y * ((kMatrix N a E) ^ 4) y x)
+      = (∑ x, ∑ y, (kMatrix N a E) x y *
+          (-lam * E 0 ^ 3 * (if y = 0 then (1 : ℂ) else 0)))
+        + (∑ x, ∑ y, (kMatrix N a E) x y *
+          ((lam / (N : ℂ)) * (E 0 ^ 2 - 1) * E y ^ 2 * m (-y) * E (-y)))
+        + (∑ x, ∑ y, (kMatrix N a E) x y *
+          ((lam ^ 2 / sqrtNC N) * E y * m (-y) * E (-y) * b N a (-x) y
+            * E (-x) * m (-x))) := by
+    calc (∑ x, ∑ y, (kMatrix N a E) x y * ((kMatrix N a E) ^ 4) y x)
+        = ∑ x, ((∑ y, (kMatrix N a E) x y *
+              (-lam * E 0 ^ 3 * (if y = 0 then (1 : ℂ) else 0)))
+            + (∑ y, (kMatrix N a E) x y *
+              ((lam / (N : ℂ)) * (E 0 ^ 2 - 1) * E y ^ 2 * m (-y) * E (-y)))
+            + (∑ y, (kMatrix N a E) x y *
+              ((lam ^ 2 / sqrtNC N) * E y * m (-y) * E (-y) * b N a (-x) y
+                * E (-x) * m (-x)))) := by
+          refine Finset.sum_congr rfl (fun x _ => ?_)
+          calc (∑ y, (kMatrix N a E) x y * ((kMatrix N a E) ^ 4) y x)
+              = ∑ y, ((kMatrix N a E) x y *
+                    (-lam * E 0 ^ 3 * (if y = 0 then (1 : ℂ) else 0))
+                  + (kMatrix N a E) x y *
+                    ((lam / (N : ℂ)) * (E 0 ^ 2 - 1) * E y ^ 2 * m (-y) * E (-y))
+                  + (kMatrix N a E) x y *
+                    ((lam ^ 2 / sqrtNC N) * E y * m (-y) * E (-y)
+                      * b N a (-x) y * E (-x) * m (-x))) := by
+                refine Finset.sum_congr rfl (fun y _ => ?_)
+                rw [kMatrix_pow_four N a m lam E hE hm0 hlam hunit y x]
+                ring
+            _ = (∑ y, (kMatrix N a E) x y *
+                    (-lam * E 0 ^ 3 * (if y = 0 then (1 : ℂ) else 0)))
+                  + (∑ y, (kMatrix N a E) x y *
+                    ((lam / (N : ℂ)) * (E 0 ^ 2 - 1) * E y ^ 2 * m (-y) * E (-y)))
+                  + (∑ y, (kMatrix N a E) x y *
+                    ((lam ^ 2 / sqrtNC N) * E y * m (-y) * E (-y)
+                      * b N a (-x) y * E (-x) * m (-x))) := by
+                simp only [Finset.sum_add_distrib]
+      _ = (∑ x, ∑ y, (kMatrix N a E) x y *
+              (-lam * E 0 ^ 3 * (if y = 0 then (1 : ℂ) else 0)))
+            + (∑ x, ∑ y, (kMatrix N a E) x y *
+              ((lam / (N : ℂ)) * (E 0 ^ 2 - 1) * E y ^ 2 * m (-y) * E (-y)))
+            + (∑ x, ∑ y, (kMatrix N a E) x y *
+              ((lam ^ 2 / sqrtNC N) * E y * m (-y) * E (-y) * b N a (-x) y
+                * E (-x) * m (-x))) := by
+          simp only [Finset.sum_add_distrib]
+  -- Assemble and do the final algebra.
+  rw [htrace, hsplit, hT1, hT2, hT3]
+  have hT2' : (lam ^ 2 / (N : ℂ)) * (E 0 ^ 2 - 1) * ((N : ℂ) - 1 + E 0 ^ 4)
+      = lam ^ 2 * (2 * sqrtNC N * E 0 + ((N : ℂ) + 2) * E 0 ^ 2) := by
+    rw [he2m1, hN1e4, div_mul_eq_mul_div, div_mul_eq_mul_div, div_eq_iff hN0]
+    linear_combination lam ^ 2 * ((N : ℂ) + 2) * E 0 ^ 2 * hs2
+  have hT3' : (lam ^ 2 / (N : ℂ)) * ((N : ℂ) - 1 + E 0 ^ 2) ^ 2
+      = lam ^ 2 * ((N : ℂ) + 3 * sqrtNC N * E 0 + 1) := by
+    rw [hsumA2, div_mul_eq_mul_div, div_eq_iff hN0]
+    linear_combination lam ^ 2 * E 0 ^ 2 * hs2 + lam ^ 2 * (N : ℂ) * hE0
+  rw [hT2', hT3', he4]
+  linear_combination lam ^ 2 * (N : ℂ) * hE0
 
 end ZaunerRouteANegatives
 
