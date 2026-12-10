@@ -170,18 +170,25 @@ theorem er7OthersWinTwoRounds :
 /-- c(ER(7)) = 5: lower bound three ways (second-order bound (7+3)/2 = 5;
     H₄ robber strategy; retrograde solver, k = 4 LOSE); upper bound by
     the explicit 5-cop placement (4, 28, 31, 41, 44), winning from all
-    57 starts in ≤ 2 rounds. -/
+    57 starts in ≤ 2 rounds.
+    REPAIR (Wave 22, 2026-12-10; same pattern as Wave 14 on CopER11):
+    restated with the `hWinImplies` hypothesis — the game-framework
+    link "the 5-cop strategy wins from every start ⟹ c(ER(7)) ≤ 5"
+    that `er7UpperBound` already takes. The restated version is proved
+    by assembling the lower bound (`hSecondOrder` + `er7_robberBound`)
+    with `er7UpperBound`. `hH4` and `hSolver` remain hypotheses here
+    (independent lower-bound arguments) and sorry-lemmas above;
+    closing them still needs the ER(7) game framework. -/
 theorem copNumberER7
     (hSecondOrder : robberBoundBPrime 7 ≤ copNumberER 7)
     (hH4 : er7H4RobberStrategy)
     (hSolver : er7RetrogradeK4Lose)
     (hPlacement : ∀ r : ℕ, r ∈ er7Placement → er7CaughtAtPlacement r)
-    (hOthers : ∀ r : ℕ, r < 57 → r ∉ er7Placement → er7WonTwoRounds r) :
+    (hOthers : ∀ r : ℕ, r < 57 → r ∉ er7Placement → er7WonTwoRounds r)
+    (hWinImplies : (∀ r : ℕ, r < 57 → er7CaughtAtPlacement r ∨ er7WonTwoRounds r) →
+      copNumberER 7 ≤ 5) :
     copNumberER 7 = 5 := by
-  sorry -- TODO (step 2): lower bound is 5 via `hSecondOrder` +
-        -- `er7_robberBound` (proved above); `hH4` and `hSolver` are the
-        -- two further independent lower-bound arguments. The remaining
-        -- step is the game-framework link "the 5-cop strategy wins from
-        -- every start ⟹ c(ER(7)) ≤ 5", which needs the cop-number game
-        -- definitions (first missing framework, see header); the
-        -- strategy facts themselves are the sorry-lemmas above.
+  have hLower : 5 ≤ copNumberER 7 := by
+    rw [er7_robberBound] at hSecondOrder
+    exact hSecondOrder
+  exact le_antisymm (er7UpperBound hPlacement hOthers hWinImplies) hLower

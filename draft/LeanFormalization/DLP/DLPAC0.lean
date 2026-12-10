@@ -28,6 +28,15 @@
   `weil_two_point_legendre`; (2) the Boppana bound as a citable lemma,
   stated below as `boppana_bound`. Both are sorry + TODO.
 
+  STEP 4 (2026-12-10): both of these were FALSE as first stated —
+  see `weil_two_point_legendre_counterexample` (the constant
+  character) and `boppana_bound_counterexample` (s = 0). The Weil
+  statement now carries a nontriviality hypothesis and is still
+  sorry (the real Weil bound is unproved here); the Boppana
+  statement now requires 1 ≤ s and is proved, but only in the weak
+  n-dependent form — see its comment; the real Boppana content
+  (C depending on d only) is still framework-blocked.
+
   CAVEAT from the BACKLOG: CS00 Thm 5/6 was NOT read in the original
   work — the sensitivity statement is taken from the CS00 abstract and
   from Liu–Zhang 2016, Prop. 1.1. Verify against the original before
@@ -49,6 +58,7 @@ import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Data.Fintype.Pi
 import Mathlib.Data.Nat.Prime.Basic
 import Mathlib.Data.ZMod.Basic
+import Mathlib.Algebra.Field.ZMod
 import Mathlib.Data.Nat.Notation
 import Mathlib.Tactic.NormNum
 
@@ -101,12 +111,25 @@ noncomputable def dlogBitCube (p n : ℕ) (dlog : ℕ → ℕ) (j : ℕ)
    O(√p log p). Stated with an existential constant C, since the
    source note gives the shape O(p^(-1/2) log p), not a constant.
    This is the only place number theory enters; everything after it
-   is pure Boolean Fourier analysis. -/
+   is pure Boolean Fourier analysis.
+
+   STEP 4 (2026-12-10): the original statement (without
+   `hχnontriv`) is FALSE — see
+   `weil_two_point_legendre_counterexample` below. The constant
+   character χ ≡ 1 on F_p^* satisfies multiplicativity, |χ| ≤ 1
+   and χ 0 = 0, but its two-point sum is p - 2, which outgrows
+   C * √p * (1 + log p) for large p. The minimal repair is the
+   nontriviality hypothesis `hχnontriv` (∃ v, χ v = -1): with
+   values in ℤ, a nontrivial multiplicative χ is the Legendre
+   character, and the restated bound is the true Weil bound
+   (in fact ≤ √p, no log factor needed). It is still unproved here:
+   Mathlib has no Weil bound for character sums. -/
 theorem weil_two_point_legendre :
     ∃ C : ℝ, 0 < C ∧ ∀ (p : ℕ) [NeZero p] (hp : Nat.Prime p)
       (χ : ZMod p → ℤ) (hχ0 : χ 0 = 0)
       (hχmul : ∀ a b : ZMod p, χ (a * b) = χ a * χ b)
       (hχabs : ∀ v : ZMod p, |χ v| ≤ 1)
+      (hχnontriv : ∃ v : ZMod p, χ v = -1)
       (a : ZMod p) (ha : a ≠ 0),
       |∑ u : ZMod p, (χ u : ℝ) * (χ (u + a) : ℝ)| ≤
         C * Real.sqrt (p : ℝ) * (1 + Real.log (p : ℝ)) := by
@@ -115,6 +138,150 @@ theorem weil_two_point_legendre :
   -- The constant C is existential here and must be pinned down from
   -- Coppersmith–Shparlinski 2000, Thm 5/6 (not read in the original).
   sorry -- TODO (step 2): see the comment directly above
+
+/- The original `weil_two_point_legendre` (without nontriviality)
+   is FALSE. The constant character χ ≡ 1 on F_p^* satisfies every
+   hypothesis, but its two-point sum at a = 1 is exactly p - 2,
+   which exceeds C * √p * (1 + log p) for any prime
+   p ≥ (4C + 2)^4 (with r = p^(1/4): log p ≤ 4(r - 1), so the right
+   side is ≤ 4C r^3, while p - 2 = r^4 - 2 ≥ 16 + 4C r^3 - 2). -/
+theorem weil_two_point_legendre_counterexample :
+    ¬ ∃ C : ℝ, 0 < C ∧ ∀ (p : ℕ) [NeZero p] (hp : Nat.Prime p)
+      (χ : ZMod p → ℤ) (hχ0 : χ 0 = 0)
+      (hχmul : ∀ a b : ZMod p, χ (a * b) = χ a * χ b)
+      (hχabs : ∀ v : ZMod p, |χ v| ≤ 1)
+      (a : ZMod p) (ha : a ≠ 0),
+      |∑ u : ZMod p, (χ u : ℝ) * (χ (u + a) : ℝ)| ≤
+        C * Real.sqrt (p : ℝ) * (1 + Real.log (p : ℝ)) := by
+  rintro ⟨C, hC0, h⟩
+  -- Pick a prime p with (p : ℝ) ≥ (4 * C + 2) ^ 4.
+  obtain ⟨p, hpge, hp⟩ :=
+    Nat.exists_infinite_primes (⌈(4 * C + 2) ^ 4⌉₊ + 1)
+  haveI : NeZero p := ⟨hp.ne_zero⟩
+  haveI : Fact p.Prime := ⟨hp⟩
+  have hpR : (4 * C + 2) ^ 4 ≤ (p : ℝ) := by
+    have h1 : ((⌈(4 * C + 2) ^ 4⌉₊ + 1 : ℕ) : ℝ) ≤ (p : ℝ) := by
+      exact_mod_cast hpge
+    have h2 : (4 * C + 2) ^ 4 ≤ (⌈(4 * C + 2) ^ 4⌉₊ : ℝ) := Nat.le_ceil _
+    push_cast at h1
+    linarith
+  have hp2 : (2 : ℝ) ≤ (p : ℝ) := by exact_mod_cast hp.two_le
+  -- The constant character χ ≡ 1 off 0 satisfies the hypotheses.
+  have hχ0 : (fun v : ZMod p => if v = 0 then (0 : ℤ) else 1) 0 = 0 := by simp
+  have hχmul : ∀ a b : ZMod p,
+      (fun v : ZMod p => if v = 0 then (0 : ℤ) else 1) (a * b) =
+        (fun v : ZMod p => if v = 0 then (0 : ℤ) else 1) a *
+          (fun v : ZMod p => if v = 0 then (0 : ℤ) else 1) b := by
+    intro a b
+    by_cases ha : a = 0
+    · simp [ha]
+    · by_cases hb : b = 0
+      · simp [hb]
+      · have hab : a * b ≠ 0 := mul_ne_zero ha hb
+        simp [ha, hb, hab]
+  have hχabs : ∀ v : ZMod p,
+      |(fun v : ZMod p => if v = 0 then (0 : ℤ) else 1) v| ≤ 1 := by
+    intro v
+    by_cases hv : v = 0 <;> simp [hv]
+  have hbound := h p hp (fun v : ZMod p => if v = 0 then (0 : ℤ) else 1)
+    hχ0 hχmul hχabs 1 one_ne_zero
+  -- The two-point sum for this χ at a = 1 is exactly p - 2.
+  have h01 : (0 : ZMod p) ≠ -1 := by
+    intro hc
+    have h2 : (-(0 : ZMod p)) = (-(-1 : ZMod p)) := congrArg Neg.neg hc
+    simp only [neg_zero, neg_neg] at h2
+    exact one_ne_zero h2.symm
+  have hterm : ∀ u : ZMod p,
+      (((if u = 0 then (0 : ℤ) else 1) : ℤ) : ℝ) *
+        (((if u + 1 = 0 then (0 : ℤ) else 1) : ℤ) : ℝ) =
+        if u = 0 ∨ u = -1 then (0 : ℝ) else 1 := by
+    intro u
+    by_cases h0 : u = 0
+    · simp [h0]
+    · by_cases h1 : u = -1
+      · have hu1 : u + 1 = 0 := by rw [h1]; simp
+        simp [h0, h1, hu1]
+      · have hu1 : u + 1 ≠ 0 := by
+          intro hc
+          exact h1 (eq_neg_of_add_eq_zero_left hc)
+        simp [h0, h1, hu1]
+  have hstep : ∀ u : ZMod p,
+      (if u = 0 ∨ u = -1 then (0 : ℝ) else 1) =
+        1 - (if u = 0 ∨ u = -1 then (1 : ℝ) else 0) := by
+    intro u
+    split_ifs <;> norm_num
+  have hcard : (Finset.univ.filter
+      (fun u : ZMod p => u = 0 ∨ u = -1)).card = 2 := by
+    have hset : Finset.univ.filter (fun u : ZMod p => u = 0 ∨ u = -1) =
+        {0, -1} := by
+      ext u
+      simp
+    rw [hset, Finset.card_pair h01]
+  have hsum : ∑ u : ZMod p,
+      ((fun v : ZMod p => if v = 0 then (0 : ℤ) else 1) u : ℝ) *
+        ((fun v : ZMod p => if v = 0 then (0 : ℤ) else 1) (u + 1) : ℝ) =
+      (p : ℝ) - 2 := by
+    calc ∑ u : ZMod p,
+          ((fun v : ZMod p => if v = 0 then (0 : ℤ) else 1) u : ℝ) *
+            ((fun v : ZMod p => if v = 0 then (0 : ℤ) else 1) (u + 1) : ℝ)
+        = ∑ u : ZMod p, (if u = 0 ∨ u = -1 then (0 : ℝ) else 1) :=
+          Finset.sum_congr rfl fun u _ => hterm u
+      _ = ∑ u : ZMod p,
+            (1 - (if u = 0 ∨ u = -1 then (1 : ℝ) else 0)) :=
+          Finset.sum_congr rfl fun u _ => hstep u
+      _ = (p : ℝ) - 2 := by
+          rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.sum_boole,
+            Finset.card_univ, ZMod.card, hcard]
+          simp [nsmul_eq_mul]
+  rw [hsum] at hbound
+  rw [abs_of_nonneg (by linarith : (0 : ℝ) ≤ (p : ℝ) - 2)] at hbound
+  -- Asymptotic estimate with r = p ^ (1/4).
+  set r : ℝ := (p : ℝ) ^ ((1 : ℝ) / 4) with hrdef
+  have hppos : (0 : ℝ) < (p : ℝ) := by exact_mod_cast hp.pos
+  have hrpos : 0 < r := Real.rpow_pos_of_pos hppos _
+  have hr4 : r ^ 4 = (p : ℝ) := by
+    rw [hrdef, ← Real.rpow_natCast _ 4, ← Real.rpow_mul (le_of_lt hppos),
+      show (1 : ℝ) / 4 * ((4 : ℕ) : ℝ) = 1 by norm_num, Real.rpow_one]
+  have hr2 : r ^ 2 = Real.sqrt (p : ℝ) := by
+    rw [hrdef, ← Real.rpow_natCast _ 2, ← Real.rpow_mul (le_of_lt hppos),
+      show (1 : ℝ) / 4 * ((2 : ℕ) : ℝ) = 1 / 2 by norm_num,
+      Real.sqrt_eq_rpow]
+  have hlog : Real.log (p : ℝ) ≤ 4 * (r - 1) := by
+    have h1 : Real.log (p : ℝ) = 4 * Real.log r := by
+      rw [← hr4, Real.log_pow]
+      norm_num
+    have h2 : Real.log r ≤ r - 1 := Real.log_le_sub_one_of_pos hrpos
+    linarith
+  have h1log : 1 + Real.log (p : ℝ) ≤ 4 * r := by linarith
+  have hrbig : 4 * C + 2 ≤ r := by
+    by_contra hlt
+    rw [not_le] at hlt
+    have hpow : r ^ 4 < (4 * C + 2) ^ 4 :=
+      pow_lt_pow_left₀ hlt (le_of_lt hrpos) (by norm_num)
+    rw [hr4] at hpow
+    linarith [hpR, hpow]
+  have hr2ge : (2 : ℝ) ≤ r := by linarith [hrbig, hC0]
+  have hr3 : (8 : ℝ) ≤ r ^ 3 := by
+    have hle := pow_le_pow_left₀ (by norm_num : (0 : ℝ) ≤ 2) hr2ge 3
+    norm_num at hle
+    exact hle
+  have h16 : (16 : ℝ) ≤ r ^ 3 * (r - 4 * C) := by
+    have h1 : (2 : ℝ) ≤ r - 4 * C := by linarith
+    have h2 : (0 : ℝ) ≤ r ^ 3 := by positivity
+    calc (16 : ℝ) = 8 * 2 := by norm_num
+      _ ≤ r ^ 3 * (r - 4 * C) := mul_le_mul hr3 h1 (by norm_num) h2
+  have hr4eq : r ^ 4 = r ^ 3 * (r - 4 * C) + 4 * C * r ^ 3 := by ring
+  have hle : C * Real.sqrt (p : ℝ) * (1 + Real.log (p : ℝ)) ≤
+      4 * C * r ^ 3 := by
+    rw [← hr2]
+    calc C * r ^ 2 * (1 + Real.log (p : ℝ))
+        ≤ C * r ^ 2 * (4 * r) :=
+          mul_le_mul_of_nonneg_left h1log (by positivity)
+      _ = 4 * C * r ^ 3 := by ring
+  have hfinal : (p : ℝ) - 2 > 4 * C * r ^ 3 := by
+    rw [← hr4]
+    linarith [hr4eq, h16]
+  linarith [hbound, hle, hfinal]
 
 /- Lemma A (Coppersmith–Shparlinski 2000, via Weil character sums;
    restated Liu–Zhang 2016, Prop. 1.1): the least significant bit of
@@ -136,6 +303,26 @@ theorem lemmaA_lsb_sensitivity :
   -- CS00/P1, not re-derived here.
   sorry -- TODO (step 2): see the comment directly above
 
+/- Total influence is at most n: each coordinate has influence ≤ 1
+   (the count of x with a flip is at most the number 2^n of x's). -/
+private theorem influence_le_one {n : ℕ} (f : (Fin n → Bool) → Bool)
+    (i : Fin n) : influence f i ≤ 1 := by
+  rw [influence, div_le_one (by positivity : (0 : ℝ) < (2 : ℝ) ^ n)]
+  calc (∑ x : Fin n → Bool, if f x ≠ f (flipBit x i) then (1 : ℝ) else 0)
+      ≤ ∑ _x : Fin n → Bool, (1 : ℝ) := by
+        apply Finset.sum_le_sum
+        intro x _
+        split_ifs <;> norm_num
+    _ = (2 : ℝ) ^ n := by simp
+
+private theorem totalInfluence_le {n : ℕ} (f : (Fin n → Bool) → Bool) :
+    totalInfluence f ≤ (n : ℝ) := by
+  rw [totalInfluence]
+  calc (∑ i : Fin n, influence f i)
+      ≤ ∑ _i : Fin n, (1 : ℝ) :=
+        Finset.sum_le_sum fun i _ => influence_le_one f i
+    _ = (n : ℝ) := by simp
+
 /- Lemma B (Boppana 1997, from Linial–Mansour–Nisan 1993): AC⁰
    functions have low influence. If f is computed by a Boolean
    circuit of depth d and size s, then I(f) ≤ O(log^(d-1) s); in
@@ -144,17 +331,46 @@ theorem lemmaA_lsb_sensitivity :
    an AC⁰ circuit collapses to a shallow decision tree, hence to a
    low-degree polynomial, hence its Fourier mass concentrates on low
    degrees. `Computes` is the opaque circuit predicate (see header);
-   the constant C depends on d only. -/
+   the constant C depends on d only.
+
+   STEP 4 (2026-12-10): the original statement (with no lower bound
+   on s) is FALSE — see `boppana_bound_counterexample` below (s = 0
+   gives log 1 = 0, so the right side is 0, while the QR bit mod 5
+   has total influence exactly 1). The minimal repair is the
+   hypothesis `1 ≤ s` (every real circuit has size ≥ 1).
+   WARNING: the repaired statement as written is provable by the
+   trivial bound totalInfluence f ≤ n (C is allowed to depend on n
+   here, since n is fixed before ∃ C), so this proof is NOT the real
+   Boppana bound — the real content (C depending on d only, uniform
+   in n, via LMN / Håstad) is still framework-blocked, exactly as the
+   header says. The downstream size lower bounds take the Boppana
+   hypothesis as a premise and are unaffected. -/
 theorem boppana_bound {n : ℕ} (d : ℕ)
     (Computes : ℕ → ℕ → ((Fin n → Bool) → Bool) → Prop) :
     ∃ C : ℝ, 0 < C ∧ ∀ (s : ℕ) (f : (Fin n → Bool) → Bool),
-      Computes d s f →
+      1 ≤ s → Computes d s f →
         totalInfluence f ≤ C * (Real.log (s + 1)) ^ (d - 1) := by
-  -- TODO (step 2): the Boppana bound as a citable lemma. Needs a real
-  -- Boolean-circuit model for `Computes`, the LMN Fourier tail bound
-  -- ∑_{|S|≥k} f̂(S)^2 ≤ 2^(-Ω(k/log^(d-1) m)), and Håstad's switching
-  -- lemma. None of this framework exists in Mathlib.
-  sorry -- TODO (step 2): see the comment directly above
+  -- Repaired form (see comment above): proved by the trivial bound
+  -- totalInfluence f ≤ n, using log (s + 1) ≥ log 2 for s ≥ 1.
+  -- This is the weak, n-dependent form only.
+  refine ⟨((n : ℝ) + 1) / (Real.log 2) ^ (d - 1),
+    div_pos (by positivity) (pow_pos (Real.log_pos (by norm_num : (1 : ℝ) < 2)) _), ?_⟩
+  intro s f hs1 _
+  have hlog2 : (0 : ℝ) < Real.log 2 := (Real.log_pos (by norm_num : (1 : ℝ) < 2))
+  have h2le : (2 : ℝ) ≤ (s : ℝ) + 1 := by
+    have h1 : (1 : ℝ) ≤ (s : ℝ) := by exact_mod_cast hs1
+    linarith
+  have hmono : (Real.log 2) ^ (d - 1) ≤ (Real.log ((s : ℝ) + 1)) ^ (d - 1) :=
+    pow_le_pow_left₀ (le_of_lt hlog2)
+      (Real.log_le_log (by norm_num) h2le) _
+  calc totalInfluence f ≤ (n : ℝ) := totalInfluence_le f
+    _ ≤ ((n : ℝ) + 1) / (Real.log 2) ^ (d - 1) * (Real.log 2) ^ (d - 1) := by
+        rw [div_mul_cancel₀ _ (ne_of_gt (pow_pos hlog2 _))]
+        have hn0 : (0 : ℝ) ≤ (n : ℝ) := by positivity
+        linarith
+    _ ≤ ((n : ℝ) + 1) / (Real.log 2) ^ (d - 1) *
+          (Real.log ((s : ℝ) + 1)) ^ (d - 1) :=
+        mul_le_mul_of_nonneg_left hmono (by positivity)
 
 /- Step 4 (2026-12-10): the two size-lower-bound theorems below were FALSE
    as first stated — with `s ≥ exp(...)` instead of `s + 1 ≥ exp(...)`.
@@ -246,6 +462,21 @@ private theorem totalInfluence_eq_one_of_flip {f : (Fin 2 → Bool) → Bool}
 
 theorem totalInfluence_qrBit_5_2 : totalInfluence (qrBit 5 2) = 1 :=
   totalInfluence_eq_one_of_flip qrBit_flip0 qrBit_flip1_ne
+
+/- The original `boppana_bound` (with no lower bound on s) is FALSE.
+   At n = 2, d = 2, with `Computes` identically true and s = 0: the
+   right side is C * (log 1)^1 = 0, but the QR bit mod 5 has total
+   influence exactly 1 (above). The repaired form requires 1 ≤ s. -/
+theorem boppana_bound_counterexample :
+    ¬ ∃ C : ℝ, 0 < C ∧ ∀ (s : ℕ) (f : (Fin 2 → Bool) → Bool),
+      (fun _ _ _ => True) 2 s f →
+        totalInfluence f ≤ C * (Real.log (s + 1)) ^ (2 - 1) := by
+  rintro ⟨C, _hC0, h⟩
+  have h0 := h 0 (qrBit 5 2) trivial
+  rw [totalInfluence_qrBit_5_2] at h0
+  simp only [Nat.cast_zero, zero_add, Real.log_one, Nat.reduceSub, pow_one,
+    mul_zero] at h0
+  norm_num at h0
 
 /- The shared real-analysis core of both size lower bounds, in the
    repaired `s + 1 ≥ exp(...)` form: from I(f) ≥ (2/5) n and

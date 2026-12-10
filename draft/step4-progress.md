@@ -2708,3 +2708,176 @@ RSSymmetric 6, DLPAC0 6, RoyEquivalences 4, CopER7 5, LStar 5.
   additionally documents that closing it genuinely requires the
   per-α certificates for α = πr/32, r = 1,…,15, which do not
   exist (numerical evidence only, λ(α) ≤ 0.661323).
+
+Draft push after Wave 21: commit `2a922f43` ("draft: Wave 21 complete
+(NovoKrylov 7 -> 2, 5 proved; Wigner ray-level restated; RSSymmetric
+6x false; pool 105 -> 100)", 109 blobs, manifest 108/108 verified
+before push, remote HEAD confirmed).
+
+## Phase 2 — Wave 22 (launched 2026-12-10; pool 100 verified by inventory)
+
+- DLP DLPAC0 (6) (second pass; wave 5 closed the two size lower
+  bounds, remaining are the Weil bound, Lemma A sensitivity,
+  Boppana, and Theorems 1–3).
+- Meyniel CopER7 (5) (second pass; wave 6 assessed all five
+  blocked on opaque predicates; do not touch the four placeholder
+  axioms).
+- DLP LStar (5) (second pass; wave 6 assessed all five blocked;
+  `rs_degree1_threshold`'s log-estimate half noted as closable
+  work).
+
+- DLP DLPAC0 (6) — DONE, verified: 1 closed, 6 → 5, fresh
+  recompile exit 0 by coordinator (exactly the 5 sorry warnings:
+  lines 127, 295, 685, 712, 739). `#print axioms` on
+  `boppana_bound`, `weil_two_point_legendre_counterexample`,
+  `boppana_bound_counterexample` (olean freshly rebuilt first):
+  standard axioms only, no `sorryAx`. Only `DLPAC0.lean` touched
+  (+239/−8); one import added (`Mathlib.Algebra.Field.ZMod`).
+  **Correction to the wave-5 assessment: two of the six were not
+  framework-blocked but FALSE as stated.** `boppana_bound` was
+  false (with `Computes` identically true and s = 0 the RHS is
+  C·(log 1)^(d−1) = 0, while `totalInfluence (qrBit 5 2) = 1`,
+  already proved) — proved `boppana_bound_counterexample`
+  in-file, restated minimally with `1 ≤ s`, proved via new
+  helpers `influence_le_one` / `totalInfluence_le` (total
+  influence ≤ n) and log(s+1) ≥ log 2, with C = (n+1)/(log 2)^(d−1).
+  Honest caveat documented in-file: since C may depend on n
+  here, this is only the weak form — the real Boppana content
+  (C depending on d only, via LMN/Håstad) is still
+  framework-blocked; downstream theorems take the Boppana
+  hypothesis as a premise and are unaffected. `weil_two_point_legendre`
+  was false (the constant character χ ≡ 1 on F_p^* satisfies
+  multiplicativity, |χ| ≤ 1, χ 0 = 0, but its two-point sum at
+  a = 1 is exactly p − 2, outgrowing any C·√p·(1 + log p)) —
+  proved `weil_two_point_legendre_counterexample` in-file (sum
+  computed exactly as p − 2, terms vanishing only at u ∈ {0, −1};
+  contradiction at any prime p ≥ (4C+2)⁴ via r = p^(1/4),
+  log p ≤ 4(r−1), so RHS ≤ 4Cr³ while p − 2 = r⁴ − 2 ≥ 16 + 4Cr³ − 2),
+  restated minimally with added hypothesis `∃ v, χ v = −1`
+  (nontriviality — then χ is the Legendre character and the
+  bound is the true Weil bound); the restated version keeps its
+  sorry. Coordinator checked the counterexample arithmetic by
+  hand (the r⁴ argument) and the doc comment's claim (a
+  multiplicative ℤ-valued χ with a −1 value is the Legendre
+  character: F_p^* is cyclic, homomorphisms to {±1} are exactly
+  trivial and Legendre). Remaining: `weil_two_point_legendre`
+  (restated; true Weil bound for the Legendre character, needs
+  Weil/Jacobsthal character-sum theory, absent from Mathlib);
+  `lemmaA_lsb_sensitivity` (needs the restated Weil bound plus
+  the CS00/P1 bit-flip-to-fixed-shift transfer);
+  `every_bit_theorem1` (Lemma 1 character expansion, Lemma 2
+  Jacobi-sum evaluations); `every_bit_theorem2` (Dirichlet-kernel
+  l¹ bound, Lemma 3 l¹ norm, Jacobi-sum evaluation for a
+  primitive character); `every_bit_theorem3` (needs Theorems 1–2
+  plus the CS00/P1 transfer). All three every-bit statements
+  re-checked for hidden falsity: none found (the dlog-0 freedom
+  costs ≤ 2/ℓ, inside the stated remainders). Pool: 100 → 99
+  from this file.
+
+- Meyniel CopER7 (5) — DONE, verified: 1 closed, 5 → 4, fresh
+  recompile exit 0 by coordinator (exactly the 4 sorry warnings:
+  lines 137, 144, 152, 161; no sorry warning for
+  `copNumberER7`). `#print axioms` on `copNumberER7` and
+  `er7UpperBound` (olean freshly rebuilt first): standard axioms
+  only, no `sorryAx`. Only `CopER7.lean` touched (+16/−9); no new
+  sorry/admit/axiom; the four placeholder axioms untouched.
+  Closed: `copNumberER7`, by honest conditional restatement
+  mirroring the Wave 14 precedent on CopER11 (verified in-repo:
+  `copNumberER11` carries the same `hWinImplies` pattern):
+  added the `hWinImplies` hypothesis — the game-framework link
+  "5-cop strategy wins from every start ⟹ c(ER(7)) ≤ 5" that
+  `er7UpperBound` already takes — and proved the restated
+  theorem by `le_antisymm (er7UpperBound hPlacement hOthers
+  hWinImplies) hLower`, where `hLower : 5 ≤ copNumberER 7` comes
+  from `hSecondOrder` + `er7_robberBound` (`robberBoundBPrime 7
+  = 5`, proved by `decide`). The restatement is documented
+  in-file as REPAIR (Wave 22); `hH4`/`hSolver` stay as
+  hypotheses (independent lower-bound arguments, still sorries
+  above); the conclusion is unchanged. Grep findings: none of
+  `er7H4RobberStrategy`, `er7RetrogradeK4Lose`,
+  `er7CaughtAtPlacement`, `er7WonTwoRounds` has a definition
+  anywhere in the repo — still opaque placeholders in
+  `CopER7.lean` only. A general cops-and-robbers framework DOES
+  exist elsewhere (`TheoremQ.lean`: `CopsWin`/`CopsWinFrom`/
+  `copNumber` on `SimpleGraph`; `SecantBounds.lean`:
+  `copNumber_le_of_copsWin`), but it cannot be imported to help
+  here: there is no ER(7) `SimpleGraph` instance anywhere, and
+  nothing bridges the framework's `copNumber G` to this file's
+  opaque `copNumberER : ℕ → ℕ`. Falsity check: none of the five
+  is provably false as stated (opaque constants/predicates, no
+  definitional content to unfold, so no counterexample can be
+  constructed in Lean; and in the intended interpretation the
+  underlying claims are true per the source computations).
+  Remaining: `er7H4StrategyWins` (opaque strategy + START/STEP
+  over all 4-subsets needs the ER(7) graph with
+  orthogonal-polarity adjacency plus the blocking-number
+  computation); `er7SolverK4Lose` (opaque + the 55,590,390-state
+  retrograde run explicitly not kernel-feasible — trusted from
+  the solver log only, by design); `er7PlacementCatches`
+  (opaque predicate, no game definition linking placement to
+  capture); `er7OthersWinTwoRounds` (opaque + the 52 recorded
+  reply moves referenced, not embedded as a table). Pool:
+  99 → 98 from this file.
+
+- DLP LStar (5) — DONE, verified: 0 sorries closed, 5 → 5, but
+  new standalone lemma proved + 12-mode groundwork landed,
+  fresh recompile exit 0 by coordinator (exactly the 5 sorry
+  warnings: lines 127, 172, 232, 246, 426; full-file recompile
+  ~7 min). `#print axioms` on `rs_degree1_log_estimate` and
+  `h12_pos` (olean freshly rebuilt first): standard axioms
+  only, no `sorryAx`. Only `LStar.lean` touched (+207/−0);
+  no statements changed; no new sorry/admit/axiom.
+  `rs_degree1_log_estimate` PROVED: for real ℓ ≥ 2^61,
+  1.3226456 * (2 + ln ℓ) * ℓ^(−0.0965) < 1. Proof: write
+  ℓ = 2^61·u, use 0.0965·ln u ≤ u^0.0965 − 1, so the factor is
+  ≤ (2 + 61 ln 2)·(2^61)^(−0.0965); endpoint check via
+  log 2 ∈ (0.6931471803, 0.6931471808) and a 10-term Taylor
+  lower bound for exp(4.0802) (58.6102 > 58.5694). Coordinator
+  re-verified the numerics in Python: bound at 2×10^18 =
+  1.00051, at 2^61 = 0.99005, threshold ℓ* ≈ 2.01397×10^18
+  (log10 ≈ 18.30405), 10-term Taylor sum 58.61023, coefficient
+  sum 0.16669 so h12(0) = 0.83331. The lemma carries a
+  load-bearing `set_option maxRecDepth 1000 in` (combining
+  hypotheses mentioning `(2:ℝ)^61` exceeds the default depth
+  512 in defeq; 600 verified sufficient). Also proved:
+  `coeff12` / `h12` / `h12_pos` — the 12-mode
+  super-eigenfunction is definable by direct analogy with
+  `h48` (coefficients sum to 0.16669, `h12 0 = 0.833310`,
+  positivity proved); this does not close
+  `lemma_lstar_rho133` (the 12-mode inequality still needs its
+  grid certificate). **Threshold finding (numerical,
+  documented in-file):** the bound is NOT < 1 at ℓ = 2×10^18
+  (1.00051 there; true threshold ℓ ≈ 2.01397×10^18), so
+  `rs_degree1_threshold`'s `hℓbig : 2×10^18 ≤ ℓ` is too small
+  for the intended proof route; restate with ℓ ≥ 2^61
+  (≈ 2.306×10^18) and then close it from `rs_degree1` plus
+  this lemma. No in-file `*_counterexample` was proved for the
+  threshold theorem, correctly: its conclusion concerns the
+  actual sum, which the bound exceeding 1 does not falsify —
+  only the route's constant is wrong. Remaining:
+  `superEigen48` (no usable SOS/Sturm root-counting in Mathlib
+  — only the `sturmSeq` definition, no counting theorem — and
+  the 4.7×10⁻⁸/1.3×10⁻⁷ margins rule out any crude analytic
+  bound); `lemma_lstar_tightened` (needs `superEigen48` plus
+  the pairing recursion, still the `True` placeholder);
+  `lemma_lstar_rho133` (needs the 12-mode inequality at
+  μ = 0.665, same grid-certificate obstruction);
+  `rs_degree1` (assembly from `lemma_lstar_tightened`);
+  `rs_degree1_threshold` (depends on `rs_degree1`; log-estimate
+  half now proved, stated threshold constant needs restating
+  to ℓ ≥ 2^61). Pool unchanged: 98.
+
+## Phase 2 — Wave 22 COMPLETE (pool 100 → 98)
+
+Wave 22 closed 2 sorries (DLPAC0 1, CopER7 1, LStar 0) and
+documented two more statements false as stated (DLPAC0 Weil
+bound + Boppana bound, both with proved counterexamples),
+proved the LStar log-estimate lemma, and landed the 12-mode
+super-eigenfunction definition/positivity. Files gone clean:
+none (51 of 80 clean overall). Inventory verified 2026-12-10:
+total 98. Largest remaining: DLP FFSChar2 12, RSDegree2 6,
+WignerRigidity 6, RSSymmetric 6, DLPAC0 5, RoyEquivalences 4,
+CopER7 4, LStar 5, FourTwirl 4, R2Width 4, CopER11 4,
+RSDegree3 4, BlowUp 2, ZaunerRouteANegatives 2, RobberBound 2,
+OrthoInfinite 4, NovoKrylov 2.
+

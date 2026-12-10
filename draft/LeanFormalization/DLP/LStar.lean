@@ -178,6 +178,49 @@ theorem lemma_lstar_tightened (m : ℕ) (S : Finset ℕ)
   -- (min h = h(0), from h48_pos).
   sorry -- TODO (step 2): see the comment directly above
 
+/- The 12-mode super-eigenfunction (lstar-proof §2), defined exactly as
+   h48 above: h12(y) = 1 - ∑_{j=0}^{11} a_j cos(2 pi (j+1) y) with the
+   coefficients from the note (rounded to 6 decimals). min h12 = h12(0)
+   = 0.833310; sup|h12| ≤ 1.16669. The super-eigenfunction inequality
+   T_w h12 ≤ 0.665 * h12 still needs the grid certificate (same
+   obstruction as `superEigen48`), so `lemma_lstar_rho133` stays open;
+   only the definition and positivity are landed here. -/
+noncomputable def coeff12 : List ℝ :=
+  [0.109803, 0.025422, 0.011150, 0.006244, 0.003987, 0.002766,
+   0.002031, 0.001554, 0.001228, 0.000994, 0.000821, 0.000690]
+
+noncomputable def h12 (y : ℝ) : ℝ :=
+  1 - ∑ j ∈ Finset.range 12,
+    coeff12[j]! * Real.cos (2 * Real.pi * ((j : ℝ) + 1) * y)
+
+theorem h12_pos : ∀ y : ℝ, 0 < h12 y ∧ h12 0 = 0.833310 := by
+  have hsum : ∑ j ∈ Finset.range 12, coeff12[j]! = 0.16669 := by
+    norm_num [coeff12, Finset.sum_range_succ]
+  have hnonneg : ∀ j ∈ Finset.range 12, (0 : ℝ) ≤ coeff12[j]! := by
+    intro j hj
+    rw [Finset.mem_range] at hj
+    interval_cases j <;> norm_num [coeff12]
+  intro y
+  constructor
+  · have hle : ∑ j ∈ Finset.range 12,
+        coeff12[j]! * Real.cos (2 * Real.pi * ((j : ℝ) + 1) * y)
+          ≤ ∑ j ∈ Finset.range 12, coeff12[j]! := by
+      apply Finset.sum_le_sum
+      intro j hj
+      have h1 : coeff12[j]! * Real.cos (2 * Real.pi * ((j : ℝ) + 1) * y)
+          ≤ coeff12[j]! * 1 :=
+        mul_le_mul_of_nonneg_left (Real.cos_le_one _) (hnonneg j hj)
+      simpa using h1
+    rw [h12]
+    linarith [hsum, hle]
+  · rw [h12]
+    have h0 : ∀ j ∈ Finset.range 12,
+        coeff12[j]! * Real.cos (2 * Real.pi * ((j : ℝ) + 1) * 0) = coeff12[j]! := by
+      intro j hj
+      simp
+    rw [Finset.sum_congr rfl h0, hsum]
+    norm_num
+
 /- Lemma L* at rho = 1.33 (lstar-proof §2): ‖f̂_S‖₁ ≤ 1.33^(m+1),
    via the 12-mode super-eigenfunction with mu = 0.665. The 12-mode
    coefficients (rounded to 6 decimals, all a_j < 0 for j ≥ 1) are:
@@ -214,6 +257,170 @@ theorem rs_degree1 {ℓ n : ℕ} (hℓ : Nat.Prime ℓ)
   -- |E[chi * omega^L]| ≤ ‖f̂_S‖₁ (2 + ln l) / √l, from Lemma L*
   -- (tightened) above; needs that assembly lemma, not yet formalised.
   sorry -- TODO (step 2): see the comment directly above
+
+/- The real-log estimate behind `rs_degree1_threshold`, as a standalone
+   lemma: the degree-1 (RS) bound factor
+   1.3226456 * (2 + ln ℓ) * ℓ^(-0.0965) is < 1 for ℓ ≥ 2^61.
+   Proof: write ℓ = 2^61 * u (u ≥ 1); 0.0965 * log u ≤ u^0.0965 - 1,
+   so (2 + log ℓ) * ℓ^(-0.0965) ≤ (2 + 61 log 2) * (2^61)^(-0.0965),
+   and the endpoint check 1.3226456 * (2 + 61 log 2) < exp(0.0965 * 61 *
+   log 2) follows from log 2 ∈ (0.6931471803, 0.6931471808)
+   (`Real.log_two_gt_d9`, `Real.log_two_lt_d9`) and the 10-term Taylor
+   lower bound for exp(4.0802) (58.6102 > 58.5694).
+
+   NOTE on the threshold: the bound is NOT < 1 at ℓ = 2×10^18 (it is
+   1.00051 there; the true threshold is ℓ ≈ 2.01397×10^18,
+   log10 ℓ ≈ 18.30405, verified numerically in Python). So the
+   hℓbig : 2×10^18 ≤ ℓ hypothesis of `rs_degree1_threshold` below is
+   too small for this proof route; a future wave restating that theorem
+   should use ℓ ≥ 2^61 (≈ 2.306×10^18) and then close it from
+   `rs_degree1` plus this lemma. -/
+-- NOTE: the `maxRecDepth 1000` below is load-bearing, not cosmetic.
+-- Combining hypotheses that mention `(2:ℝ)^61` (e.g. `lt_of_lt_of_le
+-- hLpos hℓ`, `Real.log_mul hLne hu0.ne'`, even `linarith [hLpos, hℓ]`)
+-- hits the default `maxRecDepth` of 512 in defeq: the unifier must
+-- unfold the `2^61` power. Depth 600 already suffices (checked
+-- 2026-12-10); 1000 leaves margin.
+set_option maxRecDepth 1000 in
+theorem rs_degree1_log_estimate {ℓ : ℝ} (hℓ : (2 : ℝ) ^ 61 ≤ ℓ) :
+    1.3226456 * (2 + Real.log ℓ) * ℓ ^ (-0.0965 : ℝ) < 1 := by
+  have hLpos : (0 : ℝ) < (2 : ℝ) ^ 61 := by positivity
+  have hLne : ((2 : ℝ) ^ 61) ≠ 0 := by positivity
+  have hℓpos : (0 : ℝ) < ℓ := by exact lt_of_lt_of_le hLpos hℓ
+  have hu1 : (1 : ℝ) ≤ ℓ / (2 : ℝ) ^ 61 := by
+    rw [le_div_iff₀ hLpos]
+    simpa using hℓ
+  have hu0 : (0 : ℝ) < ℓ / (2 : ℝ) ^ 61 := by exact lt_of_lt_of_le zero_lt_one hu1
+  have hℓeq : ℓ = (2 : ℝ) ^ 61 * (ℓ / (2 : ℝ) ^ 61) := by
+    rw [mul_comm ((2 : ℝ) ^ 61) (ℓ / (2 : ℝ) ^ 61), div_mul_cancel₀ ℓ hLne]
+  have hlog2 : Real.log ((2 : ℝ) ^ 61) = 61 * Real.log 2 := by
+    simp [Real.log_pow]
+  have hlog : Real.log ℓ = 61 * Real.log 2 + Real.log (ℓ / (2 : ℝ) ^ 61) := by
+    have h1 : Real.log ℓ = Real.log ((2 : ℝ) ^ 61) + Real.log (ℓ / (2 : ℝ) ^ 61) := by
+      conv_lhs => rw [hℓeq]
+      exact Real.log_mul hLne hu0.ne'
+    rw [h1, hlog2]
+  -- 0.0965 * log u ≤ u^0.0965 - 1, from log x ≤ x - 1 applied to u^0.0965.
+  -- (Kept undivided: linarith cannot use a 1/0.0965 coefficient below.)
+  have hlogu : (0.0965 : ℝ) * Real.log (ℓ / (2 : ℝ) ^ 61)
+      ≤ (ℓ / (2 : ℝ) ^ 61) ^ (0.0965 : ℝ) - 1 := by
+    have h1 : Real.log ((ℓ / (2 : ℝ) ^ 61) ^ (0.0965 : ℝ))
+        ≤ (ℓ / (2 : ℝ) ^ 61) ^ (0.0965 : ℝ) - 1 :=
+      by exact Real.log_le_sub_one_of_pos (Real.rpow_pos_of_pos hu0 _)
+    rwa [Real.log_rpow hu0 _] at h1
+  have hua1 : (1 : ℝ) ≤ (ℓ / (2 : ℝ) ^ 61) ^ (0.0965 : ℝ) := by
+    exact Real.one_le_rpow hu1 (by norm_num)
+  have huinv : (ℓ / (2 : ℝ) ^ 61) ^ (-0.0965 : ℝ) ≤ 1 := by
+    rw [Real.rpow_neg hu0.le]
+    exact inv_le_one_of_one_le₀ hua1
+  have huinv0 : (0 : ℝ) ≤ (ℓ / (2 : ℝ) ^ 61) ^ (-0.0965 : ℝ) := by
+    exact Real.rpow_nonneg hu0.le _
+  have hua_mul : (ℓ / (2 : ℝ) ^ 61) ^ (0.0965 : ℝ)
+      * (ℓ / (2 : ℝ) ^ 61) ^ (-0.0965 : ℝ) = 1 := by
+    rw [← Real.rpow_add hu0]
+    simp
+  -- A := 2 + 61 log 2 satisfies 0.0965 * A - 1 ≥ 0 (A > 44.28, so 0.0965 * A > 4.27).
+  have hA : (0 : ℝ) ≤ (0.0965 : ℝ) * (2 + 61 * Real.log 2) - 1 := by
+    have h2 := Real.log_two_gt_d9
+    linarith
+  -- Key step: (A + log u) * u^(-0.0965) ≤ A, where A = 2 + 61 log 2.
+  -- (Proved by an explicit ring identity, not nlinarith: nlinarith's
+  -- preprocessing over the local context hangs here, and the divided
+  -- form needs a 1/0.0965 coefficient linarith cannot form. Scaled
+  -- identity: 0.0965 * ((A + log u) * v - A)
+  -- = -(0.0965 * A - 1) * (1 - v) - v * ((w - 1) - 0.0965 * log u)
+  -- + (w * v - 1), with w = u^0.0965, v = u^(-0.0965).)
+  have hkey : (2 + 61 * Real.log 2 + Real.log (ℓ / (2 : ℝ) ^ 61))
+      * (ℓ / (2 : ℝ) ^ 61) ^ (-0.0965 : ℝ) ≤ 2 + 61 * Real.log 2 := by
+    have p1 : (0 : ℝ) ≤ ((0.0965 : ℝ) * (2 + 61 * Real.log 2) - 1)
+        * (1 - (ℓ / (2 : ℝ) ^ 61) ^ (-0.0965 : ℝ)) := by
+      exact mul_nonneg hA (by linarith [huinv])
+    have p2 : (0 : ℝ) ≤ (ℓ / (2 : ℝ) ^ 61) ^ (-0.0965 : ℝ)
+        * (((ℓ / (2 : ℝ) ^ 61) ^ (0.0965 : ℝ) - 1)
+          - (0.0965 : ℝ) * Real.log (ℓ / (2 : ℝ) ^ 61)) := by
+      exact mul_nonneg huinv0 (by linarith [hlogu])
+    have e : (0.0965 : ℝ) * ((2 + 61 * Real.log 2 + Real.log (ℓ / (2 : ℝ) ^ 61))
+        * (ℓ / (2 : ℝ) ^ 61) ^ (-0.0965 : ℝ) - (2 + 61 * Real.log 2))
+        = -(((0.0965 : ℝ) * (2 + 61 * Real.log 2) - 1)
+          * (1 - (ℓ / (2 : ℝ) ^ 61) ^ (-0.0965 : ℝ)))
+          - ((ℓ / (2 : ℝ) ^ 61) ^ (-0.0965 : ℝ)
+            * (((ℓ / (2 : ℝ) ^ 61) ^ (0.0965 : ℝ) - 1)
+              - (0.0965 : ℝ) * Real.log (ℓ / (2 : ℝ) ^ 61)))
+          + ((ℓ / (2 : ℝ) ^ 61) ^ (0.0965 : ℝ)
+            * (ℓ / (2 : ℝ) ^ 61) ^ (-0.0965 : ℝ) - 1) := by
+      ring
+    have hle : (0.0965 : ℝ) * ((2 + 61 * Real.log 2 + Real.log (ℓ / (2 : ℝ) ^ 61))
+        * (ℓ / (2 : ℝ) ^ 61) ^ (-0.0965 : ℝ) - (2 + 61 * Real.log 2)) ≤ 0 := by
+      linarith [p1, p2, e, hua_mul]
+    have h96 : (0 : ℝ) < (0.0965 : ℝ) := by norm_num
+    have hle2 : (2 + 61 * Real.log 2 + Real.log (ℓ / (2 : ℝ) ^ 61))
+        * (ℓ / (2 : ℝ) ^ 61) ^ (-0.0965 : ℝ) - (2 + 61 * Real.log 2) ≤ 0 := by
+      rcases (mul_nonpos_iff.mp hle) with ⟨h1, h2⟩ | ⟨h1, h2⟩
+      · exact h2
+      · linarith [h96]
+    exact sub_nonpos.mp hle2
+  -- Split off the 2^61 factor. (The `conv_lhs` is needed: a plain
+  -- `rw [hℓeq]` would also rewrite the `ℓ` inside `Real.log (ℓ / 2^61)`
+  -- on the right-hand side.)
+  have hsplit : (2 + Real.log ℓ) * ℓ ^ (-0.0965 : ℝ)
+      = (2 + 61 * Real.log 2 + Real.log (ℓ / (2 : ℝ) ^ 61))
+        * (((2 : ℝ) ^ 61) ^ (-0.0965 : ℝ) * (ℓ / (2 : ℝ) ^ 61) ^ (-0.0965 : ℝ)) := by
+    have e1 : ℓ ^ (-0.0965 : ℝ)
+        = ((2 : ℝ) ^ 61) ^ (-0.0965 : ℝ) * (ℓ / (2 : ℝ) ^ 61) ^ (-0.0965 : ℝ) := by
+      conv_lhs => rw [hℓeq, Real.mul_rpow hLpos.le hu0.le]
+    rw [hlog, e1, ← add_assoc]
+  have hLpow : ((2 : ℝ) ^ 61) ^ (-0.0965 : ℝ)
+      = Real.exp (-(0.0965 * 61 * Real.log 2)) := by
+    have h1 : ((2 : ℝ) ^ 61) ^ (-0.0965 : ℝ)
+        = Real.exp (Real.log ((2 : ℝ) ^ 61) * (-0.0965)) := by
+      exact Real.rpow_def_of_pos hLpos _
+    rw [h1, hlog2]
+    congr 1
+    ring
+  -- Endpoint check: 1.3226456 * (2 + 61 log 2) < exp(0.0965 * 61 * log 2).
+  have hend : 1.3226456 * (2 + 61 * Real.log 2) * ((2 : ℝ) ^ 61) ^ (-0.0965 : ℝ) < 1 := by
+    rw [hLpow]
+    have hmain : 1.3226456 * (2 + 61 * Real.log 2)
+        < Real.exp (0.0965 * 61 * Real.log 2) := by
+      have h1 : 1.3226456 * (2 + 61 * Real.log 2)
+          ≤ 1.3226456 * (2 + 61 * 0.6931471808) := by
+        apply mul_le_mul_of_nonneg_left _ (by norm_num)
+        linarith [Real.log_two_lt_d9]
+      have h2 : (4.0802 : ℝ) ≤ 0.0965 * 61 * Real.log 2 := by
+        have h3 := Real.log_two_gt_d9
+        linarith
+      have h3 : (∑ i ∈ Finset.range 10, (4.0802 : ℝ) ^ i / (Nat.factorial i : ℝ))
+          ≤ Real.exp 4.0802 := by exact Real.sum_le_exp_of_nonneg (by norm_num) 10
+      have h4 : Real.exp 4.0802 ≤ Real.exp (0.0965 * 61 * Real.log 2) := by
+        exact Real.exp_le_exp.mpr h2
+      have h5 : (1.3226456 : ℝ) * (2 + 61 * 0.6931471808)
+          < ∑ i ∈ Finset.range 10, (4.0802 : ℝ) ^ i / (Nat.factorial i : ℝ) := by
+        norm_num [Finset.sum_range_succ]
+      linarith [h1, h3, h4, h5]
+    have hexp : (0 : ℝ) < Real.exp (0.0965 * 61 * Real.log 2) := Real.exp_pos _
+    rw [Real.exp_neg, ← div_eq_mul_inv, div_lt_one hexp]
+    exact hmain
+  have hLinv0 : (0 : ℝ) ≤ ((2 : ℝ) ^ 61) ^ (-0.0965 : ℝ) := by
+    exact Real.rpow_nonneg hLpos.le _
+  have hstep : (2 + 61 * Real.log 2 + Real.log (ℓ / (2 : ℝ) ^ 61))
+      * (((2 : ℝ) ^ 61) ^ (-0.0965 : ℝ) * (ℓ / (2 : ℝ) ^ 61) ^ (-0.0965 : ℝ))
+      ≤ (2 + 61 * Real.log 2) * ((2 : ℝ) ^ 61) ^ (-0.0965 : ℝ) := by
+    have e : (2 + 61 * Real.log 2 + Real.log (ℓ / (2 : ℝ) ^ 61))
+        * (((2 : ℝ) ^ 61) ^ (-0.0965 : ℝ) * (ℓ / (2 : ℝ) ^ 61) ^ (-0.0965 : ℝ))
+        = ((2 + 61 * Real.log 2 + Real.log (ℓ / (2 : ℝ) ^ 61))
+          * (ℓ / (2 : ℝ) ^ 61) ^ (-0.0965 : ℝ)) * ((2 : ℝ) ^ 61) ^ (-0.0965 : ℝ) := by
+      ring
+    rw [e]
+    exact mul_le_mul_of_nonneg_right hkey hLinv0
+  calc 1.3226456 * (2 + Real.log ℓ) * ℓ ^ (-0.0965 : ℝ)
+      = 1.3226456 * ((2 + 61 * Real.log 2 + Real.log (ℓ / (2 : ℝ) ^ 61))
+          * (((2 : ℝ) ^ 61) ^ (-0.0965 : ℝ) * (ℓ / (2 : ℝ) ^ 61) ^ (-0.0965 : ℝ))) := by
+        rw [mul_assoc, hsplit]
+    _ ≤ 1.3226456 * ((2 + 61 * Real.log 2) * ((2 : ℝ) ^ 61) ^ (-0.0965 : ℝ)) :=
+        mul_le_mul_of_nonneg_left hstep (by norm_num)
+    _ < 1 := by
+        rw [← mul_assoc]
+        exact hend
 
 /- Threshold for degree 1: the bound above is < 1 for l ≥ 2×10^18. -/
 theorem rs_degree1_threshold {ℓ n : ℕ} (hℓ : Nat.Prime ℓ)
