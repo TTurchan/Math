@@ -47,12 +47,15 @@ import Mathlib.Tactic.NormNum
   theorem3_q_uniform_rate is BLOCKED: no honest minimal repair is
   provable here (see its comment) — the decay is the whole content and
   needs the real character-sum definition of E plus
-  barabanov_companion_q_uniform. The three `True` placeholders are left
-  as sorries per the step-3/4 hard rule (closing them with `trivial`
-  would claim the intended theorems proved); their real content still
-  needs the F_q Fourier framework and the W1/W2/C notation. Remaining
-  sorries: the three `True` placeholders, theorem3_q_uniform_rate, and
-  the two Barabanov grid+Lipschitz certificates.
+  barabanov_companion_q_uniform. The two remaining `True` placeholders
+  are left as sorries per the step-3/4 hard rule (closing them with
+  `trivial` would claim the intended theorems proved); their real
+  content still needs the F_q Fourier framework. The third `True`
+  placeholder, `one_mode_reduction`, was RESTATED in step 4 (Wave 20)
+  to its real content (i)–(iii) with the W1/W2/C notation defined
+  in-file and PROVED. Remaining sorries: the two `True` placeholders,
+  theorem3_q_uniform_rate, and the two Barabanov grid+Lipschitz
+  certificates.
 -/
 
 /-- The phase-shifted transfer operator (fq file §2):
@@ -88,14 +91,6 @@ theorem one_mode_margin : 47 * 3 ≥ 26 * 5 := by decide
     b_3 = 0.05 / 3^2 = 0.05/9. -/
 theorem one_mode_b3 : (5 : ℚ) / 100 / 9 = 5 / 900 := by norm_num
 
-/-- Lemma (reduction, PROVED in the source §1): with
-    theta = pi y/2 - alpha, theta - pi/4 = phi + k pi/2,
-    phi in [-pi/4, pi/4], one has W1 + W2 = sqrt 2 cos phi,
-    |W1 - W2| = sqrt 2 |sin phi|, C = sigma sin(2 q phi), and
-    C (W1 - W2) = (-1)^m sqrt 2 sin phi sin(2 q phi). -/
-theorem one_mode_reduction (q : ℕ) (hq : q ≥ 3 ∧ q % 2 = 1) (y α : ℝ) :
-    True := by
-  sorry -- TODO (step 2): one-variable trigonometric reduction; needs Real.cos / Real.sin identities and the (i)-(iii) computation. Recorded as a placeholder: the statement itself needs the W1, W2, C notation defined.
 
 /-- The key inequality (**) itself, as a standalone statement. -/
 theorem one_mode_key_inequality (q : ℕ) (hq : q ≥ 3) (φ : ℝ)
@@ -265,6 +260,201 @@ lemma abs_cos_add_int_mul_pi (x : ℝ) (n : ℤ) :
     rw [abs_zpow]
     simp
   rw [h1, one_mul]
+
+/-- The one-mode weights (source §1): W₁ = |cos θ|, W₂ = |sin θ|
+    with θ = πy/2 − α. -/
+noncomputable def oneModeW1 (y α : ℝ) : ℝ := |Real.cos (Real.pi * y / 2 - α)|
+noncomputable def oneModeW2 (y α : ℝ) : ℝ := |Real.sin (Real.pi * y / 2 - α)|
+
+/-- The one-mode cosine C = cos(πqy) (source §1). -/
+noncomputable def oneModeC (q : ℕ) (y : ℝ) : ℝ := Real.cos (Real.pi * (q : ℝ) * y)
+
+/-- Helper: the signed difference `|cos x| - |sin x|` flips sign under
+    a shift by `π/2`, hence picks up `(-1)^n` under a shift by `n·(π/2)`. -/
+lemma abs_cos_sub_abs_sin_add_nat_mul_pi_div_two (x : ℝ) (n : ℕ) :
+    |Real.cos (x + (n : ℝ) * (Real.pi / 2))| - |Real.sin (x + (n : ℝ) * (Real.pi / 2))|
+      = (-1 : ℝ) ^ n * (|Real.cos x| - |Real.sin x|) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have hcast : ((n + 1 : ℕ) : ℝ) = (n : ℝ) + 1 := by simp
+    have heq : x + ((n + 1 : ℕ) : ℝ) * (Real.pi / 2)
+        = (x + (n : ℝ) * (Real.pi / 2)) + Real.pi / 2 := by rw [hcast]; ring
+    rw [heq, Real.cos_add_pi_div_two, Real.sin_add_pi_div_two, abs_neg, pow_succ]
+    linear_combination -ih
+
+/-- Helper: same, for shifting down by a natural multiple of `π/2`. -/
+lemma abs_cos_sub_abs_sin_sub_nat_mul_pi_div_two (x : ℝ) (n : ℕ) :
+    |Real.cos (x - (n : ℝ) * (Real.pi / 2))| - |Real.sin (x - (n : ℝ) * (Real.pi / 2))|
+      = (-1 : ℝ) ^ n * (|Real.cos x| - |Real.sin x|) := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    have hcast : ((n + 1 : ℕ) : ℝ) = (n : ℝ) + 1 := by simp
+    have heq : x - ((n + 1 : ℕ) : ℝ) * (Real.pi / 2)
+        = (x - (n : ℝ) * (Real.pi / 2)) - Real.pi / 2 := by rw [hcast]; ring
+    rw [heq, Real.cos_sub_pi_div_two, Real.sin_sub_pi_div_two, abs_neg, pow_succ]
+    linear_combination -ih
+
+/-- Helper: the signed difference under an integer multiple of `π/2`. -/
+lemma abs_cos_sub_abs_sin_add_int_mul_pi_div_two (x : ℝ) (k : ℤ) :
+    |Real.cos (x + (k : ℝ) * (Real.pi / 2))| - |Real.sin (x + (k : ℝ) * (Real.pi / 2))|
+      = (-1 : ℝ) ^ k * (|Real.cos x| - |Real.sin x|) := by
+  rcases Int.eq_nat_or_neg k with ⟨n, rfl | rfl⟩
+  · rw [zpow_natCast]
+    exact abs_cos_sub_abs_sin_add_nat_mul_pi_div_two x n
+  · have hcast : (((-↑n : ℤ)) : ℝ) = -(n : ℝ) := by simp
+    rw [hcast]
+    have heq : x + (-(n : ℝ)) * (Real.pi / 2) = x - (n : ℝ) * (Real.pi / 2) := by ring
+    rw [heq, abs_cos_sub_abs_sin_sub_nat_mul_pi_div_two]
+    rw [zpow_neg, zpow_natCast, ← inv_pow, inv_neg_one]
+
+/-- Helper: `(-1)` to an integer power is unchanged by adding an even
+    integer to the exponent. -/
+lemma neg_one_zpow_add_two_mul (n t : ℤ) :
+    (-1 : ℝ) ^ (n + 2 * t) = (-1 : ℝ) ^ n := by
+  have h2 : (-1 : ℝ) ^ (2 : ℤ) = 1 := by
+    rw [show (2 : ℤ) = ((2 : ℕ) : ℤ) by norm_num, zpow_natCast]
+    norm_num
+  have h : (-1 : ℝ) ^ (2 * t) = 1 := by rw [zpow_mul, h2, one_zpow]
+  rw [zpow_add₀ (by norm_num : (-1 : ℝ) ≠ 0), h, mul_one]
+
+/-- Lemma (reduction, PROVED in the source §1, RESTATED step 4): the
+    `True` placeholder is replaced by the real content (i)–(iii) of
+    the source, with the W₁, W₂, C notation defined in-file above.
+    With θ = πy/2 − α, α = πc/q, and θ − π/4 = φ + kπ/2,
+    φ ∈ [−π/4, π/4], one has W₁ + W₂ = √2 cos φ,
+    |W₁ − W₂| = √2 |sin φ|, C = σ sin(2qφ) for some σ ∈ {±1}, and
+    C (W₁ − W₂) = (−1)^m √2 sin φ sin(2qφ) with q = 2m + 1.
+    The proof reuses the (i)–(ii) computation of
+    `one_mode_super_eigenfunction` (proved in Wave 11) plus the signed
+    difference, which flips by (−1)^k under the kπ/2 shift; the
+    product is independent of k because q is odd. -/
+theorem one_mode_reduction (q : ℕ) (hq : q ≥ 3 ∧ q % 2 = 1)
+    (α : ℝ) (hα : ∃ c : ℤ, α = Real.pi * (c : ℝ) / (q : ℝ)) (y : ℝ)
+    (k : ℤ) (φ : ℝ) (hφ : |φ| ≤ Real.pi / 4)
+    (hdecomp : Real.pi * y / 2 - α - Real.pi / 4 = φ + (k : ℝ) * (Real.pi / 2)) :
+    oneModeW1 y α + oneModeW2 y α = Real.sqrt 2 * Real.cos φ ∧
+    |oneModeW1 y α - oneModeW2 y α| = Real.sqrt 2 * |Real.sin φ| ∧
+    (∃ σ : ℝ, (σ = 1 ∨ σ = -1) ∧ oneModeC q y = σ * Real.sin (2 * (q : ℝ) * φ)) ∧
+    oneModeC q y * (oneModeW1 y α - oneModeW2 y α)
+      = (-1 : ℝ) ^ (q / 2) * Real.sqrt 2 * Real.sin φ * Real.sin (2 * (q : ℝ) * φ) := by
+  obtain ⟨c, hc⟩ := hα
+  obtain ⟨m, hm⟩ : Odd q := Nat.odd_iff.mpr hq.2
+  have hq3 : (3 : ℝ) ≤ (q : ℝ) := by exact_mod_cast hq.1
+  have hqpos : (0 : ℝ) < (q : ℝ) := by linarith
+  have hqne : (q : ℝ) ≠ 0 := ne_of_gt hqpos
+  have hmq : ((q : ℕ) : ℝ) = 2 * (m : ℝ) + 1 := by exact_mod_cast hm
+  have hqZ : (q : ℤ) = 2 * (m : ℤ) + 1 := by exact_mod_cast hm
+  have hq2 : q / 2 = m := by omega
+  have hθ : Real.pi * y / 2 - α = Real.pi / 4 + φ + (k : ℝ) * (Real.pi / 2) := by
+    linarith
+  have hφlo : -(Real.pi / 4) ≤ φ := by
+    have h := abs_le.mp hφ
+    linarith
+  have hφhi : φ ≤ Real.pi / 4 := by
+    have h := abs_le.mp hφ
+    linarith
+  have hcos_nn : (0 : ℝ) ≤ Real.cos (Real.pi / 4 + φ) := by
+    apply Real.cos_nonneg_of_mem_Icc
+    rw [Set.mem_Icc]
+    constructor <;> linarith [Real.pi_pos, hφlo, hφhi]
+  have hsin_nn : (0 : ℝ) ≤ Real.sin (Real.pi / 4 + φ) := by
+    apply Real.sin_nonneg_of_mem_Icc
+    rw [Set.mem_Icc]
+    constructor <;> linarith [Real.pi_pos, hφlo, hφhi]
+  have hsqrt2 : Real.sqrt 2 * Real.sqrt 2 = 2 := Real.mul_self_sqrt (by norm_num)
+  have hsimp : ∀ x : ℝ, Real.sqrt 2 * (x * (Real.sqrt 2 / 2)) = x := by
+    intro x
+    calc Real.sqrt 2 * (x * (Real.sqrt 2 / 2)) = x * (Real.sqrt 2 * Real.sqrt 2 / 2) := by ring
+      _ = x := by rw [hsqrt2]; norm_num
+  -- (i) W₁ + W₂ = √2 cos φ.
+  have hsum : oneModeW1 y α + oneModeW2 y α = Real.sqrt 2 * Real.cos φ := by
+    show |Real.cos (Real.pi * y / 2 - α)| + |Real.sin (Real.pi * y / 2 - α)| = _
+    rw [hθ, abs_cos_sin_add_int_mul_pi_div_two, abs_of_nonneg hcos_nn,
+      abs_of_nonneg hsin_nn]
+    have h := Real.cos_sub (Real.pi / 4 + φ) (Real.pi / 4)
+    rw [show Real.pi / 4 + φ - Real.pi / 4 = φ by ring, Real.cos_pi_div_four,
+      Real.sin_pi_div_four] at h
+    rw [h, mul_add, hsimp, hsimp]
+  -- (i′) |W₁ − W₂| = √2 |sin φ|.
+  have hdiff : |oneModeW1 y α - oneModeW2 y α| = Real.sqrt 2 * |Real.sin φ| := by
+    show abs (|Real.cos (Real.pi * y / 2 - α)| - |Real.sin (Real.pi * y / 2 - α)|) = _
+    rw [hθ, abs_sub_abs_cos_sin_add_int_mul_pi_div_two, abs_of_nonneg hcos_nn,
+      abs_of_nonneg hsin_nn, abs_sub_comm]
+    have h2 := Real.sin_sub (Real.pi / 4 + φ) (Real.pi / 4)
+    rw [show Real.pi / 4 + φ - Real.pi / 4 = φ by ring, Real.cos_pi_div_four,
+      Real.sin_pi_div_four] at h2
+    have h3 : Real.sin (Real.pi / 4 + φ) - Real.cos (Real.pi / 4 + φ)
+        = Real.sqrt 2 * Real.sin φ := by
+      rw [h2, mul_sub, hsimp, hsimp]
+    have h4 : abs (Real.sin (Real.pi / 4 + φ) - Real.cos (Real.pi / 4 + φ))
+        = Real.sqrt 2 * |Real.sin φ| := by
+      rw [h3, abs_mul, abs_of_nonneg (by positivity : (0 : ℝ) ≤ Real.sqrt 2)]
+    rw [h4]
+  -- Base signed difference at k = 0: cos(π/4 + φ) − sin(π/4 + φ) = −√2 sin φ.
+  have hbase : |Real.cos (Real.pi / 4 + φ)| - |Real.sin (Real.pi / 4 + φ)|
+      = -(Real.sqrt 2 * Real.sin φ) := by
+    rw [abs_of_nonneg hcos_nn, abs_of_nonneg hsin_nn]
+    have h1 := Real.cos_add (Real.pi / 4) φ
+    have h2 := Real.sin_add (Real.pi / 4) φ
+    rw [Real.cos_pi_div_four, Real.sin_pi_div_four] at h1 h2
+    rw [h1, h2]; ring
+  -- Signed difference: W₁ − W₂ = (−1)^k · (−√2 sin φ).
+  have hWdiff : oneModeW1 y α - oneModeW2 y α
+      = (-1 : ℝ) ^ k * (-(Real.sqrt 2 * Real.sin φ)) := by
+    show |Real.cos (Real.pi * y / 2 - α)| - |Real.sin (Real.pi * y / 2 - α)| = _
+    rw [hθ, abs_cos_sub_abs_sin_add_int_mul_pi_div_two, hbase]
+  -- (ii) signed: C = (−1)^N · (−sin(2qφ)) with N = m + qk + 2c.
+  have hα2 : 2 * (q : ℝ) * α = 2 * Real.pi * (c : ℝ) := by
+    have h1 : (q : ℝ) * (Real.pi * (c : ℝ) / (q : ℝ)) = Real.pi * (c : ℝ) := by
+      rw [← mul_div_assoc, mul_comm ((q : ℝ)) (Real.pi * (c : ℝ)), mul_div_assoc,
+        div_self hqne, mul_one]
+    calc 2 * (q : ℝ) * α = 2 * ((q : ℝ) * (Real.pi * (c : ℝ) / (q : ℝ))) := by
+          rw [hc]; ring
+      _ = 2 * (Real.pi * (c : ℝ)) := by rw [h1]
+      _ = 2 * Real.pi * (c : ℝ) := by ring
+  have hpy : Real.pi * (q : ℝ) * y
+      = 2 * (q : ℝ) * (Real.pi * y / 2 - α) + (c : ℝ) * (2 * Real.pi) := by
+    linear_combination hα2
+  have h2qθ : 2 * (q : ℝ) * (Real.pi * y / 2 - α)
+      = (Real.pi / 2 + 2 * (q : ℝ) * φ) + ((m : ℝ) + (q : ℝ) * (k : ℝ)) * Real.pi := by
+    rw [hθ]
+    linear_combination (Real.pi / 2) * hmq
+  set N : ℤ := (m : ℤ) + (q : ℤ) * k + 2 * c with hNdef
+  have hpy2 : Real.pi * (q : ℝ) * y
+      = (Real.pi / 2 + 2 * (q : ℝ) * φ) + (N : ℝ) * Real.pi := by
+    rw [hpy, h2qθ]
+    push_cast [hNdef]
+    ring
+  have hC : oneModeC q y = (-1 : ℝ) ^ N * (-Real.sin (2 * (q : ℝ) * φ)) := by
+    show Real.cos (Real.pi * (q : ℝ) * y) = _
+    rw [hpy2, Real.cos_add_int_mul_pi,
+      show Real.pi / 2 + 2 * (q : ℝ) * φ = 2 * (q : ℝ) * φ + Real.pi / 2 by ring,
+      Real.cos_add_pi_div_two]
+  -- (ii) with σ = −(−1)^N ∈ {±1}.
+  have hNpm : (-1 : ℝ) ^ N = 1 ∨ (-1 : ℝ) ^ N = -1 := by
+    rcases Int.even_or_odd N with hE | hO
+    · exact Or.inl hE.neg_one_zpow
+    · exact Or.inr hO.neg_one_zpow
+  have hσ : ∃ σ : ℝ, (σ = 1 ∨ σ = -1) ∧
+      oneModeC q y = σ * Real.sin (2 * (q : ℝ) * φ) := by
+    refine ⟨-(-1 : ℝ) ^ N, ?_, ?_⟩
+    · rcases hNpm with h | h
+      · rw [h]; right; norm_num
+      · rw [h]; left; norm_num
+    · rw [hC]; ring
+  -- (iii): the k-dependence cancels since q is odd.
+  have hNk : (-1 : ℝ) ^ N * (-1 : ℝ) ^ k = (-1 : ℝ) ^ (m : ℕ) := by
+    rw [← zpow_add₀ (by norm_num : (-1 : ℝ) ≠ 0)]
+    have hNeq : N + k = (m : ℤ) + 2 * (((m : ℤ) + 1) * k + c) := by
+      rw [hNdef, hqZ]; ring
+    rw [hNeq, neg_one_zpow_add_two_mul, zpow_natCast]
+  have hiii : oneModeC q y * (oneModeW1 y α - oneModeW2 y α)
+      = (-1 : ℝ) ^ (q / 2) * Real.sqrt 2 * Real.sin φ * Real.sin (2 * (q : ℝ) * φ) := by
+    rw [hq2, hC, hWdiff]
+    linear_combination (Real.sqrt 2 * Real.sin φ * Real.sin (2 * (q : ℝ) * φ)) * hNk
+  exact ⟨hsum, hdiff, hσ, hiii⟩
 
 /-- Theorem (PROVED in the source §2, RESTATED step 4): with b = 0.05/q^2
     and mu = (1/sqrt 2)/(1 + b), T_alpha h_q <= mu * h_q pointwise for

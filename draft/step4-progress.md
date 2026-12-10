@@ -2434,3 +2434,108 @@ Wave 18 closed 2 sorries (RSDegree2 2, ZaunerRouteANegatives 0 — but the K⁴ 
 - SchanuelZauner ZaunerRouteANegatives (3 → 3, 0 sorries closed — but the K⁴ reduction is proved, +3 theorems). Fresh recompile exit 0 by coordinator (exactly the 3 sorry warnings, lines 438, 1338, 1350); `lake build` of the module exit 0; `#print axioms` on `b_neg_swap`, `kUMoment_mul_lam`, `kMatrix_pow_four` (olean freshly rebuilt first): standard axioms only, no `sorryAx`. Only this file touched (+346/−0, purely additive); no new sorry/admit/axiom; no existing statement changed. Numerical probe first (worker, `/tmp/k4_probe.py`, `/tmp/k4_probe2.py`, against `k_operator.py`): the `U`-moment `U(x) := ∑ t, b t x * m t * E t` collapses to a one-value function, `λ·U(x) = √N·E(x)` (max error 2.18e-13 at N=7, 1.21e-12 at N=11 over all 12 solutions); full K⁴ closed-form candidate verified to 4.75e-13 (N=7) / 2.85e-12 (N=11). New in-file: `b_neg_swap` (`b y (-t) = b t (-y)`), `kUMoment` + `kUMoment_mul_lam` (`λ * U(x) = √N * E x`, from the eigen-condition + bicharacter orthogonality only — needs just `IsUnit (a : ZMod N)`), and `kMatrix_pow_four` under exactly the three S₀ hypotheses (`m 0 = 1`, `‖lam‖ = 1`, `IsUnit (a : ZMod N)`): `(K⁴) x z = −λ·E 0³·δ_{x,0} + (λ/N)·(E 0²−1)·E x²·m(−x)·E(−x) + (λ²/√N)·E x·m(−x)·E(−x)·b(−z) x·E(−z)·m(−z)`. Proof: K⁴ = K·K³; the `C·μ` part collapses by orthogonality (only `x = 0` survives, `μ = U(0)` closes via the U-lemma); the `S₀` part splits via `kCubeMoment_eq` into the `U`-moment and the single term `t = −z`. The U-lemma is the key new reusable step (the `F⁻(m·E) = λ⁻¹·E∘(−·)` identity). Next step toward `k_trace_fifth`: K⁵ = K·K⁴ + trace, which will need one more moment sum. Local commit `22eddb0`.
 
 (Note: the previous coordinator's Wave 18 launch was BLOCKED at spawn time with `subagent bootstrap is no longer authorized`; the wave was relaunched under this fresh coordinator, and all three workers spawned successfully.)
+
+## Phase 2 — Wave 20 (launched 2026-12-10; pool 106 verified by inventory)
+
+Attempt-or-assess, three workers in parallel (fresh coordinator; wave-19
+coordinator completed):
+- DLP FFSChar2 (12) — third pass; the three false statements already have
+  proved counterexamples and Wave 15 found no honest non-trivializing
+  restatement; `criterionA` / `joint_monodromy_char2` are `True`
+  placeholders (leave per hard rule); thmF/thmG/thmX need the
+  function-field / tangency-functional / dual-variety apparatus.
+- DLP NovoKrylov (7) — second pass; Wave 5 closed 1
+  (`krylov_determined_by_2WL` restated); remaining 7 are `True`
+  placeholders per Wave 5 (verify by reading) plus the Lanczos /
+  witness-pair / SRG / CFI / equivariance / QSVT / Smith frameworks.
+- DLP OneMode (6) — third pass; Wave 5 closed the key inequality,
+  Wave 11 restated + proved `one_mode_super_eigenfunction`;
+  remaining: three `True` placeholders, `theorem3_q_uniform_rate`
+  (false as stated, blocked on the real E definition + companion
+  lemma), `barabanov_switched` / `barabanov_certified_min` (grid +
+  Lipschitz-bridge certificate framework).
+- EXCLUDED: `RoyEquivalences.lean` and anything touching the
+  Structural Rank Conjecture — Trevor is deciding whether to restate
+  SRC with the generic-matrix definition; `roy_1995_thm_1_5`
+  (SRC ↔ WeakSchanuel) cannot be proved as stated now that SRC is
+  proved false. Leave that file alone until the decision lands.
+
+## Phase 2 — Wave 20 COMPLETE (pool 106 → 105)
+
+Wave 20 closed 1 sorry (FFSChar2 0, NovoKrylov 0, OneMode 1).
+Files gone clean: none (51 of 80 clean overall). Inventory
+verified 2026-12-10: total 105. Largest remaining: DLP FFSChar2
+12, RSDegree2 6, NovoKrylov 7, WignerRigidity 6, RSSymmetric 6,
+DLPAC0 6, RoyEquivalences 4, CopER7 5, LStar 5.
+
+- DLP FFSChar2 (12) — DONE (assessment only), verified: 0 closed,
+  12 → 12, file untouched (git clean), fresh recompile exit 0 by
+  coordinator (exactly the 12 sorry warnings, lines 73, 88, 102,
+  136, 143, 148, 157, 163, 168, 178, 184, 194). No new
+  sorry/admit/axiom; no statements restated. New sharpening vs
+  Wave 4/15: the thmF/thmG route is impossible, not merely hard —
+  `TangencyFourIndependent`, `Strange`, `Quasireflexive`, `Dual`,
+  `H1`, `CF` are all opaque `variable`s; there are no definitions
+  in the file to compute from, so no (t,α)/(t,m)-coordinate
+  computation, strangeness argument, or Entin §2 criterion can be
+  carried out at all. The three false statements
+  (`p1_lemma_factor_degree`, `lemma22_factor_count`,
+  `nu_one_per_selection_open`) have proved counterexamples
+  in-file and no new repair was found; `criterionA` /
+  `joint_monodromy_char2` are `True` placeholders, left per the
+  hard rule. Pool unchanged: 106.
+
+- DLP NovoKrylov (7) — DONE (assessment only), verified: 0 closed,
+  7 → 7, file untouched (git clean), fresh recompile exit 0 by
+  coordinator (exactly the 7 sorry warnings). No new
+  sorry/admit/axiom; no statements restated. Key finding
+  (coordinator re-verified by reading): ALL seven statements are
+  literally `True` — including `krylov_eq_closed_walks`,
+  `krylov_strictly_weaker`, and
+  `srg_same_parameters_identical_krylov`, not just the four
+  flagged as placeholders. So no sorry in this file is closable
+  under the current rules regardless of framework availability;
+  the file is exhausted until either (a) a statement-writing pass
+  replaces the placeholders with real content (starting with
+  `krylov_eq_closed_walks` once Krylov/Jacobi definitions exist),
+  or (b) the WL and linear-algebra frameworks are built
+  elsewhere. Obstructions per sorry: Lanczos/Stieltjes framework;
+  34-vertex witness pair as data + finite 2-WL check; SRG
+  definition + A² ∈ span{I, A, J}; CFI(K4) graphs as data;
+  equivariance/automorphism-group machinery; QSVT sampling-cost
+  accounting; Smith k-equivalence framework. Pool unchanged: 106.
+
+- DLP OneMode (6) — DONE, verified: 1 closed, 6 → 5 (file now
+  992 lines, 30 theorems). Fresh recompile exit 0 by coordinator
+  (exactly the 5 sorry warnings: `one_mode_companion_lemma`,
+  `barabanov_switched`, `barabanov_certified_min`,
+  `barabanov_companion_q_uniform`, `theorem3_q_uniform_rate`).
+  `#print axioms` on `one_mode_reduction` and the four new helper
+  lemmas (olean freshly rebuilt first): standard axioms only, no
+  `sorryAx`. Only `OneMode.lean` touched (+204/−14); no new
+  sorry/admit/axiom. `one_mode_reduction` was a `True`
+  placeholder and is now RESTATED to its real content (i)–(iii)
+  from `analysis-one-mode-ansatz.md` §1, with the notation
+  defined in-file (`oneModeW1 y α = |cos(πy/2 − α)|`,
+  `oneModeW2 y α = |sin(πy/2 − α)|`, `oneModeC q y =
+  cos(πqy)`), and PROVED: (i) W₁+W₂ = √2 cos φ and
+  |W₁−W₂| = √2|sin φ| via the π/2-shift helpers; (ii)
+  C = σ·sin(2qφ) with σ = −(−1)^N ∈ {±1}, N = m + qk + 2c;
+  (iii) the k-dependence cancels since q is odd
+  ((-1)^{N+k} = (-1)^m = (-1)^{q/2}). Four new helper lemmas
+  (signed-difference shift by ±n·(π/2) and integer shifts, plus
+  `neg_one_zpow_add_two_mul` parity bookkeeping). Coordinator
+  checked the algebra by hand (θ = π/4 + φ + kπ/2;
+  2qθ = π/2 + 2qφ + (m+qk)π; πqy = π/2 + 2qφ + Nπ). The
+  remaining five are blocked as assessed in Waves 5/11:
+  `one_mode_companion_lemma` (F_q Fourier framework);
+  `barabanov_switched` / `barabanov_certified_min` (no
+  grid + Lipschitz-bridge certificate machinery; no finite piece
+  closable by `decide`/`native_decide` since the statements
+  quantify over real y, α with Real.cos/sin);
+  `barabanov_companion_q_uniform` (pairing recursion with the
+  switch + Fourier framework); `theorem3_q_uniform_rate` (false
+  as stated; needs the real E definition from
+  `analysis-rs-degree1.md` §5 plus the companion lemma; the
+  |E| ≤ 1 bound provably does not imply the decay). Pool:
+  106 → 105.
