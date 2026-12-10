@@ -889,3 +889,124 @@ OrthoInfinite 4, CopER11 4, RSDegree3 4, R2Width 4.
 - Meyniel CopER7 (5) (assess first; do not touch the four
   placeholder axioms).
 - DLP LStar (5) (assess first).
+
+Draft push after Wave 5: commit e56d51a9 (manifest 99/99 verified
+before push). Wave 6 launched.
+
+- DLP RSSymmetric (6) — DONE (assessment only), verified: 0 closed,
+  6 → 6, file untouched (git status clean; coordinator fresh
+  recompile exit 0, exactly the 6 sorry warnings). No new
+  sorry/admit/axiom; no `True` placeholders in this file. The
+  closable parts were already done in step 2 (`lemmaD0_period` via
+  Lucas, `symmetric_quad_rate` via two-sided log bounds, prefactor
+  checks). Blocked, one sentence each: `symmetric_quad_field`
+  (Weil bound for mixed character sums — Lemma W, absent from
+  Mathlib — plus the π/4 transfer-operator bound and the real
+  definition of the placeholder `E`); `symmetric_quad_cube` (same
+  Weil-bound/transfer-operator machinery, cube normalisation);
+  `symmetric_cubic_field` (Z/4 Fourier expansion of (−1)^C(s,3)
+  plus the Weil bound and §4.1 assembly); `digit_sum_mod8_field`
+  (Corollary D4 plus the per-α super-eigenfunction certificates
+  for α = πr/8, which do not exist); `digit_sum_mod16_field`
+  (same, certificates for α = πr/16); `digit_sum_mod32_open`
+  (explicitly OPEN for k ≥ 5; the α = πr/32 certificates do not
+  exist — numerical evidence only — and must not be closed without
+  them). Falsity-as-stated note: the five bound theorems quantify
+  over an unconstrained placeholder `E : ℕ → ℝ`, so as literally
+  stated they are false (e.g. constant `E ≡ 10` violates the ℓ = 2
+  bound); no honest minimal restatement is possible because the
+  intended content is exactly the missing framework — the real
+  character-sum definition of `E` plus the Weil bound — so the
+  worker flagged this rather than adding counterexample theorems
+  for statements whose intended meaning is unstatable in-file.
+  Pool unchanged: 123.
+
+- DLP LStar (5) — DONE (assessment only), verified: 0 closed,
+  5 → 5, file untouched (coordinator fresh recompile exit 0,
+  exactly the 5 sorry warnings). No statements found false; the
+  `True` placeholder `pairing_recursion_step` left alone per the
+  hard rule. Blocked: `superEigen48` (48-mode super-eigenfunction
+  inequality; its certificate is a 2²⁴-point grid evaluation +
+  Lipschitz bridge + float64 evaluation-error lemma, none of which
+  exists in Mathlib, and the margins — 4.7×10⁻⁸ sin / 1.3×10⁻⁷ cos
+  — are far too tight for any crude analytic bound; no
+  sum-of-squares/Sturm infrastructure either);
+  `lemma_lstar_tightened` (needs `superEigen48` plus the pairing
+  recursion, which exists only as the `True` placeholder);
+  `lemma_lstar_rho133` (needs the 12-mode super-eigenfunction, not
+  even defined in this file, plus the same pairing recursion);
+  `rs_degree1` (assembly from `lemma_lstar_tightened`);
+  `rs_degree1_threshold` (follows from `rs_degree1` by real-log
+  estimates; the log-estimate half is closable work, but the
+  conclusion depends on the blocked `rs_degree1`). Falsity check:
+  none of the five appears false — the numerically verified margins
+  are positive, and the tightened rho = 1.3226456 sits above
+  2λ ≈ 1.3226452. Pool unchanged: 123.
+- Meyniel CopER7 (5) — DONE (assessment only), verified: 0 closed,
+  5 → 5, file untouched (coordinator fresh recompile exit 0,
+  exactly the 5 sorry warnings); the four placeholder axioms
+  untouched. All five blocked, none closable, none found false —
+  every one bottoms out on opaque constants with no definitions to
+  unfold (underdetermined, not false as stated). Blocked, one
+  sentence each: `er7H4StrategyWins` (`er7H4RobberStrategy` is an
+  opaque `Prop`; START/STEP over all 4-subsets needs ER(7) as a
+  finite simple graph with orthogonal-polarity adjacency plus
+  blocking-number computation); `er7SolverK4Lose`
+  (`er7RetrogradeK4Lose` is opaque and the 55,590,390-state
+  retrograde run is explicitly not kernel-feasible — the outcome
+  can only ever be trusted from the solver log, never proved in
+  Lean); `er7PlacementCatches` (`er7CaughtAtPlacement` is an opaque
+  predicate with no game definition linking placement to capture);
+  `er7OthersWinTwoRounds` (`er7WonTwoRounds` is opaque and the 52
+  recorded reply moves are referenced, not embedded as a table);
+  `copNumberER7` (the lower bound follows from its hypotheses, but
+  the upper bound needs the game-framework link "5-cop strategy
+  wins from every start ⟹ c(ER(7)) ≤ 5", not among its hypotheses).
+  What unblocks this file: building the cops-and-robbers game
+  framework for ER(q) — the graph, placement/reply/capture
+  definitions, the `copNumberER` link, the blocking-number
+  computation, and the embedded 52-reply table — after which
+  sorries 1, 3, 4, 5 become finite checks and sorry 2 remains a
+  trusted-external-outcome by design. Pool unchanged: 123.
+- SchanuelZauner RoyEquivalences (5) — DONE (assessment only),
+  verified: 0 closed, 5 → 5, file untouched (coordinator fresh
+  recompile exit 0, exactly the 5 sorry warnings). Note: the file
+  does NOT import the sibling `DasguptaKakde` module (all imports
+  are Mathlib), so no sibling-olean build was needed. No false
+  statements (four are published equivalences; the fifth is
+  Valiant's lemma); no `True` placeholders. Blocked, one sentence
+  each: `polynomial_eq_det_of_linear_matrix` (Valiant's lemma —
+  needs Lemma 4.14 + Lemma 4.15, neither in this file or Mathlib);
+  `roy_1995_thm_1_5` (SRC ⟺ weak Schanuel — equivalent to weak
+  Schanuel, open; hard direction needs Roy 1995 plus Valiant);
+  `one_pair_small_value_iff_root_of_unity` (Laurent–Roy criterion
+  with multiplicities, Philippon/Masser–Wüstholz-type zero
+  estimate, Siegel-lemma interpolation — none in Mathlib);
+  `roy_2001_small_value_iff_schanuel` (equivalent to full Schanuel,
+  open); `geometric_weak_schanuel_iff_weak_schanuel` (equivalent to
+  weak Schanuel, open). Bottom line: this file is unclosable in the
+  step-4 scope — 4 of 5 sorries are equivalent to Schanuel's
+  conjecture (open), and the 5th is a large standalone induction
+  project. Pool unchanged: 123.
+
+## Phase 2 — Wave 6 COMPLETE (pool 123 → 123)
+
+Wave 6 closed 0 sorries (RSSymmetric 0, LStar 0, CopER7 0,
+RoyEquivalences 0 — all four assessment-only, all files
+untouched). Files gone clean: none (45 of 80 clean overall).
+Inventory verified 2026-12-10: total 123. Largest remaining:
+DLP FFSChar2 12, RSDegree2 9, WignerRigidity 6, FourTwirl 5,
+OrthoInfinite 4, CopER11 4, RSDegree3 4, R2Width 4, BlowUp 3,
+ZaunerRouteANegatives 3.
+
+## Phase 2 — Wave 7 (launched 2026-12-10, after the Wave 6 draft push)
+
+- DLP FourTwirl (5) (assess first; remaining are the
+  Lemma-E/Weingarten + Cantelli assembly theorems and the false
+  `mean_bound_general` — do NOT close the vacuous-rounding
+  theorems via ex-falso).
+- NewFieldsQuantumDP OrthoInfinite (4) (assess first).
+- Meyniel CopER11 (4) (assess first; do not touch the four
+  placeholder axioms).
+- DLP RSDegree3 (4) (assess first; do NOT attempt Lemma M as
+  stated — recorded false in-file).
