@@ -34,6 +34,7 @@ import Mathlib.Analysis.Real.Sqrt
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Data.Nat.Prime.Basic
 import Mathlib.Data.ZMod.Basic
+import Mathlib.Algebra.Field.ZMod
 import Mathlib.Data.Nat.Notation
 import Mathlib.Tactic.NormNum
 
@@ -67,10 +68,22 @@ noncomputable def rsLogFactor (ℓ n : ℕ) : ℝ :=
    ≤ 4√l; for m = 0 it is (d-1)√l ≤ 3√l. The constant 4 is not sharp
    (numerical max ratio 2.82 at l = 1009); it is all the exponent needs.
    Hypotheses h0 ≠ 0 and h1 ≠ 0 are essential: if h0 = 0 or h1 = 0 then
-   P is a square times a quadratic and the sum can be l. -/
+   P is a square times a quadratic and the sum can be l.
+
+   STEP 4 (2026-12-10): the original statement (without `hχnontriv`)
+   is FALSE — see `lemmaW2_counterexample` below. The constant
+   character χ ≡ 1 on F_ℓ^* satisfies multiplicativity, |χ| ≤ 1 and
+   χ 0 = 0, but at ℓ = 29, h₀ = 1, h₁ = 2, m = 0 the sum is exactly 25
+   (the four factors vanish only at v ∈ {0, -1, -2, -3}), while the
+   bound is 4√29 ≈ 21.54. Minimal repair: the nontriviality hypothesis
+   `hχnontriv` (∃ v, χ v = -1): F_ℓ^* is cyclic, so a nontrivial
+   multiplicative χ : ZMod ℓ → ℤ is the Legendre character, and the
+   restated bound is the true Weil bound. It is still unproved here:
+   Mathlib has no Weil bound for character sums. -/
 theorem lemmaW2 {ℓ : ℕ} [NeZero ℓ] (hℓ : Nat.Prime ℓ) (χ : ZMod ℓ → ℤ)
     (hχ0 : χ 0 = 0) (hχmul : ∀ a b : ZMod ℓ, χ (a * b) = χ a * χ b)
     (hχabs : ∀ v : ZMod ℓ, |χ v| ≤ 1)
+    (hχnontriv : ∃ v : ZMod ℓ, χ v = -1)
     {h₀ h₁ m : ZMod ℓ} (hh₀ : h₀ ≠ 0) (hh₁ : h₁ ≠ 0) :
     ‖∑ v : ZMod ℓ,
       (χ v : ℂ) * (χ (v + h₁) : ℂ) * (χ (v + h₀) : ℂ) *
@@ -83,13 +96,167 @@ theorem lemmaW2 {ℓ : ℕ} [NeZero ℓ] (hℓ : Nat.Prime ℓ) (χ : ZMod ℓ �
   -- degree-4 polynomial P(v) = v(v+h1)(v+h0)(v+h0+h1).
   sorry -- TODO (step 2): see the comment directly above
 
+/- The original `lemmaW2` (without nontriviality) is FALSE. The
+   constant character χ ≡ 1 on F_ℓ^* satisfies every hypothesis, but
+   at ℓ = 29, h₀ = 1, h₁ = 2, m = 0 the sum is exactly 25 (the four
+   factors vanish only at v ∈ {0, -1, -2, -3}; at m = 0 the exponential
+   is 1), while the bound is 4√29 ≈ 21.54 < 25. -/
+/- Small ZMod 29 facts for the counterexample below, proved by `decide`
+   at top level (plain `decide` fails inside the proof, where the
+   universally quantified hypothesis is in context). -/
+theorem zmod29_counterexample_facts :
+    (1 : ZMod 29) ≠ 0 ∧ (2 : ZMod 29) ≠ 0 ∧
+    (-1 : ZMod 29) + 1 = 0 ∧ (-2 : ZMod 29) + 2 = 0 ∧
+    (-3 : ZMod 29) + 1 + 2 = 0 ∧
+    (0 : ZMod 29) ∉ ({-1, -2, -3} : Finset (ZMod 29)) ∧
+    (-1 : ZMod 29) ∉ ({-2, -3} : Finset (ZMod 29)) ∧
+    (-2 : ZMod 29) ∉ ({-3} : Finset (ZMod 29)) := by
+  decide
+
+theorem lemmaW2_counterexample :
+    ¬ ∀ (ℓ : ℕ) [NeZero ℓ] (hℓ : Nat.Prime ℓ) (χ : ZMod ℓ → ℤ),
+      χ 0 = 0 → (∀ a b : ZMod ℓ, χ (a * b) = χ a * χ b) →
+      (∀ v : ZMod ℓ, |χ v| ≤ 1) →
+      ∀ (h₀ h₁ m : ZMod ℓ), h₀ ≠ 0 → h₁ ≠ 0 →
+      ‖∑ v : ZMod ℓ,
+        (χ v : ℂ) * (χ (v + h₁) : ℂ) * (χ (v + h₀) : ℂ) *
+          (χ (v + h₀ + h₁) : ℂ) *
+          Complex.exp (2 * Real.pi * Complex.I * (m.val : ℂ) *
+            (v.val : ℂ) / (ℓ : ℂ))‖ ≤
+        4 * Real.sqrt (ℓ : ℝ) := by
+  intro h
+  obtain ⟨h1ne, h2ne, e1, e2, e3, n1, n2, n3⟩ := zmod29_counterexample_facts
+  have h29 : Nat.Prime 29 := by decide +revert
+  haveI : NeZero 29 := ⟨by norm_num⟩
+  haveI : Fact (Nat.Prime 29) := ⟨h29⟩
+  -- The constant character χ ≡ 1 off 0 satisfies the hypotheses.
+  have hχ0 : (fun v : ZMod 29 => if v = 0 then (0 : ℤ) else 1) 0 = 0 := by simp
+  have hχmul : ∀ a b : ZMod 29,
+      (fun v : ZMod 29 => if v = 0 then (0 : ℤ) else 1) (a * b) =
+        (fun v : ZMod 29 => if v = 0 then (0 : ℤ) else 1) a *
+          (fun v : ZMod 29 => if v = 0 then (0 : ℤ) else 1) b := by
+    intro a b
+    by_cases ha : a = 0
+    · simp [ha]
+    · by_cases hb : b = 0
+      · simp [hb]
+      · have hab : a * b ≠ 0 := mul_ne_zero ha hb
+        simp [ha, hb, hab]
+  have hχabs : ∀ v : ZMod 29,
+      |(fun v : ZMod 29 => if v = 0 then (0 : ℤ) else 1) v| ≤ 1 := by
+    intro v
+    by_cases hv : v = 0 <;> simp [hv]
+  have hbound := h 29 h29
+    (fun v : ZMod 29 => if v = 0 then (0 : ℤ) else 1)
+    hχ0 hχmul hχabs 1 2 0 h1ne h2ne
+  -- At m = 0 the exponential is 1; each term is 1 except at
+  -- v ∈ {0, -1, -2, -3}, where one factor vanishes. So the sum is 25.
+  -- (The summand is written beta-reduced, as it appears in `hbound`.)
+  have hterm : ∀ v : ZMod 29,
+      (((if v = 0 then (0 : ℤ) else 1 : ℤ) : ℂ)) *
+      (((if v + 2 = 0 then (0 : ℤ) else 1 : ℤ) : ℂ)) *
+      (((if v + 1 = 0 then (0 : ℤ) else 1 : ℤ) : ℂ)) *
+      (((if v + 1 + 2 = 0 then (0 : ℤ) else 1 : ℤ) : ℂ)) *
+      Complex.exp (2 * Real.pi * Complex.I * ((0 : ZMod 29).val : ℂ) *
+        (v.val : ℂ) / ((29 : ℕ) : ℂ)) =
+      if v = 0 ∨ v = -1 ∨ v = -2 ∨ v = -3 then (0 : ℂ) else 1 := by
+    intro v
+    have hexp : Complex.exp (2 * Real.pi * Complex.I *
+        ((0 : ZMod 29).val : ℂ) * (v.val : ℂ) / ((29 : ℕ) : ℂ)) = 1 := by simp
+    rw [hexp, mul_one]
+    by_cases h0 : v = 0
+    · simp [h0]
+    · by_cases h1 : v = -1
+      · simp [h0, h1, e1]
+      · by_cases h2 : v = -2
+        · simp [h0, h1, h2, e2]
+        · by_cases h3 : v = -3
+          · simp [h0, h1, h2, h3, e3]
+          · have e1 : v + 1 ≠ 0 := by
+              intro hc
+              exact h1 (eq_neg_of_add_eq_zero_left hc)
+            have e2 : v + 2 ≠ 0 := by
+              intro hc
+              exact h2 (eq_neg_of_add_eq_zero_left hc)
+            have e3 : v + 1 + 2 ≠ 0 := by
+              intro hc
+              apply h3
+              have h' : v + 1 + 2 = v + 3 := by ring
+              rw [h'] at hc
+              exact eq_neg_of_add_eq_zero_left hc
+            simp [h0, h1, h2, h3, e1, e2, e3]
+  have hsum : ∑ v : ZMod 29,
+      (((if v = 0 then (0 : ℤ) else 1 : ℤ) : ℂ)) *
+      (((if v + 2 = 0 then (0 : ℤ) else 1 : ℤ) : ℂ)) *
+      (((if v + 1 = 0 then (0 : ℤ) else 1 : ℤ) : ℂ)) *
+      (((if v + 1 + 2 = 0 then (0 : ℤ) else 1 : ℤ) : ℂ)) *
+      Complex.exp (2 * Real.pi * Complex.I * ((0 : ZMod 29).val : ℂ) *
+        (v.val : ℂ) / ((29 : ℕ) : ℂ)) = 25 := by
+    have hstep : ∀ v : ZMod 29,
+        (if v = 0 ∨ v = -1 ∨ v = -2 ∨ v = -3 then (0 : ℂ) else 1) =
+          1 - (if v = 0 ∨ v = -1 ∨ v = -2 ∨ v = -3 then (1 : ℂ) else 0) := by
+      intro v
+      split_ifs <;> norm_num
+    have hcard : (Finset.univ.filter (fun v : ZMod 29 =>
+        v = 0 ∨ v = -1 ∨ v = -2 ∨ v = -3)).card = 4 := by
+      have hset : Finset.univ.filter (fun v : ZMod 29 =>
+          v = 0 ∨ v = -1 ∨ v = -2 ∨ v = -3) = {0, -1, -2, -3} := by
+        ext v
+        simp
+      rw [hset,
+        Finset.card_insert_of_notMem n1,
+        Finset.card_insert_of_notMem n2,
+        Finset.card_insert_of_notMem n3,
+        Finset.card_singleton]
+    calc ∑ v : ZMod 29,
+          (((if v = 0 then (0 : ℤ) else 1 : ℤ) : ℂ)) *
+          (((if v + 2 = 0 then (0 : ℤ) else 1 : ℤ) : ℂ)) *
+          (((if v + 1 = 0 then (0 : ℤ) else 1 : ℤ) : ℂ)) *
+          (((if v + 1 + 2 = 0 then (0 : ℤ) else 1 : ℤ) : ℂ)) *
+          Complex.exp (2 * Real.pi * Complex.I * ((0 : ZMod 29).val : ℂ) *
+            (v.val : ℂ) / ((29 : ℕ) : ℂ))
+        = ∑ v : ZMod 29,
+          (if v = 0 ∨ v = -1 ∨ v = -2 ∨ v = -3 then (0 : ℂ) else 1) :=
+          Finset.sum_congr rfl fun v _ => hterm v
+      _ = ∑ v : ZMod 29,
+          (1 - (if v = 0 ∨ v = -1 ∨ v = -2 ∨ v = -3 then (1 : ℂ) else 0)) :=
+          Finset.sum_congr rfl fun v _ => hstep v
+      _ = (29 : ℂ) - 4 := by
+          rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.sum_boole,
+            Finset.card_univ, ZMod.card, hcard]
+          simp [nsmul_eq_mul]
+      _ = 25 := by norm_num
+  rw [hsum] at hbound
+  have hnorm : ‖(25 : ℂ)‖ = 25 := by norm_num
+  rw [hnorm] at hbound
+  have hsqrt : 4 * Real.sqrt ((29 : ℕ) : ℝ) < 25 := by
+    have hlt : Real.sqrt ((29 : ℕ) : ℝ) < 25 / 4 := by
+      rw [Real.sqrt_lt' (by norm_num : (0 : ℝ) < 25 / 4)]
+      norm_num
+    have h4 : (4 : ℝ) * Real.sqrt ((29 : ℕ) : ℝ) < 4 * (25 / 4) :=
+      mul_lt_mul_of_pos_left hlt (by norm_num)
+    norm_num at h4
+    exact h4
+  exact (not_lt_of_ge hbound) hsqrt
+
 /- Lemma M (twisted-restricted Thm A'', §3.5). Uniform over all
    quadratics Q, all h0 ≠ 0 (mod l), all intervals I ⊆ [0, 2l), all
    residues r0 mod M0 = 2^(t0+1). The 1/√M0 factor is what corrects
    the epsilon recurrence from /4 to /3. Caveat from the note: M as
    literally stated in degree-2 §7.1 (uniform over ALL h0) is FALSE:
    for h0 = 0, Q = 0 the sum is (l-1)/2. The degree-3 application only
-   ever uses h0 = h ≠ 0, so nothing is lost. -/
+   ever uses h0 = h ≠ 0, so nothing is lost.
+
+   STEP 4 (2026-12-10): FALSE as stated — the abstract-χ defect (same
+   as Lemma W2): with constant χ ≡ 1 on F_ℓ^*, Q = ∅, I = range ℓ,
+   t₀ = 0, r₀ = 0 the left side is ≈ ℓ/2 while the bound is
+   26·A^0.32·ℓ^0.9698/√2; the ratio is 0.024 at ℓ = 10^100, 10.3 at
+   10^200 and 2748 at 10^287. No machine-checked counterexample:
+   certifying primality of such ℓ is infeasible in Lean. Minimal
+   repair: add the nontriviality hypothesis ∃ v, χ v = -1. (The
+   degree-2 §7.1 version without h₀ ≠ 0 is also false, but this file's
+   version already has h₀ ≠ 0 — the falsity here is the abstract-χ
+   defect, not the h₀ = 0 defect.) -/
 theorem lemmaM_degree3 {ℓ n : ℕ} (hℓ : Nat.Prime ℓ)
     (hn : 2 ^ n ≤ ℓ ∧ ℓ < 2 ^ (n + 1)) (χ : ZMod ℓ → ℤ)
     (hχ0 : χ 0 = 0) (hχmul : ∀ a b : ZMod ℓ, χ (a * b) = χ a * χ b)
@@ -129,7 +296,14 @@ theorem lemmaD1_degree3 {ℓ n : ℕ} (hℓ : Nat.Prime ℓ)
    |E[chi * (-1)^P]| ≤ 46 * A^0.107 * l^(-0.01008) = o(1),
    in both conventions. With rho = 1.33 (no tightening) the rate is
    l^(-0.00929); the tightened rho = 1.3226456 is certified, so the
-   0.01008 rate is the proved one. -/
+   0.01008 rate is the proved one.
+
+   STEP 4 (2026-12-10): FALSE as stated — the same abstract-χ defect
+   as Lemma W2: with constant χ, P = ∅, X = ℓ the correlation is
+   (ℓ−1)/ℓ ≈ 1, while the bound is 46·A^0.107·ℓ^(−0.01008) = 0.9876
+   at ℓ = 10^287 (Hstar ≈ 142 ≥ 2, so the Hstar hypotheses are
+   satisfiable). No machine-checked counterexample (same primality
+   reason as Lemma M). Minimal repair: add ∃ v, χ v = -1. -/
 theorem theoremD_degree3 {ℓ n : ℕ} (hℓ : Nat.Prime ℓ)
     (hn : 2 ^ n ≤ ℓ ∧ ℓ < 2 ^ (n + 1)) (χ : ZMod ℓ → ℤ)
     (hχ0 : χ 0 = 0) (hχmul : ∀ a b : ZMod ℓ, χ (a * b) = χ a * χ b)
@@ -149,7 +323,15 @@ theorem theoremD_degree3 {ℓ n : ℕ} (hℓ : Nat.Prime ℓ)
 
 /- Threshold for the stated bound: it is < 1 for l ≥ 10^287
    (log10 l ≥ 286.4); the assembly bound is < 1 for l ≥ 10^265
-   (10^269 with stated constants). H* ≥ 2 for log10 l ≥ 187.1. -/
+   (10^269 with stated constants). H* ≥ 2 for log10 l ≥ 187.1.
+
+   STEP 4 (2026-12-10): TRUE as stated, trivially: |rsCorr| ≤ (X−1)/X
+   < 1 from χ 0 = 0 alone (the u = 0 term vanishes; every other term
+   has |χ(u)·bitSign| ≤ 1). This is NOT the intended content — the
+   intended content is Theorem D's rate bound < 1, which is false for
+   abstract χ — so the sorry must NOT be closed by the crude bound;
+   the statement needs the nontriviality hypothesis to carry its
+   intended meaning. -/
 theorem theoremD_threshold {ℓ n : ℕ} (hℓ : Nat.Prime ℓ)
     (hn : 2 ^ n ≤ ℓ ∧ ℓ < 2 ^ (n + 1)) (χ : ZMod ℓ → ℤ)
     (hχ0 : χ 0 = 0) (hχmul : ∀ a b : ZMod ℓ, χ (a * b) = χ a * χ b)

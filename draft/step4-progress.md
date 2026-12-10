@@ -2881,3 +2881,157 @@ CopER7 4, LStar 5, FourTwirl 4, R2Width 4, CopER11 4,
 RSDegree3 4, BlowUp 2, ZaunerRouteANegatives 2, RobberBound 2,
 OrthoInfinite 4, NovoKrylov 2.
 
+Draft push after Wave 22: commit `f2fb18ae` ("draft: Wave 22 complete
+(DLPAC0 Weil+Boppana false, CopER7 closed, LStar log-estimate; pool
+100 -> 98)", 109 blobs, manifest 108/108 verified before push,
+remote HEAD confirmed).
+
+
+## Phase 2 — Wave 23 (launched 2026-12-10; pool 98 verified by inventory)
+
+Items: FourTwirl, R2Width, CopER11, RSDegree3; SRC excluded pending Trevor's decision.
+Coordinator pre-check (inventory, 2026-12-10): pool 98 verified, 87 files.
+Discrepancies vs the wave-22 "largest remaining" list: FourTwirl has 0 sorries
+(grep finds no `sorry` in the file; already clean — no worker assigned);
+CopER11 has 3 sorries, not 4 (main theorem `copNumberER11` already proved via
+the Wave 14 `hWinImplies` repair; remaining are the three per-category lemmas).
+R2Width 4, RSDegree3 4 confirmed.
+
+## Phase 2 — Wave 23 (partial: R2Width + CopER11 verified; RSDegree3 pending)
+
+### R2Width — DONE, verified: 0 closed, all 4 statements FALSE as stated
+
+Wave-22 pattern in every case: the load-bearing hypothesis is an unconstrained
+`Prop` or arbitrary `ℕ → ℕ`, admitting a trivial refuting instantiation.
+Counterexample theorems proved in-file (no statements changed, no new
+`sorry`/`admit`/`axiom`); minimal honest restatement recorded in each doc
+comment. Diff +82/−4 in `R2Width.lean` only (4 deletions are doc-comment
+closing lines). Fresh recompile exit 0, exactly the 4 original sorry warnings.
+`#print axioms` verified by the coordinator on a temp copy: three
+counterexamples depend on no axioms; `r2_rank_width_open_false` on standard
+`[propext, Quot.sound]` only.
+- `r2_width_lower_bound` FALSE: `DeMesmayThm37 := True`, `tw := fun _ => 0`
+  gives `(8-4)/4 = 1 ≤ 0` at `m = 8` (`r2_width_lower_bound_false`).
+  Restatement: replace the opaque `Prop` by the actual content of de Mesmay
+  Thm 3.7 for the highly twisted plat family, and `tw` by that family's
+  actual every-diagram treewidth.
+- `r2_tensor_network_cost` FALSE: `cost := fun _ => 0` refutes it at `g = 1`
+  (`r2_tensor_network_cost_false`). Restatement: replace `cost` by the actual
+  Markov–Shi contraction cost, derived from the restated (1).
+- `r2_bridge_open` FALSE (and genuinely open as mathematics): `Pi5Hard`
+  unconstrained, so `Pi5Hard := False` refutes it (`r2_bridge_open_false`).
+  Restatement: not a theorem at all but an open problem; record as a named
+  `Prop` with open status.
+- `r2_rank_width_open` FALSE (and genuinely open as mathematics):
+  `rankWidth g := g / 2` is neither pointwise `≥ g` nor bounded
+  (`r2_rank_width_open_false`). Restatement: replace `rankWidth` by the
+  actual (linear) rank-width of the plat Tait graphs as a function of `g`.
+
+### CopER11 — DONE, verified: 0 closed, 3 assessed
+
+No file changes (+0/−0). Fresh recompile exit 0, exactly the 3 sorry warnings
+(lines 150, 157, 167), matching the inventory.
+- `er11AbsoluteCapture` (Thm A): `er11IsAbsolute`/`er11CapturedRound1` are
+  opaque placeholders with no defining equations; no ER(11) graph or polarity
+  exists anywhere in Lean, so the pencil-through-pole argument has nothing to
+  attach to.
+- `er11InternalTrap` (Thm T): the exact matching criterion is about the
+  neighbourhood edge structure N(w) in the real ER(11) graph, which does not
+  exist in Lean; the finite verification cannot even be stated.
+- `er11ExternalWin` (Thm F): force-move existence at q ≡ 3 (mod 4) and the
+  10 failing starts' trap-ready moves are statements about the real polarity
+  game whose only evidence is Python computation (WS4's 136-pass check).
+- The Wave-22 CopER7 precedent does NOT extend: `hWinImplies` is already
+  applied at the main-theorem level (`copNumberER11` proved); any further
+  conditional restatement of a leaf would add a hypothesis that IS the
+  conclusion or a sub-case of it. The only honest non-trivial form needs the
+  explicit vertex-type lists as Lean data, which the file and the source notes
+  do not enumerate.
+- Falsity check: no counterexample constructible in Lean (opaque predicates);
+  in the intended interpretation the claims are true per WS3/WS4.
+- Bridge feasibility: the general framework exists (`TheoremQ.lean`
+  `CopsWin`/`CopsWinFrom`/`copNumber`; `SecantBounds.lean`
+  `copNumber_le_of_copsWin`) but no ER(11) `SimpleGraph` instance exists;
+  `RobberBound.lean`'s `IsERGraph` is only an order/degree shadow with a
+  known counterexample. Hard blocker: `copNumberER` is an opaque placeholder
+  whose declaration must not be modified, so `copNumberER 11 = copNumber
+  er11Graph` cannot be established by redefinition. Building the bridge is a
+  separate framework project spanning multiple waves.
+
+### RSDegree3 — first worker errored; coordinator re-check + focused re-dispatch
+
+The RSDegree3 worker errored (model response truncated, output token cap
+reached) with no report and no file changes (working tree clean of
+RSDegree3.lean edits). Coordinator re-read the file and verified numerics
+in Python (2026-12-10): `lemmaW2` is FALSE as stated (constant character
+χ ≡ 1 on nonzero, m = 0, ℓ = 29, h₀ = 1, h₁ = 2: sum = 25 > 4√29 ≈
+21.54 — machine-checkable, small prime); `lemmaM_degree3` is FALSE as
+stated (constant χ, Q = ∅, I = range ℓ, t₀ = 0, r₀ = 0: LHS ≈ ℓ/2 vs
+bound 26·A^0.32·ℓ^0.9698/√2; ratio 0.024 at ℓ = 10^100, 10.3 at 10^200,
+2748 at 10^287 — no machine-checked counterexample: primality
+certification of such ℓ is infeasible in Lean); `theoremD_degree3` is
+FALSE as stated (constant χ, P = ∅, X = ℓ: rsCorr = (ℓ−1)/ℓ ≈ 1 vs bound
+46·A^0.107·ℓ^(−0.01008) = 0.9876 at ℓ = 10^287, Hstar ≈ 142 ≥ 2 — same
+infeasibility note); `theoremD_threshold` is TRUE as stated, trivially
+(|rsCorr| ≤ (X−1)/X < 1 from χ 0 = 0 alone — NOT the intended content, so
+it must not be closed by the crude bound). Common repair for the three
+false ones: add nontriviality `∃ v, χ v = −1` (then χ is the Legendre
+character). A single focused worker was dispatched for the W2
+machine-checked counterexample + restatement and the doc-comment records.
+
+### RSDegree3 — DONE, verified: 0 closed, 3 statements FALSE as stated + 1 TRUE-but-trivial
+
+First worker errored (truncated, no changes); coordinator re-checked the
+file, verified numerics in Python, and dispatched one focused worker.
+Diff +186/−4 in `RSDegree3.lean` only (4 deletions are doc-comment closing
+lines). Fresh recompile exit 0, exactly the 4 sorry warnings, unchanged.
+`#print axioms` verified by the coordinator on a temp copy:
+`lemmaW2_counterexample` depends only on standard `[propext,
+Classical.choice, Quot.sound]`. No new `sorry`/`admit`/`axiom` (the one
+added line matching those words is a doc-comment sentence). Lemma M NOT
+attempted, per the hard rule.
+- `lemmaW2` FALSE as stated; counterexample PROVED in-file
+  (`lemmaW2_counterexample`): constant character χ ≡ 1 off 0 satisfies
+  χ 0 = 0, multiplicativity, |χ| ≤ 1; at ℓ = 29, h₀ = 1, h₁ = 2, m = 0
+  the four factors vanish exactly at v ∈ {0, −1, −2, −3}, so the sum is
+  29 − 4 = 25 > 4√29 ≈ 21.54 (√29 < 25/4 since 29 < 625/16). Restated
+  minimally with added nontriviality `(hχnontriv : ∃ v : ZMod ℓ,
+  χ v = -1)` (then χ is the Legendre character: F_ℓ^* cyclic,
+  homomorphisms to {±1} are trivial and Legendre); restated version
+  still a sorry. One new import (`Mathlib.Algebra.Field.ZMod`, for the
+  `Field (ZMod 29)` instance). Lean quirk recorded by the worker: plain
+  `decide` fails on ZMod 29 facts with a universally-quantified hypothesis
+  in context; the eight small facts live in a top-level helper
+  `zmod29_counterexample_facts`, destructured inside the proof.
+- `lemmaM_degree3` FALSE as stated (doc record only, no machine-checked
+  counterexample — certifying primality of the required ℓ is infeasible in
+  Lean): constant χ, Q = ∅, I = range ℓ, t₀ = 0, r₀ = 0 gives LHS ≈ ℓ/2
+  vs bound 26·A^0.32·ℓ^0.9698/√2; ratio 0.024 at ℓ = 10^100, 10.3 at
+  10^200, 2748 at 10^287. Repair: add nontriviality. (Note: this file's
+  version already has h₀ ≠ 0 — the falsity here is the abstract-χ defect,
+  not the degree-2 §7.1 h₀ = 0 defect.)
+- `theoremD_degree3` FALSE as stated (doc record only, same infeasibility
+  note): constant χ, P = ∅, X = ℓ gives rsCorr = (ℓ−1)/ℓ ≈ 1 vs bound
+  46·A^0.107·ℓ^(−0.01008) = 0.9876 at ℓ = 10^287 (Hstar ≈ 142 ≥ 2, so the
+  Hstar hypotheses are satisfiable). Repair: add nontriviality.
+- `theoremD_threshold` TRUE as stated, trivially (doc record only):
+  |rsCorr| ≤ (X−1)/X < 1 from χ 0 = 0 alone (the u = 0 term vanishes).
+  Recorded that this is NOT the intended content — the intended content
+  is theoremD's rate bound < 1, which is false for abstract χ — so the
+  sorry must NOT be closed by the crude bound; the statement needs
+  nontriviality to carry its intended meaning.
+
+## Phase 2 — Wave 23 COMPLETE (pool 98 → 98)
+
+Wave 23 closed 0 sorries. FourTwirl was already clean (0 sorries — the
+wave-22 "largest remaining" list was stale on this file; no worker
+assigned). R2Width: all 4 statements false as stated, counterexamples
+proved. CopER11: 3 assessed, none closable (opaque predicates, no ER(11)
+graph; bridge is a multi-wave framework project). RSDegree3: W2 false
+(counterexample proved, restated with nontriviality), Lemma M and
+Theorem D false (numerical, documented), threshold true-but-trivial
+(documented, must not be closed by the crude bound). Files gone clean:
+none (51 of 80 clean overall). Inventory verified 2026-12-10: total 98.
+Largest remaining: DLP FFSChar2 12, RSDegree2 6, WignerRigidity 6,
+RSSymmetric 6, DLPAC0 5, LStar 5, RoyEquivalences 4, CopER7 4, R2Width 4,
+CopER11 3, FourTwirl 0 (clean), RSDegree3 4, OrthoInfinite 4, NovoKrylov 2.

@@ -81,18 +81,57 @@ variable (DeMesmayThm37 : Prop) (tw : ℕ → ℕ)
     Bachman-Schleimer Thm 5.1). The `n` and `a` parameters and the
     bridge-number identification are recorded in the comment; the
     Lean statement carries m only, since the plat family itself is
-    not yet defined. -/
+    not yet defined.
+
+    FALSE AS STATED (2026-12-10, wave 23): `DeMesmayThm37` is an
+    unconstrained `Prop` and `tw` an arbitrary `ℕ → ℕ`, so taking
+    `DeMesmayThm37 := True` and `tw := fun _ => 0` gives
+    `(8-4)/4 = 1 ≤ 0`, a contradiction; see
+    `r2_width_lower_bound_false` below. Honest restatement: replace
+    the opaque `DeMesmayThm37` by the actual content of de Mesmay
+    Thm 3.7 for the highly twisted plat family, and `tw` by that
+    family's actual every-diagram treewidth (with the plat
+    parameters `n`, `a` and the bridge-number identification). -/
 theorem r2_width_lower_bound (hDM : DeMesmayThm37) (m : ℕ)
     (hm : 3 ≤ m) : (m - 4) / 4 ≤ tw m := by
   sorry -- TODO (step 2): derive from de Mesmay Thm 3.7 (taken as hypothesis hDM); needs the graph-theory / treewidth + knot-theory framework (first missing lemma), including the plat-diagram definition and the Johnson-Moriah / Tomova / Bachman-Schleimer chain.
 
+/-- Counterexample to `r2_width_lower_bound` as stated: with the
+    hypothesis an unconstrained `Prop` and `tw` an arbitrary
+    function, the claim is refuted by `True` and the zero function
+    at `m = 8`. -/
+theorem r2_width_lower_bound_false :
+    ¬ ∀ (P : Prop) (f : ℕ → ℕ), P → ∀ m : ℕ, 3 ≤ m → (m - 4) / 4 ≤ f m := by
+  intro h
+  have h8 := h True (fun _ => 0) trivial 8 (by decide)
+  exact (by decide : ¬ (8 - 4) / 4 ≤ 0) h8
+
 /-- Corollary (source §2): tensor-network contraction costs exp(Omega(g))
     on highly twisted plats. `cost g` is a placeholder for the
-    contraction cost as a function of bridge number. -/
+    contraction cost as a function of bridge number.
+
+    FALSE AS STATED (2026-12-10, wave 23): `cost` is an arbitrary
+    `ℕ → ℕ`, so taking `cost := fun _ => 0` refutes the claim at
+    `g = 1` (any `2 ^ (c * 1) ≥ 1` exceeds `0`); see
+    `r2_tensor_network_cost_false` below. Honest restatement:
+    replace `cost` by the actual Markov–Shi tensor-network
+    contraction cost for the highly twisted plat family, and derive
+    the bound from the (restated) `r2_width_lower_bound`. -/
 theorem r2_tensor_network_cost (hDM : DeMesmayThm37) (m : ℕ)
     (hm : 3 ≤ m) (cost : ℕ → ℕ) :
     ∃ c : ℕ, 1 ≤ c ∧ ∀ g : ℕ, 2 ^ (c * g) ≤ cost g := by
   sorry -- TODO (step 2): Markov-Shi T^{O(1)} exp[O(tw)] from r2_width_lower_bound; needs the tensor-network cost model on top of the treewidth framework.
+
+/-- Counterexample to `r2_tensor_network_cost` as stated: the zero
+    cost function refutes the claimed exponential lower bound. -/
+theorem r2_tensor_network_cost_false :
+    ¬ ∀ (P : Prop) (m : ℕ), P → 3 ≤ m → ∀ cost : ℕ → ℕ,
+      ∃ c : ℕ, 1 ≤ c ∧ ∀ g : ℕ, 2 ^ (c * g) ≤ cost g := by
+  intro h
+  obtain ⟨c, -, hc⟩ := h True 3 trivial (by decide) (fun _ => 0)
+  have h1 := hc 1
+  have hpos : 0 < 2 ^ (c * 1) := Nat.pow_pos (by decide)
+  exact (Nat.not_le_of_gt hpos) h1
 
 /-- The bridge to classical time is OPEN (source §3, WS-B): no route
     from tw = Omega(g) to Pi_5 not in P. Three layers: wrong error
@@ -103,15 +142,54 @@ theorem r2_tensor_network_cost (hDM : DeMesmayThm37) (m : ℕ)
     than treewidth on some graphs). Stated as an explicit open
     statement, NOT as a proved theorem. `Pi5Hard` is a placeholder
     for "weak additive Jones approximation on plat closures is not
-    in P". -/
+    in P".
+
+    FALSE AS STATED (2026-12-10, wave 23): `Pi5Hard` is an
+    unconstrained `Prop`, so taking `Pi5Hard := False` refutes the
+    claim; see `r2_bridge_open_false` below. Honest restatement:
+    this is not a theorem at all but an open problem — it should be
+    recorded as a named `Prop` (the actual statement "weak additive
+    Jones approximation on plat closures is not in P") with its
+    open status, not asserted as a proved theorem. -/
 theorem r2_bridge_open (hDM : DeMesmayThm37) (Pi5Hard : Prop) :
     Pi5Hard := by
   sorry -- TODO (step 2): OPEN -- the bridge from tw = Omega(g) to Pi_5 not in P has no known route; the torus-knot falsifier (width_does_not_imply_hardness above) shows width alone cannot give it. Do not close this sorry without a bridge argument.
 
+/-- Counterexample to `r2_bridge_open` as stated: an arbitrary
+    `Prop` cannot be proved from an arbitrary hypothesis; `False`
+    is the refuting instance. -/
+theorem r2_bridge_open_false :
+    ¬ ∀ (P : Prop) (Q : Prop), P → Q := by
+  intro h
+  exact h True False trivial
+
 /-- The most concrete open sub-question (source §E, R2-a): is the
     rank-width / linear rank-width of the plat Tait graphs Omega(g)
     or o(g)? It decides the FeynmanDD escape. Stated as an explicit
-    open statement. -/
+    open statement.
+
+    FALSE AS STATED (2026-12-10, wave 23): `rankWidth` is an
+    arbitrary `ℕ → ℕ`, so taking `rankWidth g := g / 2` refutes
+    both disjuncts (it is neither `≥ g` at `g = 1` nor bounded by
+    any constant); see `r2_rank_width_open_false` below. Honest
+    restatement: replace `rankWidth` by the actual (linear)
+    rank-width of the plat Tait graphs as a function of `g`; the
+    disjunction is then the genuine open question. -/
 theorem r2_rank_width_open (rankWidth : ℕ → ℕ) :
     (∀ g : ℕ, g ≤ rankWidth g) ∨ (∃ C : ℕ, ∀ g : ℕ, rankWidth g ≤ C) := by
   sorry -- TODO (step 2): OPEN -- rank-width of plat Tait graphs unknown; needs the rank-width framework plus small-g brute-force data (WS-C computations: tw tracks rows, not g, at g <= 5).
+
+/-- Counterexample to `r2_rank_width_open` as stated: the function
+    `g ↦ g / 2` is neither pointwise `≥ g` nor bounded. -/
+theorem r2_rank_width_open_false :
+    ¬ ∀ rankWidth : ℕ → ℕ,
+      (∀ g : ℕ, g ≤ rankWidth g) ∨ (∃ C : ℕ, ∀ g : ℕ, rankWidth g ≤ C) := by
+  intro h
+  obtain h1 | h2 := h (fun g => g / 2)
+  · have h11 := h1 1
+    simp at h11
+  · obtain ⟨C, hC⟩ := h2
+    have hCg := hC (2 * C + 2)
+    have hdiv : (2 * C + 2) / 2 = C + 1 := by omega
+    rw [hdiv] at hCg
+    omega
