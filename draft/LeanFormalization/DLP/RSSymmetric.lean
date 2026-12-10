@@ -25,6 +25,15 @@ import Mathlib.Tactic.NormNum
   in this file has been compiled or checked against Lean 4.36.0 / Mathlib.
   Do NOT build or load this file until approval is given for processing the Mathlib snapshot (see `~/workspace/lean-formalization/STATUS.md`).
 
+  Status 2026-12-10 (wave 21): the six theorems below are FALSE as
+  stated — `E` is an unconstrained variable, so a constant function
+  refutes each bound at `ℓ = 2` (see the `*_counterexample` theorems,
+  all proved, no new sorries). The real content needs Lemma W (the Weil
+  bound for mixed character sums) plus the transfer-operator /
+  super-eigenfunction machinery, with `E` defined as the actual
+  character-sum expectation; no honest non-trivial restatement exists
+  without that definition. The six sorries are left in place.
+
   First missing lemma: as rank 5 -- the Weil bound for mixed character
   sums (Lemma W, <= 3 sqrt l), which Mathlib lacks. Every `sorry`
   below carries a `-- TODO (step 2)` note; there are no silent sorries.
@@ -62,10 +71,55 @@ theorem symmetric_quad_prefactor_cube : (34764 : ℕ) ≤ 34800 := by decide
     |E[chi(u) (-1)^{P(b(u))}]| <= 2.25 (2 + ln l) l^{-0.1304},
     hence o(1); the bound is < 1 for l >= 5.63 x 10^14.
     (The case a = 0 is a linear form, covered by Lemma L* with the
-    slower rate l^{-0.0885}.) -/
+    slower rate l^{-0.0885}.)
+
+    FALSE AS STATED (2026-12-10, wave 21): `E` is an unconstrained
+    variable, so the constant function `E = 7` refutes this at `ℓ = 2`,
+    where the right-hand side is ≈ 5.536 < 7 (see
+    `symmetric_quad_field_counterexample`). The real content needs
+    Lemma W (the Weil bound for mixed character sums, missing from
+    Mathlib) plus the transfer-operator / super-eigenfunction
+    machinery, with `E` defined as the actual character-sum
+    expectation; no honest non-trivial restatement exists without
+    defining `E` that way. -/
 theorem symmetric_quad_field (ℓ : ℕ) (hℓ : Nat.Prime ℓ) :
     E ℓ ≤ 2.25 * (2 + Real.log ℓ) * (ℓ : ℝ) ^ (-0.1304 : ℝ) := by
   sorry -- TODO (step 2): Lemma D3 + the pi/4 transfer-operator bound (rho_{pi/4} = 1.292, C_{pi/4} = 1.2291) + the §4.1 assembly; needs the Weil bound (first missing lemma, as rank 5) and the l^1 machinery.
+
+/-- Counterexample to `symmetric_quad_field` as stated (2026-12-10,
+    wave 21): with the constant function `E = 7` and the prime `ℓ = 2`,
+    the claimed bound fails, since the right-hand side at `ℓ = 2` is
+    ≈ 5.536 < 7 (the exact value is
+    2.25 * (2 + ln 2) * 2^{-0.1304} ≈ 5.5359). The Lean proof uses
+    only the crude estimates `ln 2 < 0.6931471808`
+    (`Real.log_two_lt_d9`) and `2^{-0.1304} < 1`, giving the upper
+    bound 2.25 * 2.6931471808 = 6.0596 < 7. This refutes the theorem
+    as stated, not the source mathematics: in the source, `E` is the
+    actual character-sum expectation, which does satisfy the bound
+    (once Lemma W and the transfer-operator machinery are in place).
+    The same point holds asymptotically: the bound tends to 0 as
+    ℓ → ∞, so even `E = 1` refutes it at large ℓ (the source bound is
+    < 1 for ℓ ≥ 5.63 × 10¹⁴); the `ℓ = 2` instance is used here
+    because certifying primality of a 10¹⁴-scale prime in Lean is
+    infeasible. -/
+theorem symmetric_quad_field_counterexample :
+    ∃ (E : ℕ → ℝ) (ℓ : ℕ), Nat.Prime ℓ ∧
+      ¬ (E ℓ ≤ 2.25 * (2 + Real.log ℓ) * (ℓ : ℝ) ^ (-0.1304 : ℝ)) := by
+  refine ⟨fun _ => 7, 2, Nat.prime_two, ?_⟩
+  have hlog : Real.log (2 : ℝ) < 0.6931471808 := Real.log_two_lt_d9
+  have hlogpos : (0 : ℝ) < Real.log 2 := Real.log_pos (by norm_num)
+  have hrpow : (2 : ℝ) ^ (-0.1304 : ℝ) < 1 :=
+    Real.rpow_lt_one_of_one_lt_of_neg (by norm_num) (by norm_num)
+  change ¬ (7 : ℝ) ≤ 2.25 * (2 + Real.log ((2 : ℕ) : ℝ)) * (((2 : ℕ) : ℝ)) ^ (-0.1304 : ℝ)
+  push_cast
+  rw [not_le]
+  calc 2.25 * (2 + Real.log 2) * (2 : ℝ) ^ (-0.1304 : ℝ)
+      < 2.25 * (2 + Real.log 2) * 1 :=
+        mul_lt_mul_of_pos_left hrpow (by linarith [hlogpos])
+    _ = 2.25 * (2 + Real.log 2) := mul_one _
+    _ < 2.25 * (2 + 0.6931471808) :=
+        mul_lt_mul_of_pos_left (by linarith [hlog]) (by norm_num)
+    _ < 7 := by norm_num
 
 /- Taylor tail bound for exp, used for the rigorous log bounds below:
     exact terms through x^5/120, geometric tail. -/
@@ -161,10 +215,52 @@ lemma log1292_hi : Real.log 1.292 < (0.3697 : ℝ) * 0.6931471803 := by
   rwa [Real.log_exp] at h2
 
 /-- Theorem 1, cube convention: |E| <= 3.48 (2 + ln l) l^{-0.1304},
-    bound < 1 for l >= 3.6 x 10^16. -/
+    bound < 1 for l >= 3.6 x 10^16.
+
+    FALSE AS STATED (2026-12-10, wave 21): `E` is an unconstrained
+    variable, so the constant function `E = 10` refutes this at
+    `ℓ = 2`, where the right-hand side is ≈ 8.562 < 10 (see
+    `symmetric_quad_cube_counterexample`). The real content needs
+    Lemma W (the Weil bound for mixed character sums, missing from
+    Mathlib) plus the transfer-operator / super-eigenfunction
+    machinery, with `E` defined as the actual character-sum
+    expectation; no honest non-trivial restatement exists without
+    defining `E` that way. -/
 theorem symmetric_quad_cube (ℓ : ℕ) (hℓ : Nat.Prime ℓ) :
     E ℓ ≤ 3.48 * (2 + Real.log ℓ) * (ℓ : ℝ) ^ (-0.1304 : ℝ) := by
   sorry -- TODO (step 2): as symmetric_quad_field, cube normalisation; needs the Weil bound (first missing lemma).
+
+/-- Counterexample to `symmetric_quad_cube` as stated (2026-12-10,
+    wave 21): with the constant function `E = 10` and the prime
+    `ℓ = 2`, the claimed bound fails, since the right-hand side at
+    `ℓ = 2` is ≈ 8.562 < 10 (the exact value is
+    3.48 * (2 + ln 2) * 2^{-0.1304} ≈ 8.5622). The Lean proof uses
+    only the crude estimates `ln 2 < 0.6931471808`
+    (`Real.log_two_lt_d9`) and `2^{-0.1304} < 1`, giving the upper
+    bound 3.48 * 2.6931471808 = 9.3722 < 10. As with
+    `symmetric_quad_field`, this refutes the theorem as stated, not
+    the source mathematics; the `ℓ = 2` instance is used because
+    certifying primality of a 10¹⁶-scale prime in Lean is infeasible
+    (the source bound is < 1 for ℓ ≥ 3.6 × 10¹⁶, so even `E = 1`
+    refutes it at large ℓ). -/
+theorem symmetric_quad_cube_counterexample :
+    ∃ (E : ℕ → ℝ) (ℓ : ℕ), Nat.Prime ℓ ∧
+      ¬ (E ℓ ≤ 3.48 * (2 + Real.log ℓ) * (ℓ : ℝ) ^ (-0.1304 : ℝ)) := by
+  refine ⟨fun _ => 10, 2, Nat.prime_two, ?_⟩
+  have hlog : Real.log (2 : ℝ) < 0.6931471808 := Real.log_two_lt_d9
+  have hlogpos : (0 : ℝ) < Real.log 2 := Real.log_pos (by norm_num)
+  have hrpow : (2 : ℝ) ^ (-0.1304 : ℝ) < 1 :=
+    Real.rpow_lt_one_of_one_lt_of_neg (by norm_num) (by norm_num)
+  change ¬ (10 : ℝ) ≤ 3.48 * (2 + Real.log ((2 : ℕ) : ℝ)) * (((2 : ℕ) : ℝ)) ^ (-0.1304 : ℝ)
+  push_cast
+  rw [not_le]
+  calc 3.48 * (2 + Real.log 2) * (2 : ℝ) ^ (-0.1304 : ℝ)
+      < 3.48 * (2 + Real.log 2) * 1 :=
+        mul_lt_mul_of_pos_left hrpow (by linarith [hlogpos])
+    _ = 3.48 * (2 + Real.log 2) := mul_one _
+    _ < 3.48 * (2 + 0.6931471808) :=
+        mul_lt_mul_of_pos_left (by linarith [hlog]) (by norm_num)
+    _ < 10 := by norm_num
 
 /-- The rate identity behind Theorem 1 (source §5):
     0.5 - log_2(1.292) = 0.1304, so rho^{n+1} <= rho l^{log_2 rho}
@@ -194,10 +290,50 @@ theorem symmetric_quad_rate :
     / sqrt l, and asymptotically |E| << (2 + ln l) l^{-0.0885}.
     The field bound is < 1 for l >= 2.31 x 10^18; the cube bound for
     l >= 5.9 x 10^20. The rate is governed by the parity component
-    1.33^m (0.5 - log_2 1.33 = 0.088574..., stated as -0.0885). -/
+    1.33^m (0.5 - log_2 1.33 = 0.088574..., stated as -0.0885).
+
+    FALSE AS STATED (2026-12-10, wave 21): `E` is an unconstrained
+    variable, so the constant function `E = 3` refutes this at
+    `ℓ = 2`, where the right-hand side is ≈ 2.533 < 3 (see
+    `symmetric_cubic_field_counterexample`). The real content needs
+    Lemma W (the Weil bound for mixed character sums, missing from
+    Mathlib) plus the transfer-operator / super-eigenfunction
+    machinery, with `E` defined as the actual character-sum
+    expectation; no honest non-trivial restatement exists without
+    defining `E` that way. -/
 theorem symmetric_cubic_field (ℓ : ℕ) (hℓ : Nat.Prime ℓ) :
     E ℓ ≤ (2 + Real.log ℓ) * (ℓ : ℝ) ^ (-0.0885 : ℝ) := by
   sorry -- TODO (step 2): Z/4 Fourier expansion of (-1)^{C(s,3)} (components r = 0, 2 parity via Lemma L*, r = 1, 3 at theta = pi/4) + triangle inequality + §4.1 assembly; needs the Weil bound (first missing lemma).
+
+/-- Counterexample to `symmetric_cubic_field` as stated (2026-12-10,
+    wave 21): with the constant function `E = 3` and the prime
+    `ℓ = 2`, the claimed bound fails, since the right-hand side at
+    `ℓ = 2` is ≈ 2.533 < 3 (the exact value is
+    (2 + ln 2) * 2^{-0.0885} ≈ 2.5329). The Lean proof uses only the
+    crude estimates `ln 2 < 0.6931471808` (`Real.log_two_lt_d9`) and
+    `2^{-0.0885} < 1`, giving the upper bound 2.6931471808 < 3. As
+    with `symmetric_quad_field`, this refutes the theorem as stated,
+    not the source mathematics; the `ℓ = 2` instance is used because
+    certifying primality of a 10¹⁸-scale prime in Lean is infeasible
+    (the source bound is < 1 for ℓ ≥ 2.31 × 10¹⁸, so even `E = 1`
+    refutes it at large ℓ). -/
+theorem symmetric_cubic_field_counterexample :
+    ∃ (E : ℕ → ℝ) (ℓ : ℕ), Nat.Prime ℓ ∧
+      ¬ (E ℓ ≤ (2 + Real.log ℓ) * (ℓ : ℝ) ^ (-0.0885 : ℝ)) := by
+  refine ⟨fun _ => 3, 2, Nat.prime_two, ?_⟩
+  have hlog : Real.log (2 : ℝ) < 0.6931471808 := Real.log_two_lt_d9
+  have hlogpos : (0 : ℝ) < Real.log 2 := Real.log_pos (by norm_num)
+  have hrpow : (2 : ℝ) ^ (-0.0885 : ℝ) < 1 :=
+    Real.rpow_lt_one_of_one_lt_of_neg (by norm_num) (by norm_num)
+  change ¬ (3 : ℝ) ≤ (2 + Real.log ((2 : ℕ) : ℝ)) * (((2 : ℕ) : ℝ)) ^ (-0.0885 : ℝ)
+  push_cast
+  rw [not_le]
+  calc (2 + Real.log 2) * (2 : ℝ) ^ (-0.0885 : ℝ)
+      < (2 + Real.log 2) * 1 :=
+        mul_lt_mul_of_pos_left hrpow (by linarith [hlogpos])
+    _ = 2 + Real.log 2 := mul_one _
+    _ < 2 + 0.6931471808 := by linarith [hlog]
+    _ < 3 := by norm_num
 
 /-- Prefactor check for Theorem 3, k = 3 (PROVED, rational
     computation): 2 sqrt 2 * 1.3844 * 1.33 = 5.208 <= 5.21. -/
@@ -215,14 +351,91 @@ theorem digit_sum_prefactor_k4 : (7365 : ℕ) ≤ 7370 := by decide
     k = 3: |E| <= 5.21 (2 + ln l) l^{-0.0885}, bound < 1 for
     l >= 7.92 x 10^28;
     k = 4: |E| <= 7.37 (2 + ln l) l^{-0.0885}, bound < 1 for
-    l >= 1.01 x 10^31. -/
+    l >= 1.01 x 10^31.
+
+    FALSE AS STATED (2026-12-10, wave 21): `E` is an unconstrained
+    variable, so constant functions refute both bounds at `ℓ = 2`:
+    the k = 3 right-hand side is ≈ 13.196 < 15 and the k = 4
+    right-hand side is ≈ 18.668 < 20 (see
+    `digit_sum_mod8_field_counterexample` and
+    `digit_sum_mod16_field_counterexample`). The real content needs
+    Lemma W (the Weil bound for mixed character sums, missing from
+    Mathlib) plus the transfer-operator / super-eigenfunction
+    machinery (including the per-α certificates for α = πr/8 and
+    α = πr/16), with `E` defined as the actual character-sum
+    expectation; no honest non-trivial restatement exists without
+    defining `E` that way. -/
 theorem digit_sum_mod8_field (ℓ : ℕ) (hℓ : Nat.Prime ℓ) :
     E ℓ ≤ 5.21 * (2 + Real.log ℓ) * (ℓ : ℝ) ^ (-0.0885 : ℝ) := by
   sorry -- TODO (step 2): Corollary D4 + §4.1 assembly; needs the Weil bound (first missing lemma) and the per-alpha super-eigenfunction certificates for alpha = pi r / 8.
 
+/-- Counterexample to `digit_sum_mod8_field` as stated (2026-12-10,
+    wave 21): with the constant function `E = 15` and the prime
+    `ℓ = 2`, the claimed bound fails, since the right-hand side at
+    `ℓ = 2` is ≈ 13.196 < 15 (the exact value is
+    5.21 * (2 + ln 2) * 2^{-0.0885} ≈ 13.1964). The Lean proof uses
+    only the crude estimates `ln 2 < 0.6931471808`
+    (`Real.log_two_lt_d9`) and `2^{-0.0885} < 1`, giving the upper
+    bound 5.21 * 2.6931471808 = 14.0313 < 15. As with
+    `symmetric_quad_field`, this refutes the theorem as stated, not
+    the source mathematics; the `ℓ = 2` instance is used because
+    certifying primality of a 10²⁸-scale prime in Lean is infeasible
+    (the source bound is < 1 for ℓ ≥ 7.92 × 10²⁸, so even `E = 1`
+    refutes it at large ℓ). -/
+theorem digit_sum_mod8_field_counterexample :
+    ∃ (E : ℕ → ℝ) (ℓ : ℕ), Nat.Prime ℓ ∧
+      ¬ (E ℓ ≤ 5.21 * (2 + Real.log ℓ) * (ℓ : ℝ) ^ (-0.0885 : ℝ)) := by
+  refine ⟨fun _ => 15, 2, Nat.prime_two, ?_⟩
+  have hlog : Real.log (2 : ℝ) < 0.6931471808 := Real.log_two_lt_d9
+  have hlogpos : (0 : ℝ) < Real.log 2 := Real.log_pos (by norm_num)
+  have hrpow : (2 : ℝ) ^ (-0.0885 : ℝ) < 1 :=
+    Real.rpow_lt_one_of_one_lt_of_neg (by norm_num) (by norm_num)
+  change ¬ (15 : ℝ) ≤ 5.21 * (2 + Real.log ((2 : ℕ) : ℝ)) * (((2 : ℕ) : ℝ)) ^ (-0.0885 : ℝ)
+  push_cast
+  rw [not_le]
+  calc 5.21 * (2 + Real.log 2) * (2 : ℝ) ^ (-0.0885 : ℝ)
+      < 5.21 * (2 + Real.log 2) * 1 :=
+        mul_lt_mul_of_pos_left hrpow (by linarith [hlogpos])
+    _ = 5.21 * (2 + Real.log 2) := mul_one _
+    _ < 5.21 * (2 + 0.6931471808) :=
+        mul_lt_mul_of_pos_left (by linarith [hlog]) (by norm_num)
+    _ < 15 := by norm_num
+
 theorem digit_sum_mod16_field (ℓ : ℕ) (hℓ : Nat.Prime ℓ) :
     E ℓ ≤ 7.37 * (2 + Real.log ℓ) * (ℓ : ℝ) ^ (-0.0885 : ℝ) := by
   sorry -- TODO (step 2): Corollary D4 + §4.1 assembly; needs the Weil bound (first missing lemma) and the per-alpha super-eigenfunction certificates for alpha = pi r / 16.
+
+/-- Counterexample to `digit_sum_mod16_field` as stated (2026-12-10,
+    wave 21): with the constant function `E = 20` and the prime
+    `ℓ = 2`, the claimed bound fails, since the right-hand side at
+    `ℓ = 2` is ≈ 18.668 < 20 (the exact value is
+    7.37 * (2 + ln 2) * 2^{-0.0885} ≈ 18.6675). The Lean proof uses
+    only the crude estimates `ln 2 < 0.6931471808`
+    (`Real.log_two_lt_d9`) and `2^{-0.0885} < 1`, giving the upper
+    bound 7.37 * 2.6931471808 = 19.8485 < 20. As with
+    `symmetric_quad_field`, this refutes the theorem as stated, not
+    the source mathematics; the `ℓ = 2` instance is used because
+    certifying primality of a 10³¹-scale prime in Lean is infeasible
+    (the source bound is < 1 for ℓ ≥ 1.01 × 10³¹, so even `E = 1`
+    refutes it at large ℓ). -/
+theorem digit_sum_mod16_field_counterexample :
+    ∃ (E : ℕ → ℝ) (ℓ : ℕ), Nat.Prime ℓ ∧
+      ¬ (E ℓ ≤ 7.37 * (2 + Real.log ℓ) * (ℓ : ℝ) ^ (-0.0885 : ℝ)) := by
+  refine ⟨fun _ => 20, 2, Nat.prime_two, ?_⟩
+  have hlog : Real.log (2 : ℝ) < 0.6931471808 := Real.log_two_lt_d9
+  have hlogpos : (0 : ℝ) < Real.log 2 := Real.log_pos (by norm_num)
+  have hrpow : (2 : ℝ) ^ (-0.0885 : ℝ) < 1 :=
+    Real.rpow_lt_one_of_one_lt_of_neg (by norm_num) (by norm_num)
+  change ¬ (20 : ℝ) ≤ 7.37 * (2 + Real.log ((2 : ℕ) : ℝ)) * (((2 : ℕ) : ℝ)) ^ (-0.0885 : ℝ)
+  push_cast
+  rw [not_le]
+  calc 7.37 * (2 + Real.log 2) * (2 : ℝ) ^ (-0.0885 : ℝ)
+      < 7.37 * (2 + Real.log 2) * 1 :=
+        mul_lt_mul_of_pos_left hrpow (by linarith [hlogpos])
+    _ = 7.37 * (2 + Real.log 2) := mul_one _
+    _ < 7.37 * (2 + 0.6931471808) :=
+        mul_lt_mul_of_pos_left (by linarith [hlog]) (by norm_num)
+    _ < 20 := by norm_num
 
 /-- Lemma D0 (period of C(s,j) mod 2, PROVED in the source §1 by
     Lucas's theorem): for fixed j, C(s,j) mod 2 depends only on
@@ -321,7 +534,53 @@ theorem lemmaD0_period (s : ℕ) :
     per-alpha super-eigenfunction certificates for
     alpha = pi r / 2^k, r = 1, ..., 2^{k-1} - 1. Numerical evidence
     only (lambda(alpha) <= 0.661323 on a 2-degree grid). Stated as an
-    explicit open statement, NOT as a proved theorem. -/
+    explicit open statement, NOT as a proved theorem.
+
+    FALSE AS STATED (2026-12-10, wave 21): as with the other theorems
+    here, `E` is an unconstrained variable, so the constant function
+    `E = 20` refutes this at `ℓ = 2`, where the right-hand side is
+    ≈ 18.668 < 20 (see `digit_sum_mod32_open_counterexample`).
+    Separately from that, the statement is genuinely OPEN as
+    mathematics: closing it requires the per-α super-eigenfunction
+    certificates for α = πr/32, r = 1, …, 15, which do not exist
+    (source §7.3; numerical evidence only, λ(α) ≤ 0.661323 on a 2°
+    grid). The real content needs Lemma W plus the
+    transfer-operator / super-eigenfunction machinery with `E`
+    defined as the actual character-sum expectation; no honest
+    non-trivial restatement exists without defining `E` that way. -/
 theorem digit_sum_mod32_open (ℓ : ℕ) (hℓ : Nat.Prime ℓ) :
     E ℓ ≤ 7.37 * (2 + Real.log ℓ) * (ℓ : ℝ) ^ (-0.0885 : ℝ) := by
   sorry -- TODO (step 2): OPEN for k >= 5 -- the per-alpha certificates for alpha = pi r / 32 do not exist; do not close this sorry without them.
+
+/-- Counterexample to `digit_sum_mod32_open` as stated (2026-12-10,
+    wave 21): with the constant function `E = 20` and the prime
+    `ℓ = 2`, the claimed bound fails, since the right-hand side at
+    `ℓ = 2` is ≈ 18.668 < 20 (the exact value is
+    7.37 * (2 + ln 2) * 2^{-0.0885} ≈ 18.6675). The Lean proof uses
+    only the crude estimates `ln 2 < 0.6931471808`
+    (`Real.log_two_lt_d9`) and `2^{-0.0885} < 1`, giving the upper
+    bound 7.37 * 2.6931471808 = 19.8485 < 20. This refutes the
+    statement as written — because `E` is an unconstrained variable
+    — not the open mathematical question behind it: closing the
+    statement genuinely requires the per-α super-eigenfunction
+    certificates for α = πr/32, r = 1, …, 15, which do not exist
+    (source §7.3), together with Lemma W and `E` defined as the
+    actual character-sum expectation. -/
+theorem digit_sum_mod32_open_counterexample :
+    ∃ (E : ℕ → ℝ) (ℓ : ℕ), Nat.Prime ℓ ∧
+      ¬ (E ℓ ≤ 7.37 * (2 + Real.log ℓ) * (ℓ : ℝ) ^ (-0.0885 : ℝ)) := by
+  refine ⟨fun _ => 20, 2, Nat.prime_two, ?_⟩
+  have hlog : Real.log (2 : ℝ) < 0.6931471808 := Real.log_two_lt_d9
+  have hlogpos : (0 : ℝ) < Real.log 2 := Real.log_pos (by norm_num)
+  have hrpow : (2 : ℝ) ^ (-0.0885 : ℝ) < 1 :=
+    Real.rpow_lt_one_of_one_lt_of_neg (by norm_num) (by norm_num)
+  change ¬ (20 : ℝ) ≤ 7.37 * (2 + Real.log ((2 : ℕ) : ℝ)) * (((2 : ℕ) : ℝ)) ^ (-0.0885 : ℝ)
+  push_cast
+  rw [not_le]
+  calc 7.37 * (2 + Real.log 2) * (2 : ℝ) ^ (-0.0885 : ℝ)
+      < 7.37 * (2 + Real.log 2) * 1 :=
+        mul_lt_mul_of_pos_left hrpow (by linarith [hlogpos])
+    _ = 7.37 * (2 + Real.log 2) := mul_one _
+    _ < 7.37 * (2 + 0.6931471808) :=
+        mul_lt_mul_of_pos_left (by linarith [hlog]) (by norm_num)
+    _ < 20 := by norm_num

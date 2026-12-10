@@ -2539,3 +2539,172 @@ DLPAC0 6, RoyEquivalences 4, CopER7 5, LStar 5.
   `analysis-rs-degree1.md` §5 plus the companion lemma; the
   |E| ≤ 1 bound provably does not imply the decay). Pool:
   106 → 105.
+
+## Phase 2 — Wave 21 (launched 2026-12-10; pool 105 verified by inventory)
+
+Three workers in parallel (fresh coordinator; wave-20 coordinator completed):
+- DLP NovoKrylov (7) — STATEMENT-WRITING pass (new kind of work).
+  Wave 20 established all seven statements are literally `True`
+  placeholders; the file is exhausted under sorry-elimination rules.
+  Build the Krylov/Jacobi definitions the statements need (from
+  `analysis-gi-novo-krylov.md`: per-vertex Krylov data = closed-walk
+  data, determined by 2-WL; 34-vertex witness, 102 vs 67 2-WL
+  classes), starting with `krylov_eq_closed_walks`, then
+  `krylov_strictly_weaker` and `srg_same_parameters_identical_krylov`.
+  Prove each restated statement where closable; where not, leave the
+  real statement as a sorry with the precise obstruction documented
+  in-file. Do not invent content the notes do not support.
+- NewFields WignerRigidity (6) — attempt-or-assess. Uhlhorn /
+  enumeration data / ortho machinery. `wigner_ray_level` is
+  suspected FALSE as stated (no homogeneity hypothesis, unlike
+  `wigner_vector_level`): a map doubling one ray is bijective and
+  perp-preserving but equals no (anti)linear map — verify and, if
+  so, prove a machine-checked counterexample and restate honestly.
+- DLP RSSymmetric (6) — attempt-or-assess. Weil bound + transfer
+  operator. Note the file is SUPERSEDED by the full degree-2 proof
+  in RSDegree2.lean; do not duplicate that work. All six sorries
+  bound `E ℓ` where `E` is an arbitrary `variable` placeholder —
+  suspected FALSE as stated (constant E refutes the bounds); verify
+  and, if so, prove machine-checked counterexamples in-file.
+- EXCLUDED: `RoyEquivalences.lean` and anything touching the
+  Structural Rank Conjecture — Trevor is deciding whether to restate
+  SRC with the generic-matrix definition; `roy_1995_thm_1_5`
+  (SRC ↔ WeakSchanuel) cannot be proved as stated now that SRC is
+  proved false. Leave that file alone until the decision lands.
+
+## Phase 2 — Wave 21 COMPLETE (pool 105 → 100)
+
+Wave 21 closed 5 sorries (NovoKrylov 5, WignerRigidity 0,
+RSSymmetric 0). Files gone clean: none (51 of 80 clean overall).
+Inventory verified 2026-12-10: total 100. Largest remaining: DLP
+FFSChar2 12, NovoKrylov 2, RSDegree2 6, WignerRigidity 6,
+RSSymmetric 6, DLPAC0 6, RoyEquivalences 4, CopER7 5, LStar 5.
+
+- DLP NovoKrylov (7) — STATEMENT-WRITING pass, DONE, verified: 5
+  closed, 7 → 2, thm 13 → 23. Fresh recompile exit 0 by coordinator
+  (exactly the 2 sorry warnings, lines 301, 512). `#print axioms`
+  on all five newly proved theorems (olean freshly rebuilt first):
+  standard axioms only (`smith_blocks_k_boson_walks` only
+  `[Quot.sound]`). Only this file touched (+487/−52); three imports
+  added; no already-proved theorem changed (coordinator checked the
+  diff: deletions are only the old `True`-placeholder doc comments
+  and statements). New definitions: `krylovOp` (left-multiplication
+  by A), `krylovSubspace` (span of {Aᵏe_v}), `momentEval`.
+  Restated + proved: `krylov_eq_closed_walks` (WS-A Thm 1, finite
+  form — subspace A-invariant, finrank ≤ card V, closed-walk
+  sequence obeys a linear recurrence of order exactly the Krylov
+  dimension via Cayley–Hamilton on the restricted operator; the
+  full Stieltjes/Jacobi correspondence is documented in-file as
+  still open); `srg_same_parameters_identical_krylov`
+  (conditional form — A² = αI + βA + γJ + constant row sum d gives
+  m_{k+2} = αm_k + βm_{k+1} + γdᵏ, two-step induction, so same
+  parameters ⟹ identical closed-walk sequences);
+  `no_canonical_start` (Theorem O, conditional form —
+  automorphism-equivariant start on a vertex-transitive graph is
+  constant); `quantum_krylov_adds_nothing` (moment-functional
+  shadow — any polynomial measurement value agrees on graphs with
+  identical per-vertex closed-walk data; doc is explicit the
+  quantum half, every q-query circuit's outcome probability IS
+  such a functional plus cost accounting, still needs a
+  quantum-circuit framework); `smith_blocks_k_boson_walks`
+  (conditional form following the `krylov_determined_by_2WL`
+  precedent — k-equivalence + walk-data constant on it + a
+  non-isomorphic k-equivalent pair ⟹ walk data agree on a
+  non-isomorphic pair). Restated, remain as REAL open statements
+  (2 sorries, obstructions in-file): `krylov_strictly_weaker`
+  (∃ 34×34 matrices with identical per-vertex closed-walk
+  multisets + Lemma-A colourings with 102 vs 67 pair-colour
+  classes; obstruction: the Arvind Thm 17 witness pair and 2-WL
+  colourings as data + WL framework — do not fake with a smaller
+  pair); `cfi_k4_identical_krylov` (∃ distinct 28×28 matrices
+  with identical per-vertex closed-walk sequences; obstruction:
+  the CFI(K4) construction as data, 4-clique separation 8 vs 0
+  needs clique counting). The file is no longer exhausted: its two
+  remaining sorries are real open statements, not placeholders.
+
+- NewFields WignerRigidity (6) — DONE, verified: 0 closed, 6 → 6,
+  but `wigner_ray_level` restated to its real content with a
+  proved counterexample. Fresh recompile exit 0 by coordinator
+  (exactly the 6 sorry warnings, no others). `#print axioms` on
+  `wigner_ray_level_counterexample`, `rayDouble_bijective`,
+  `rayDouble_homogeneous`, `rayDouble_perp` (olean freshly rebuilt
+  first): standard axioms only. Only this file touched (+156/−8);
+  one sorry removed (old `wigner_ray_level`), one added
+  (restated), net 0; no already-proved theorem changed.
+  **Headline finding — the original statement was vacuous AND its
+  intended reading false:** (a) as literally written, the
+  conclusion `∃ U, …` never mentioned σ, so any U witnessed it
+  (vacuously true, not false); (b) the intended reading — σ
+  itself equals a unitary or antiunitary — is false even WITH a
+  homogeneity hypothesis, proved by the ray-doubling map
+  (`rayDouble`: double the e₁-ray, fix all other vectors; new
+  theorems `rayDouble_bijective`, `rayDouble_homogeneous`,
+  `rayDouble_perp`): bijective, homogeneous, ⊥-preserving in
+  dimension 3, but equals no (anti)linear map (any such U has
+  U(e₁) = 2e₁, U(e₂) = e₂, hence U(e₁+e₂) = 2e₁+e₂ ≠
+  e₁+e₂ = σ(e₁+e₂)). Coordinator verified the reasoning and the
+  restated statement by reading. Honest restatement: added `hhom`
+  AND fixed the conclusion to the raywise-scalar form — `∃ ν,
+  (∀ x, ν x ≠ 0) ∧ ((∃ U' ≃ₗᵢ, ∀ x, σ x = ν x • U' x) ∨
+  (∃ U' ≃ₗᵢ⋆, ∀ x, σ x = ν x • U' x))` — the true ray-level
+  Uhlhorn statement; keeps its single sorry with the Uhlhorn
+  obstruction documented. `wigner_vector_level` assessed,
+  unchanged: obstruction chain Uhlhorn (not in Mathlib — needs
+  double-complement/collinearity + fundamental theorem of
+  projective geometry + σ ∈ {id, conj}) → ray decomposition →
+  exclude antiunitary via homogeneity (formalizable) → extract ν
+  by choice (formalizable given the decomposition); nothing
+  closable now. `f24Models`/`f33Models`/`f34Models` assessed:
+  script exists (`~/workspace/new-fields/check_ortho_wigner_finite_aut.py`,
+  1,247 lines, 88 checks); F₂⁴/F₃³ flat data exists as Python
+  edge-lists (`cegis_F2_4_all.txt`, 315 lines; `cegis_F3_3_all.txt`,
+  520 lines); F₃⁴ has NO flat list of 72,280 models —
+  `f34_family_sets.pkl` (11.8 MB) holds parameter dicts keyed by
+  bitmask, models constructed by `build_cone`/`build_shapeB`/
+  `build_gline` from 4-vertex graph types, census exact by type.
+  Verdict: NOT transcribable into a proof — each entry must become
+  a full `OrthoSpace` (V, zero, perp, add, smul + 15 axiom proofs)
+  and the census needs per-model non-ortho-linear ⊥-automorphism
+  witnesses; no graph→`OrthoSpace` framework and no
+  twin-reduction/`GL`-enumeration framework exists; F₃⁴
+  additionally needs the type-constructor + PGL-stabiliser-counting
+  framework, not a list. The `[]` shortcut remains refused.
+  `census_no_rigid_models` assessed, nothing closable (needs the
+  lists + frameworks).
+
+- DLP RSSymmetric (6) — DONE, verified: 0 closed, 6 → 6, but all
+  six statements found FALSE as stated, each now with a proved
+  `*_counterexample` theorem in-file. Fresh recompile exit 0 by
+  coordinator (exactly the 6 sorry warnings, no others). `#print
+  axioms` on the counterexamples (olean freshly rebuilt first):
+  standard axioms only. Only this file touched (+264/−5); the 5
+  deletions are doc-comment closing lines only, no proof code
+  removed or altered; no already-proved theorem changed. All six
+  theorems bound `E ℓ` where `E : ℕ → ℝ` is an unconstrained
+  `variable` placeholder, so a constant E refutes each bound at
+  the prime ℓ = 2 (ℓ = 2 chosen because certifying primality of a
+  10¹⁴-scale prime in Lean is infeasible; the falsity is about E
+  being unconstrained). Counterexamples, all at ℓ = 2, proved with
+  only the crude rigorous estimates ln 2 < 0.6931471808
+  (`Real.log_two_lt_d9`) and 2^(−r) < 1: `symmetric_quad_field`
+  (E = 7; exact RHS 5.5359, crude bound 6.0596 < 7);
+  `symmetric_quad_cube` (E = 10; RHS 8.5622, crude 9.3722 < 10);
+  `symmetric_cubic_field` (E = 3; RHS 2.5329, crude 2.6931 < 3);
+  `digit_sum_mod8_field` (E = 15; RHS 13.1964, crude 14.0313 <
+  15); `digit_sum_mod16_field` (E = 20; RHS 18.6675, crude 19.8485
+  < 20); `digit_sum_mod32_open` (E = 20; same RHS/bound).
+  Coordinator re-verified the four RHS values in Python
+  (5.5359, 2.5329, 13.1964, 18.6675). Each counterexample sits
+  immediately after its sorry theorem with a doc comment giving
+  the exact RHS, the crude bound, and the note that this refutes
+  the statement as written, not the source mathematics (where E
+  is the actual character-sum expectation); each theorem's doc
+  now carries a "FALSE AS STATED (2026-12-10, wave 21)"
+  paragraph: the real content needs Lemma W (Weil bound, missing
+  from Mathlib) + the transfer-operator / super-eigenfunction
+  machinery with E defined as the actual expectation, and no
+  honest non-trivial restatement exists without defining E. The
+  six sorries are left in place (per precedent); `digit_sum_mod32_open`
+  additionally documents that closing it genuinely requires the
+  per-α certificates for α = πr/32, r = 1,…,15, which do not
+  exist (numerical evidence only, λ(α) ≤ 0.661323).

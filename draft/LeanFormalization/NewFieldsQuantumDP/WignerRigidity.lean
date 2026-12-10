@@ -301,19 +301,167 @@ theorem dim_two_no_rigidity :
   simp [he₁, EuclideanSpace.single, inner_smul_right] at h0
 
 
-/-- W3 Theorem 1.4 / Wigner's theorem at ray level: in Hilbert
-space of dimension ≥ 3, `⊥` determines collinearity (double
-complement lines), so a `⊥`-bijection of rays is induced by
-`c • (unitary / antiunitary)` — the ortho-analogue of the
-fundamental theorem of projective geometry. -/
+/-- The ray-doubling map on `ℂ³`: double the `e₁`-ray, fix every
+  other vector. It is bijective, homogeneous and `⊥`-preserving,
+  but equals no (anti)linear map — the separating example that
+  kills the exact-equality form of `wigner_ray_level` (compare
+  the `scaleJump` map in dimension 2). -/
+noncomputable def rayDouble (x : EuclideanSpace ℂ (Fin 3)) : EuclideanSpace ℂ (Fin 3) :=
+  if x 1 = 0 ∧ x 2 = 0 then (2 : ℂ) • x else x
+
+noncomputable def rayHalf (x : EuclideanSpace ℂ (Fin 3)) : EuclideanSpace ℂ (Fin 3) :=
+  if x 1 = 0 ∧ x 2 = 0 then (1 / 2 : ℂ) • x else x
+
+theorem rayDouble_of_mem {x : EuclideanSpace ℂ (Fin 3)}
+    (hx : x 1 = 0 ∧ x 2 = 0) : rayDouble x = (2 : ℂ) • x := by
+  simp [rayDouble, hx]
+
+theorem rayDouble_of_not_mem {x : EuclideanSpace ℂ (Fin 3)}
+    (hx : ¬ (x 1 = 0 ∧ x 2 = 0)) : rayDouble x = x := by
+  simp [rayDouble, hx]
+
+theorem rayHalf_of_mem {x : EuclideanSpace ℂ (Fin 3)}
+    (hx : x 1 = 0 ∧ x 2 = 0) : rayHalf x = (1 / 2 : ℂ) • x := by
+  simp [rayHalf, hx]
+
+theorem rayHalf_of_not_mem {x : EuclideanSpace ℂ (Fin 3)}
+    (hx : ¬ (x 1 = 0 ∧ x 2 = 0)) : rayHalf x = x := by
+  simp [rayHalf, hx]
+
+theorem rayDouble_bijective : Function.Bijective rayDouble := by
+  rw [Function.bijective_iff_has_inverse]
+  refine ⟨rayHalf, ?_, ?_⟩
+  · intro x
+    by_cases hx : x 1 = 0 ∧ x 2 = 0
+    · have h1 : ((2 : ℂ) • x) 1 = 0 ∧ ((2 : ℂ) • x) 2 = 0 := by
+        constructor <;> simp [hx.1, hx.2]
+      rw [rayDouble_of_mem hx, rayHalf_of_mem h1, smul_smul,
+        show (1 / 2 : ℂ) * 2 = 1 by norm_num, one_smul]
+    · rw [rayDouble_of_not_mem hx, rayHalf_of_not_mem hx]
+  · intro x
+    by_cases hx : x 1 = 0 ∧ x 2 = 0
+    · have h1 : ((1 / 2 : ℂ) • x) 1 = 0 ∧ ((1 / 2 : ℂ) • x) 2 = 0 := by
+        constructor <;> simp [hx.1, hx.2]
+      rw [rayHalf_of_mem hx, rayDouble_of_mem h1, smul_smul,
+        show (2 : ℂ) * (1 / 2) = 1 by norm_num, one_smul]
+    · rw [rayHalf_of_not_mem hx, rayDouble_of_not_mem hx]
+
+theorem rayDouble_homogeneous :
+    ∀ (c : ℂ) (x : EuclideanSpace ℂ (Fin 3)),
+      rayDouble (c • x) = c • rayDouble x := by
+  intro c x
+  by_cases hx : x 1 = 0 ∧ x 2 = 0
+  · have h1 : (c • x) 1 = 0 ∧ (c • x) 2 = 0 := by
+      constructor <;> simp [hx.1, hx.2]
+    rw [rayDouble_of_mem h1, rayDouble_of_mem hx, smul_smul, smul_smul,
+      mul_comm (2 : ℂ) c]
+  · by_cases hc : c = 0
+    · subst hc
+      simp [rayDouble]
+    · have h1 : ¬ ((c • x) 1 = 0 ∧ (c • x) 2 = 0) := by
+        intro h
+        apply hx
+        have e1 : c * x 1 = 0 := by simpa using h.1
+        have e2 : c * x 2 = 0 := by simpa using h.2
+        exact ⟨(mul_eq_zero.mp e1).resolve_left hc, (mul_eq_zero.mp e2).resolve_left hc⟩
+      rw [rayDouble_of_not_mem h1, rayDouble_of_not_mem hx]
+
+theorem rayDouble_perp :
+    ∀ x y : EuclideanSpace ℂ (Fin 3),
+      inner ℂ x y = 0 ↔ inner ℂ (rayDouble x) (rayDouble y) = 0 := by
+  intro x y
+  by_cases hx : x 1 = 0 ∧ x 2 = 0 <;> by_cases hy : y 1 = 0 ∧ y 2 = 0 <;>
+    simp [rayDouble, hx, hy, inner_smul_left, inner_smul_right]
+
+/-- The intended reading of `wigner_ray_level` is FALSE, even
+  with homogeneity: the ray-doubling map is a bijective
+  homogeneous `⊥`-automorphism of `ℂ³` that equals no unitary
+  and no antiunitary. (So a homogeneity hypothesis alone does
+  not repair the original statement; the honest restatement
+  below allows a raywise scalar.) -/
+theorem wigner_ray_level_counterexample :
+    ∃ σ : EuclideanSpace ℂ (Fin 3) → EuclideanSpace ℂ (Fin 3),
+      Function.Bijective σ ∧
+      (∀ (c : ℂ) (x : EuclideanSpace ℂ (Fin 3)), σ (c • x) = c • σ x) ∧
+      (∀ x y : EuclideanSpace ℂ (Fin 3),
+        inner ℂ x y = 0 ↔ inner ℂ (σ x) (σ y) = 0) ∧
+      ¬ (∃ U' : EuclideanSpace ℂ (Fin 3) ≃ₗᵢ[ℂ] EuclideanSpace ℂ (Fin 3),
+          ∀ x, σ x = U' x) ∧
+      ¬ (∃ U' : EuclideanSpace ℂ (Fin 3) ≃ₗᵢ⋆[ℂ] EuclideanSpace ℂ (Fin 3),
+          ∀ x, σ x = U' x) := by
+  refine ⟨rayDouble, rayDouble_bijective, rayDouble_homogeneous,
+    rayDouble_perp, ?_, ?_⟩
+  · rintro ⟨U', hU'⟩
+    set e₁ : EuclideanSpace ℂ (Fin 3) := EuclideanSpace.single 0 1 with he₁
+    set e₂ : EuclideanSpace ℂ (Fin 3) := EuclideanSpace.single 1 1 with he₂
+    have he₁1 : e₁ 1 = 0 := by simp [he₁, EuclideanSpace.single]
+    have he₁2 : e₁ 2 = 0 := by simp [he₁, EuclideanSpace.single]
+    have he₂1 : e₂ 1 ≠ 0 := by simp [he₂, EuclideanSpace.single]
+    have hsum1 : (e₁ + e₂) 1 ≠ 0 := by
+      simp [he₁, he₂, EuclideanSpace.single]
+    have hd1 : rayDouble e₁ = (2 : ℂ) • e₁ :=
+      rayDouble_of_mem ⟨he₁1, he₁2⟩
+    have hd2 : rayDouble e₂ = e₂ := by
+      apply rayDouble_of_not_mem
+      intro h
+      exact he₂1 h.1
+    have hds : rayDouble (e₁ + e₂) = e₁ + e₂ := by
+      apply rayDouble_of_not_mem
+      intro h
+      exact hsum1 h.1
+    have hUadd := map_add U' e₁ e₂
+    rw [← hU' (e₁ + e₂), hds, ← hU' e₁, hd1, ← hU' e₂, hd2] at hUadd
+    have hcancel : e₁ = (2 : ℂ) • e₁ := add_right_cancel hUadd
+    have h0 := congrArg (inner ℂ e₁) hcancel
+    simp [he₁, EuclideanSpace.single, inner_smul_right] at h0
+  · rintro ⟨U', hU'⟩
+    set e₁ : EuclideanSpace ℂ (Fin 3) := EuclideanSpace.single 0 1 with he₁
+    set e₂ : EuclideanSpace ℂ (Fin 3) := EuclideanSpace.single 1 1 with he₂
+    have he₁1 : e₁ 1 = 0 := by simp [he₁, EuclideanSpace.single]
+    have he₁2 : e₁ 2 = 0 := by simp [he₁, EuclideanSpace.single]
+    have he₂1 : e₂ 1 ≠ 0 := by simp [he₂, EuclideanSpace.single]
+    have hsum1 : (e₁ + e₂) 1 ≠ 0 := by
+      simp [he₁, he₂, EuclideanSpace.single]
+    have hd1 : rayDouble e₁ = (2 : ℂ) • e₁ :=
+      rayDouble_of_mem ⟨he₁1, he₁2⟩
+    have hd2 : rayDouble e₂ = e₂ := by
+      apply rayDouble_of_not_mem
+      intro h
+      exact he₂1 h.1
+    have hds : rayDouble (e₁ + e₂) = e₁ + e₂ := by
+      apply rayDouble_of_not_mem
+      intro h
+      exact hsum1 h.1
+    have hUadd := map_add U' e₁ e₂
+    rw [← hU' (e₁ + e₂), hds, ← hU' e₁, hd1, ← hU' e₂, hd2] at hUadd
+    have hcancel : e₁ = (2 : ℂ) • e₁ := add_right_cancel hUadd
+    have h0 := congrArg (inner ℂ e₁) hcancel
+    simp [he₁, EuclideanSpace.single, inner_smul_right] at h0
+
+/-- W3 Theorem 1.4 / Wigner's theorem at ray level, RESTATED
+  (wave 21): the original statement was FALSE as stated, in two
+  ways. First, its conclusion did not mention `σ` at all, so it
+  was vacuously true (any `U` witnesses it). Second, the intended
+  reading — that `σ` itself equals a unitary or antiunitary — is
+  false, and adding a homogeneity hypothesis does NOT repair it:
+  `wigner_ray_level_counterexample` (the ray-doubling map) is
+  bijective, homogeneous and `⊥`-preserving in dimension 3, but
+  equals no (anti)linear map. The true ray-level statement is
+  that `σ` agrees with a unitary or antiunitary up to a raywise
+  scalar `ν`: homogeneity is what makes `σ` descend to rays at
+  all, and Uhlhorn's theorem says the induced ray map is induced
+  by a unitary/antiunitary. -/
 theorem wigner_ray_level {H : Type*} [NormedAddCommGroup H]
     [InnerProductSpace ℂ H] [CompleteSpace H] [FiniteDimensional ℂ H]
     (hdim : 3 ≤ Module.finrank ℂ H)
     {σ : H → H} (hbij : Function.Bijective σ)
+    (hhom : ∀ (c : ℂ) (x : H), σ (c • x) = c • σ x)
     (hperp : ∀ x y : H, inner ℂ x y = 0 ↔ inner ℂ (σ x) (σ y) = 0) :
-    ∃ (U : H → H), (∃ U' : H ≃ₗᵢ[ℂ] H, ∀ x, U x = U' x) ∨
-      (∃ U' : H ≃ₗᵢ⋆[ℂ] H, ∀ x, U x = U' x) := by
-  sorry -- TODO (step 2): Uhlhorn's theorem plus the `σ`-constraint (over `ℂ`, `σ ∈ {id, conj}`); the antiunitary case is the second disjunct. This is the ray-level rigidity that survives while vector-level rigidity fails.
+    ∃ (ν : H → ℂ),
+      (∀ x, ν x ≠ 0) ∧
+      ((∃ U' : H ≃ₗᵢ[ℂ] H, ∀ x, σ x = ν x • U' x) ∨
+        (∃ U' : H ≃ₗᵢ⋆[ℂ] H, ∀ x, σ x = ν x • U' x)) := by
+  sorry -- TODO (step 2): Uhlhorn's theorem (not in Mathlib): a ⊥-bijection of rays in dimension ≥ 3 is induced by a unitary/antiunitary; the raywise scalar ν is then extracted from σ against U'. The exact-equality form (σ = U') is FALSE — see wigner_ray_level_counterexample.
 
 /-- W2 Theorem 2 (twin reduction): `|Aut(Γ)| = (∏ t_C!) · |Aut_w(Γ~)|`
 — the naive wreath formula is wrong. The C₄ blow-up is the
