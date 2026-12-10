@@ -59,6 +59,8 @@ with `ψ z = ℓ (Pi.single z 1)`, so no abstract Riesz theorem is needed.
 
 namespace Lifting
 
+open scoped Pointwise
+
 /-! ### Linearity of `fourierCoeff` -/
 
 theorem fourierCoeff_zero {t : ℕ} (S : Finset (Fin t)) :
@@ -334,15 +336,16 @@ theorem degLE_of_mem_charSpan {t : ℕ} {φ : (Fin t → Bool) → ℝ} {d : ℕ
 and `B` is the `ε`-ball in the sup norm. -/
 theorem approxDegLE_iff_mem_add {t : ℕ} {ε : ℝ} {f : (Fin t → Bool) → ℝ} {d : ℕ} :
     ApproxDegLE ε f d ↔
-      f ∈ (charSpan (d + 1) : Set ((Fin t → Bool) → ℝ)) + ballSet ε := by
+      f ∈ (charSpan (d + 1) (t := t) : Set ((Fin t → Bool) → ℝ)) + ballSet (t := t) ε := by
   constructor
   · rintro ⟨φ, hdeg, happrox⟩
-    have hφ : φ ∈ (charSpan (d + 1) : Set ((Fin t → Bool) → ℝ)) :=
+    have hφ : φ ∈ (charSpan (d + 1) (t := t) : Set ((Fin t → Bool) → ℝ)) :=
       mem_charSpan_of_degLE hdeg
     have hb : f - φ ∈ ballSet ε := by
       intro z
       exact happrox z
-    exact Set.mem_add.mpr ⟨φ, hφ, f - φ, hb, add_sub_cancel⟩
+    refine Set.mem_add.mpr ⟨φ, hφ, f - φ, hb, ?_⟩
+    simp
   · intro hf
     rw [Set.mem_add] at hf
     obtain ⟨w, hw, b, hb, hwb⟩ := hf
@@ -351,8 +354,7 @@ theorem approxDegLE_iff_mem_add {t : ℕ} {ε : ℝ} {f : (Fin t → Bool) → �
       rw [← hwb]
       rfl
     have h2 : f z - w z = b z := by
-      rw [h1]
-      exact add_sub_cancel_left
+      rw [h1, add_sub_cancel_left]
     rw [h2]
     exact hb z
 
@@ -366,8 +368,7 @@ theorem ballSet_closed {t : ℕ} (ε : ℝ) : IsClosed (ballSet (t := t) ε) := 
   exact isClosed_iInter fun z => isClosed_Icc.preimage (continuous_apply z)
 
 theorem ballSet_convex {t : ℕ} (ε : ℝ) : Convex ℝ (ballSet (t := t) ε) := by
-  intro x hx y hy a b ha hb hab
-  intro z
+  intro x hx y hy a b ha hb hab z
   have h1 : (a • x + b • y) z = a * x z + b * y z := by
     simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
   rw [h1]
@@ -404,7 +405,7 @@ theorem ballSet_isCompact {t : ℕ} (ε : ℝ) : IsCompact (ballSet (t := t) ε)
     rw [hempty]
     exact isCompact_empty
   · have hε' : 0 ≤ ε := not_lt.mp hε
-    apply Metric.isCompact_of_isClosed_isBounded (ballSet_closed ε)
+    apply Metric.isCompact_of_isClosed_isBounded (ballSet_closed (t := t) ε)
     rw [isBounded_iff_forall_norm_le]
     exact ⟨ε, fun g hg => norm_le_of_mem_ballSet hg hε'⟩
 
@@ -412,22 +413,23 @@ theorem ballSet_isCompact {t : ℕ} (ε : ℝ) : IsCompact (ballSet (t := t) ε)
 closed) and `B` is compact, so a sequence in `W + B` has a subsequence
 whose `B`-part converges, forcing the `W`-part to converge too. -/
 theorem isClosed_add_charSpan_ballSet {t : ℕ} (d : ℕ) (ε : ℝ) :
-    IsClosed ((charSpan (d + 1) : Set ((Fin t → Bool) → ℝ)) + ballSet ε) := by
+    IsClosed ((charSpan (d + 1) (t := t) : Set ((Fin t → Bool) → ℝ)) + ballSet (t := t) ε) := by
   rw [← isSeqClosed_iff_isClosed]
   intro u x hu hx
-  choose w b hw hb hub using fun n => Set.mem_add.mp (hu n)
-  obtain ⟨b∞, hb∞, φ, hφ, hlim⟩ := (ballSet_isCompact ε).tendsto_subseq hb
-  have hwlim : Filter.Tendsto (w ∘ φ) Filter.atTop (nhds (x - b∞)) := by
+  choose w hw b hb hub using fun n => Set.mem_add.mp (hu n)
+  obtain ⟨blim, hblim, φ, hφ, hlim⟩ := (ballSet_isCompact (t := t) ε).tendsto_subseq hb
+  have hwlim : Filter.Tendsto (w ∘ φ) Filter.atTop (nhds (x - blim)) := by
     have hsub : Filter.Tendsto (fun n => u (φ n) - b (φ n)) Filter.atTop
-        (nhds (x - b∞)) :=
+        (nhds (x - blim)) :=
       (hx.comp hφ.tendsto_atTop).sub hlim
     have hweq : ∀ n, w (φ n) = u (φ n) - b (φ n) := fun n =>
       eq_sub_of_add_eq (hub (φ n))
     exact Filter.Tendsto.congr (fun n => (hweq n).symm) hsub
-  have hxW : x - b∞ ∈ charSpan (d + 1) :=
-    (Submodule.isClosed_of_finiteDimensional (charSpan (d + 1))).mem_of_tendsto hwlim
+  have hxW : x - blim ∈ charSpan (d + 1) :=
+    (Submodule.isClosed_of_finiteDimensional (charSpan (d + 1) (t := t))).mem_of_tendsto hwlim
       (Filter.Eventually.of_forall fun n => hw (φ n))
-  exact Set.mem_add.mpr ⟨x - b∞, hxW, b∞, hb∞, sub_add_cancel⟩
+  refine Set.mem_add.mpr ⟨x - blim, hxW, blim, hblim, ?_⟩
+  simp
 
 /-- Hard direction of the orthogonality principle (Sherstov Thm 3.3 /
 Lee–Zhang Lemma 1): if `f` is not `ε`-approximable at degree `d`
@@ -453,11 +455,11 @@ dual polynomial. -/
 theorem dualPoly_exists_of_not_approxDegLE {t : ℕ} {ε : ℝ} {f : (Fin t → Bool) → ℝ}
     {d : ℕ} (hε : 0 ≤ ε) (h : ¬ ApproxDegLE ε f d) :
     ∃ ψ, DualPoly ε f (d + 1) ψ := by
-  have hmem : f ∉ (charSpan (d + 1) : Set ((Fin t → Bool) → ℝ)) + ballSet ε := by
+  have hmem : f ∉ (charSpan (d + 1) (t := t) : Set ((Fin t → Bool) → ℝ)) + ballSet (t := t) ε := by
     intro hf
     exact h (approxDegLE_iff_mem_add.mpr hf)
   obtain ⟨ℓ, u, hsep, hlt⟩ := geometric_hahn_banach_closed_point
-    ((Submodule.convex (charSpan (d + 1))).add (ballSet_convex ε))
+    ((Submodule.convex (charSpan (d + 1) (t := t))).add (ballSet_convex (t := t) ε))
     (isClosed_add_charSpan_ballSet d ε) hmem
   have h0ball : (0 : (Fin t → Bool) → ℝ) ∈ ballSet ε := by
     intro z
@@ -469,8 +471,8 @@ theorem dualPoly_exists_of_not_approxDegLE {t : ℕ} {ε : ℝ} {f : (Fin t → 
     by_contra hne
     have h0 : ∀ c : ℝ, c * ℓ w < u := by
       intro c
-      have hmem' : c • w ∈ (charSpan (d + 1) : Set ((Fin t → Bool) → ℝ)) + ballSet ε :=
-        Set.mem_add.mpr ⟨c • w, Submodule.smul_mem _ _ hw, 0, h0ball, by simp⟩
+      have hmem' : c • w ∈ (charSpan (d + 1) (t := t) : Set ((Fin t → Bool) → ℝ)) + ballSet (t := t) ε :=
+        Set.mem_add.mpr ⟨c • w, Submodule.smul_mem (charSpan (d + 1) (t := t)) _ hw, 0, h0ball, by simp⟩
       have hle := hsep _ hmem'
       rwa [map_smul, smul_eq_mul] at hle
     have hbig := h0 ((|u| + 1) / ℓ w)
@@ -500,7 +502,7 @@ theorem dualPoly_exists_of_not_approxDegLE {t : ℕ} {ε : ℝ} {f : (Fin t → 
   have hψpos : 0 < ∑ z, |ψ z| := by
     have hnn : 0 ≤ ∑ z, |ψ z| := Finset.sum_nonneg (fun z _ => abs_nonneg _)
     by_contra hcon
-    have hzero : ∑ z, |ψ z| = 0 := le_antisymm (le_of_not_lt hcon) hnn
+    have hzero : ∑ z, |ψ z| = 0 := le_antisymm (not_lt.mp hcon) hnn
     have hψz : ∀ z, ψ z = 0 := by
       intro z
       have hz := (Finset.sum_eq_zero_iff_of_nonneg
@@ -512,8 +514,8 @@ theorem dualPoly_exists_of_not_approxDegLE {t : ℕ} {ε : ℝ} {f : (Fin t → 
       intro z _
       rw [hψz z, zero_mul]
     have h0mem : (0 : (Fin t → Bool) → ℝ)
-        ∈ (charSpan (d + 1) : Set ((Fin t → Bool) → ℝ)) + ballSet ε :=
-      Set.mem_add.mpr ⟨0, Submodule.zero_mem _, 0, h0ball, add_zero 0⟩
+        ∈ (charSpan (d + 1) (t := t) : Set ((Fin t → Bool) → ℝ)) + ballSet (t := t) ε :=
+      Set.mem_add.mpr ⟨0, Submodule.zero_mem (charSpan (d + 1) (t := t)), 0, h0ball, add_zero 0⟩
     have h0lt := hsep 0 h0mem
     rw [map_zero] at h0lt
     linarith
@@ -523,21 +525,23 @@ theorem dualPoly_exists_of_not_approxDegLE {t : ℕ} {ε : ℝ} {f : (Fin t → 
     intro z
     show |if 0 ≤ ψ z then ε else -ε| ≤ ε
     by_cases hz : 0 ≤ ψ z
-    · simp only [if_pos hz, abs_of_nonneg hε]
-    · simp only [if_neg hz, abs_neg, abs_of_nonneg hε]
+    · rw [ite_eq_left hz]
+      exact le_of_eq (abs_of_nonneg hε)
+    · rw [ite_eq_right hz]
+      exact le_of_eq (by rw [abs_neg, abs_of_nonneg hε])
   have hbstar_inner : ∑ z, ψ z * bstar z = ε * ∑ z, |ψ z| := by
     rw [Finset.mul_sum]
     apply Finset.sum_congr rfl
     intro z _
     show ψ z * (if 0 ≤ ψ z then ε else -ε) = ε * |ψ z|
     by_cases hz : 0 ≤ ψ z
-    · rw [if_pos hz, abs_of_nonneg hz]
+    · rw [ite_eq_left hz, abs_of_nonneg hz]
       exact mul_comm _ _
-    · rw [if_neg hz, abs_of_neg (lt_of_not_le hz)]
+    · rw [ite_eq_right hz, abs_of_neg (lt_of_not_ge hz)]
       ring
   have hkey : ε * ∑ z, |ψ z| < u := by
-    have hmem' : bstar ∈ (charSpan (d + 1) : Set ((Fin t → Bool) → ℝ)) + ballSet ε :=
-      Set.mem_add.mpr ⟨0, Submodule.zero_mem _, bstar, hbstar_mem, zero_add _⟩
+    have hmem' : bstar ∈ (charSpan (d + 1) (t := t) : Set ((Fin t → Bool) → ℝ)) + ballSet (t := t) ε :=
+      Set.mem_add.mpr ⟨0, Submodule.zero_mem (charSpan (d + 1) (t := t)), bstar, hbstar_mem, zero_add _⟩
     have hle := hsep bstar hmem'
     rw [hrep bstar, hbstar_inner] at hle
     exact hle

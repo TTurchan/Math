@@ -158,6 +158,62 @@ w: Fin t → Bool; entry φ(x|_V ⊕ w).
   error ≤ 1/5 gives C ≥ (d/4)log₂ m − 2, taking the factorization
   bound (Thm 2.3's conclusion) as hypothesis.
 
+## Status 2026-12-10 (approximate-degree core): Fourier + dual polynomial + pattern matrix all PROVED in Lean; assembly running
+
+Cluster now **92 theorems** (33 from rungs 1–3 + 59 new), 0 sorry/admit/axiom,
+every new file fresh-recompiled exit 0 by the coordinator personally
+(`lake env lean`, plus declaration recounts and sorry-greps).
+
+- **`FourierCube.lean`** (347 lines, 19 thm + 4 def): characters, `char_mul`,
+  `sum_char`, `char_orth`, `fourier_inversion`, `fourierCoeff_bound`
+  (Sherstov Prop 2.1 form), `parseval`, `degLE`, `ApproxDegLE`, monotonicity.
+- **`DualPolynomial.lean`** (579 lines, 24 thm + 3 def): `DualPoly` definition;
+  easy direction `dualPoly_implies_not_approxDegLE` PROVED; bridge lemma
+  `approxDegLE_flip` (Sherstov (2.6), factor 2) PROVED; **hard direction
+  `dualPoly_exists_of_not_approxDegLE` PROVED** — no stall. Route: strict
+  Hahn–Banach separation (`geometric_hahn_banach_closed_point`) of f from
+  W + B (W = span{χ_S : |S| < d}, finite-dim hence closed; B = L∞ ball,
+  compact; W + B closed via sequential argument), functional vanishes on W,
+  explicit Riesz representation ψ z = ℓ (Pi.single z 1), maximiser
+  b* z = ±ε gives ε‖ψ‖₁ < ⟨ψ,f⟩, normalise to ‖ψ‖₁ = 1. Convention:
+  `DualPoly ε f (d+1)` from `¬ ApproxDegLE ε f d`. The `0 ≤ ε` hypothesis
+  is NECESSARY (documented counterexample: ε < 0 makes
+  ¬ApproxDegLE vacuous while d ≥ 2^t leaves no orthogonal ψ).
+- **`PatternMatrix.lean`** (843 lines, 16 thm + 4 def): `patternMatrix`,
+  `patternChar`, `l2norm`; `patternChar_gram`; orthogonality
+  `patternChar_gram_vanish` (Sherstov (4.4)/(4.5)); `patternChar_norm_bound`
+  (elementary Gram route, no eigenvalues); `patternMatrix_spectral_bound`
+  (SUM form); `patternMatrix_dual_bound` (dual case). **Honest correction
+  (worker-caught, recomputed): the sum form is a factor 2^t weaker than
+  Sherstov's max-form (5.6)** — with the sharp per-coefficient bound the
+  assembly gets ‖K‖ ≤ 2^{−(n−t)/2}m^{−(t+d)/2}, not
+  2^{−(n+t)/2}m^{−(t+d)/2}. The MAX form (Thm 4.3) stays OPEN (needs a
+  Bessel/projection argument on top of orthogonality).
+- **`ApproxDegreeLifting.lean`** (848 lines, 11 thm) COMPLETE 2026-12-10,
+  verified by the coordinator: fresh `lake env lean` exit 0 (warnings
+  only: deprecations, unused simp args), 0 sorry/admit/axiom, `#print
+  axioms` on `patternMatrix_lifting`,
+  `dualPoly_exists_of_not_approxDegLE`, `patternMatrix_spectral_bound`
+  shows only standard axioms; all 11 cluster files recompile exit 0.
+  Proved: fiber counting `sum_patternMatrix_fiber` (each z hit 2^{n−t}
+  times, via explicit equiv); witness K with `witness_l1` (‖K‖₁ = 1),
+  `witness_corr` (⟨K,M⟩ = ⟨ψ,g⟩ > 2/3), `witness_bilinear`
+  (‖K‖ ≤ 2^{−(n−t)/2}m^{−(t+d)/2} in sqrt form); general
+  factorization/discrepancy lemma `inner_K_factor_le`,
+  `inner_K_one_le` (fully general in X, Y, ι, C, a, b — reusable for
+  Lee–Zhang); **main theorem `patternMatrix_lifting` (Sherstov Thm 5.1,
+  honest weakening): c ≥ (d/4)·log₂m − t/2 − 2**, given g ±1-valued,
+  1 ≤ d, ¬ApproxDegLE (2/3) g (d−1), size hypothesis
+  1 ≤ (2/15)·2^{−t}·√(m^d), a factorization of the acceptance matrix
+  with Frobenius bounds 2^c·√|rows|, 2^c·√|cols| (Thm 2.3's conclusion
+  as HYPOTHESIS — the quantum-protocol → factorization step is not
+  formalized), and entrywise |(1−2Π) − M| ≤ 2/5 (the formal content of
+  error ≤ 1/5). The −t/2 and −2 are in the theorem and documented in
+  the header. The `hg` (±1-valued) hypothesis is unused by the proof
+  and kept as specified. Cluster now **106 theorems** (inclusive count
+  incl. private helpers; 70 new this rung), 3,551 lines. Local commit
+  to follow; pushes route through the main agent.
+
 ### Still open after rung 3
 
 - The QIC instantiation: (hsum) and (hfeas) as theorems about actual quantum information cost — blocked on the entropy stack + SSA, then the LT17 and BGK+18 formalizations.

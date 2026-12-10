@@ -650,6 +650,7 @@ theorem patternMatrix_spectral_bound {t m : ℕ} (φ : (Fin t → Bool) → ℝ)
             * l2norm v) := by
           rw [Real.sqrt_mul (by positivity :
             (0 : ℝ) ≤ (2 : ℝ) ^ (t * m + t) * (m : ℝ) ^ (t - S.card))]
+          rfl
       _ = Real.sqrt ((2 : ℝ) ^ (t * m + t)) * Real.sqrt ((m : ℝ) ^ (t - S.card))
             * l2norm u * l2norm v := by
           rw [Real.sqrt_mul (by positivity : (0 : ℝ) ≤ (2 : ℝ) ^ (t * m + t))]
@@ -688,17 +689,20 @@ theorem patternMatrix_spectral_bound {t m : ℕ} (φ : (Fin t → Bool) → ℝ)
 coefficient below degree `d` vanishes, then the bilinear form is bounded by
 `√(2^{t·m+t}) · √(m^{t−d}) · ‖u‖₂ · ‖v‖₂`.
 
-With the normalisation the assembly uses (`K` = pattern matrix of
-`2^{-n} m^{-t} ψ`, i.e. `φ = 2^{-n} m^{-t} ψ` with `n = t·m`), this yields
-exactly Sherstov (5.6): `‖K‖ ≤ 2^{-(n+t)/2} · m^{-(t+d)/2}`. Indeed, the
-bound here gives `|uᵀ K v| ≤ 2^{(n+t)/2} m^{(t−d)/2} ‖u‖ ‖v‖` for the pattern
-matrix of `φ`, and scaling `φ` by `2^{-n} m^{-t}` multiplies the left side by
-that factor: `2^{(n+t)/2} · 2^{-n} · m^{(t−d)/2} · m^{-t} = 2^{-(n−t)/2} ·
-m^{-(t+d)/2}`; the extra `2^{-t}` comes from `|ψ̂(S)| ≤ 2^{-t}` in the dual
-case (the `2^{-t}` per-coefficient bound already accounts for the remaining
-`2^{-t}`: `2^{(n+t)/2} · 2^{-n} · 2^{-t} · m^{(t−d)/2} · m^{-t}` with the
-`2^t` terms from the sum over `S` cancelling as in the proof below gives
-`2^{-(n+t)/2} m^{-(t+d)/2}`). -/
+Remark on Sherstov (5.6). With the normalisation the assembly uses
+(`K` = pattern matrix of `φ = 2^{-n} m^{-t} ψ`, `n = t·m`), Sherstov's
+(5.6) is `‖K‖ ≤ 2^{-(n+t)/2} · m^{-(t+d)/2}`. This corollary as stated
+does NOT give (5.6): its hypothesis `|φ̂(S)| ≤ 2^{-t}` throws away the
+`2^{-n} m^{-t}` scaling, and applied to `φ = 2^{-n} m^{-t} ψ` it only
+gives `|uᵀ K v| ≤ 2^{(n+t)/2} m^{(t−d)/2} ‖u‖ ‖v‖`. Feeding the sharp
+per-coefficient bound `|φ̂(S)| ≤ 2^{-n-t} m^{-t}` (from `|ψ̂(S)| ≤ 2^{-t}`
+with `‖ψ‖₁ = 1`) into the sum-form bound above instead yields
+`‖K‖ ≤ 2^{-(n-t)/2} m^{-(t+d)/2}` — a factor `2^t` weaker than (5.6).
+The exact (5.6) is what the MAX form of Thm 4.3 gives
+(`‖A‖ = 2^{(n+t)/2} · max_S m^{(t−|S|)/2} |φ̂(S)|`); the `2^t` loss here
+is exactly the sum-vs-max loss (summing `2^t` terms instead of taking
+the max). The MAX form was deliberately not attempted: it needs a
+Bessel/projection argument on top of the orthogonality proved here. -/
 theorem patternMatrix_dual_bound {t m d : ℕ} (φ : (Fin t → Bool) → ℝ)
     (hbound : ∀ S : Finset (Fin t), |fourierCoeff φ S| ≤ (2 : ℝ) ^ (-(t : ℤ)))
     (hdeg : ∀ S : Finset (Fin t), S.card < d → fourierCoeff φ S = 0)
@@ -711,18 +715,22 @@ theorem patternMatrix_dual_bound {t m d : ℕ} (φ : (Fin t → Bool) → ℝ)
   · subst hm
     by_cases ht : t = 0
     · subst ht
-      have hS0 : ∀ S : Finset (Fin 0), S = ∅ :=
-        fun S => Finset.eq_empty_of_forall_not_mem (fun j => Fin.elim0 j)
+      have hS0 : ∀ S : Finset (Fin 0), S = ∅ := by
+        intro S
+        ext j
+        exact Fin.elim0 j
       have hsum1 : (∑ S : Finset (Fin 0),
             |fourierCoeff φ S| * Real.sqrt ((0 : ℝ) ^ (0 - S.card)))
           = |fourierCoeff φ ∅| := by
-        rw [Finset.sum_eq_single ∅]
-        · simp
-        · intro S _ hS
-          exact absurd (hS0 S) hS
-        · simp
+        have huniv : (Finset.univ : Finset (Finset (Fin 0))) = {∅} := by
+          ext S
+          simp only [Finset.mem_univ, Finset.mem_singleton, true_iff]
+          exact hS0 S
+        rw [huniv, Finset.sum_singleton]
+        simp
       have h5 := patternMatrix_spectral_bound φ u v
-      simp only [Nat.zero_mul, Nat.add_zero, pow_zero, Real.sqrt_one] at h5
+      simp only [Nat.zero_mul, Nat.add_zero, pow_zero, Real.sqrt_one,
+        Nat.cast_zero] at h5
       rw [hsum1] at h5
       have hphi : |fourierCoeff φ ∅| ≤ 1 := by
         by_cases hd : d = 0
@@ -733,7 +741,8 @@ theorem patternMatrix_dual_bound {t m d : ℕ} (φ : (Fin t → Bool) → ℝ)
             simp [Nat.pos_of_ne_zero hd]
           rw [hdeg ∅ h0]
           simp
-      have hRHS : Real.sqrt ((2 : ℝ) ^ (0 * 0 + 0)) * Real.sqrt ((0 : ℝ) ^ (0 - d))
+      have hRHS : Real.sqrt ((2 : ℝ) ^ (0 * 0 + 0))
+          * Real.sqrt (((0 : ℕ) : ℝ) ^ (0 - d))
           * l2norm u * l2norm v = l2norm u * l2norm v := by
         have e2 : (0 : ℕ) - d = 0 := Nat.sub_eq_zero_of_le (Nat.zero_le d)
         rw [e2]
@@ -742,11 +751,13 @@ theorem patternMatrix_dual_bound {t m d : ℕ} (φ : (Fin t → Bool) → ℝ)
       calc |∑ x, ∑ c, u x * patternMatrix φ x c.1 c.2 * v c|
           ≤ 1 * |fourierCoeff φ ∅| * l2norm u * l2norm v := h5
         _ ≤ 1 * 1 * l2norm u * l2norm v := by
-            apply mul_le_mul_of_nonneg_right _ (by positivity)
-            exact mul_le_mul_of_nonneg_right hphi (by norm_num)
+            have h1 : (1 : ℝ) * |fourierCoeff φ ∅| ≤ 1 * 1 :=
+              mul_le_mul_of_nonneg_left hphi (by norm_num)
+            have h2 := mul_le_mul_of_nonneg_right h1 (l2norm_nonneg u)
+            exact mul_le_mul_of_nonneg_right h2 (l2norm_nonneg v)
         _ = l2norm u * l2norm v := by ring
     · have ht0 : 0 < t := Nat.pos_of_ne_zero ht
-      haveI : IsEmpty ((Fin t → Fin 0) × (Fin t → Bool)) :=
+      have : IsEmpty ((Fin t → Fin 0) × (Fin t → Bool)) :=
         ⟨fun c => (c.1 ⟨0, ht0⟩).elim0⟩
       have hsum0 : (∑ x, ∑ c : (Fin t → Fin 0) × (Fin t → Bool),
             u x * patternMatrix φ x c.1 c.2 * v c) = 0 := by
@@ -784,20 +795,23 @@ theorem patternMatrix_dual_bound {t m d : ℕ} (φ : (Fin t → Bool) → ℝ)
         have hpow : (m : ℝ) ^ (t - S.card) ≤ (m : ℝ) ^ (t - d) :=
           pow_le_pow_right₀ hmR (Nat.sub_le_sub_left hdS t)
         exact mul_le_mul (hbound S) (Real.sqrt_le_sqrt hpow) (Real.sqrt_nonneg _)
-          (by positivity)
+          (zpow_nonneg (by norm_num : (0 : ℝ) ≤ 2) _)
       calc ∑ S ∈ Finset.univ.filter (fun S => d ≤ S.card),
             |fourierCoeff φ S| * Real.sqrt ((m : ℝ) ^ (t - S.card))
-          ≤ (Finset.univ.filter (fun S => d ≤ S.card)).card
-              • ((2 : ℝ) ^ (-(t : ℤ)) * Real.sqrt ((m : ℝ) ^ (t - d))) :=
-            Finset.sum_le_card_nsmul _ _ _ hterm
-        _ = ((Finset.univ.filter (fun S => d ≤ S.card)).card : ℝ)
+          ≤ ∑ _S ∈ Finset.univ.filter (fun S : Finset (Fin t) => d ≤ S.card),
+              ((2 : ℝ) ^ (-(t : ℤ)) * Real.sqrt ((m : ℝ) ^ (t - d))) :=
+            Finset.sum_le_sum hterm
+        _ = ((Finset.univ.filter (fun S : Finset (Fin t) => d ≤ S.card)).card : ℝ)
               * ((2 : ℝ) ^ (-(t : ℤ)) * Real.sqrt ((m : ℝ) ^ (t - d))) := by
-            rw [nsmul_eq_mul]
+            rw [Finset.sum_const, nsmul_eq_mul]
         _ ≤ (2 : ℝ) ^ t
               * ((2 : ℝ) ^ (-(t : ℤ)) * Real.sqrt ((m : ℝ) ^ (t - d))) := by
-            apply mul_le_mul_of_nonneg_right _ (by positivity)
-            have hcard : (Finset.univ.filter (fun S => d ≤ S.card)).card ≤ 2 ^ t := by
-              calc (Finset.univ.filter (fun S => d ≤ S.card)).card
+            apply mul_le_mul_of_nonneg_right _ (mul_nonneg
+              (zpow_nonneg (by norm_num : (0 : ℝ) ≤ 2) _) (Real.sqrt_nonneg _))
+            have hcard : (Finset.univ.filter
+                (fun S : Finset (Fin t) => d ≤ S.card)).card ≤ 2 ^ t := by
+              calc (Finset.univ.filter
+                    (fun S : Finset (Fin t) => d ≤ S.card)).card
                   ≤ Finset.univ.card := Finset.card_filter_le _ _
                 _ = Fintype.card (Finset (Fin t)) := by rw [Finset.card_univ]
                 _ = 2 ^ t := by rw [Fintype.card_finset, Fintype.card_fin]
