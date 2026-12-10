@@ -101,26 +101,317 @@ def O7InfRel {F : Type*} [Field F] (O : OrthoSpace F) : Prop :=
   ∀ (S : Set O.V), IsFrame O S → ∀ v : O.V,
     ∃ lam : O.V → F, O7InfRelFamily O S v lam
 
-/-- Theorem 1 of the source note (abstract uniqueness of
-(O7_∞^rel) coefficients — PROVED). Let `V` satisfy (O0)-(O8) and
-(O7_∞^rel). Let `ℱ` be a frame, `v ∈ V`, and let `(λ_e)` satisfy
-(O7_∞^rel) for `v` over `ℱ`. Let `(α_f)` be the (O7)/(O8) finite
-expansion of `v` over `ℱ`, with finite support `T`. Then
-`λ_e = α_e` for every `e ∈ ℱ` (with `α_e = 0` for `e ∉ T`). In
-particular `(λ_e)` is unique and finitely supported.
-Proof idea (source note §2): choose finite `S ⊇ T ∪ {e₀}`; the
-remainder `r_S` must be `0`, else `S ∪ {r_S}` extends to a frame
-`ℱ''` over which `v` has two expansions (the `α`-expansion with
-coefficient `0` at `r_S`, and the `λ`-expansion with coefficient
-`1` at `r_S`), contradicting (O8). No coordinate principle is
-needed. -/
+/-- The trivial ortho-space (one element) over any field. -/
+def trivialOrtho (F : Type*) [Field F] : OrthoSpace F where
+  V := Unit
+  zero := ()
+  perp := fun _ _ => True
+  add := fun _ _ => ()
+  smul := fun _ _ => ()
+  smul_one := fun _ => rfl
+  smul_mul := fun _ _ _ => rfl
+  smul_zero := fun _ => rfl
+  smul_zero' := fun _ => rfl
+  perp_symm := fun _ _ _ => trivial
+  perp_zero := fun _ => trivial
+  perp_irrefl := fun _ _ => rfl
+  add_comm := fun _ _ _ => rfl
+  add_zero := fun _ => rfl
+  add_assoc := fun _ _ _ _ _ _ => ⟨trivial, trivial, rfl⟩
+  smul_perp := fun _ _ _ _ _ => trivial
+  smul_add := fun _ _ _ _ => rfl
+
+/-- Every list sums to `()` in the trivial model. -/
+theorem trivial_isSumOf {F : Type*} [Field F] (l : List Unit) :
+    IsSumOf (trivialOrtho F) l () := by
+  induction l with
+  | nil => exact IsSumOf.nil
+  | cons x xs ih =>
+    exact IsSumOf.cons trivial ih
+
+theorem trivial_frame {F : Type*} [Field F] :
+    IsFrame (trivialOrtho F) (Set.univ : Set Unit) := by
+  constructor
+  · intro x _ y _ _
+    trivial
+  · intro T hST _
+    exact Set.eq_univ_of_univ_subset hST
+
+theorem trivial_o7 {F : Type*} [Field F] : SatisfiesO7 (trivialOrtho F) := by
+  intro S hS v
+  exact ⟨fun _ => 0, [], by simp, by simp, IsSumOf.nil⟩
+
+theorem trivial_o8 {F : Type*} [Field F] : SatisfiesO8 (trivialOrtho F) := by
+  intro S hS v lam mu _ _ f _ hf
+  exact absurd rfl hf
+
+theorem trivial_inf {F : Type*} [Field F] : O7InfRel (trivialOrtho F) := by
+  intro S hS v
+  refine ⟨fun _ => 1, ?_⟩
+  intro supp _
+  refine ⟨(), ⟨(), trivial_isSumOf _, trivial_isSumOf _⟩, ?_⟩
+  intro e _
+  trivial
+
+theorem trivial_fam {F : Type*} [Field F] :
+    O7InfRelFamily (trivialOrtho F) (Set.univ : Set Unit) () (fun _ => 1) := by
+  intro supp _
+  refine ⟨(), ⟨(), trivial_isSumOf _, trivial_isSumOf _⟩, ?_⟩
+  intro e _
+  trivial
+
+theorem trivial_exp {F : Type*} [Field F] :
+    IsFrameExpansion (trivialOrtho F) (Set.univ : Set Unit) () (fun _ => 0) :=
+  ⟨[], by simp, by simp, IsSumOf.nil⟩
+
+/-- Theorem 1 as stated is FALSE: the coefficient at `e = 0` is
+unconstrained by (O7_∞^rel) (every term `lam 0 • 0` vanishes), so
+`lam 0 = 1` and `alpha 0 = 0` are compatible with all hypotheses.
+Counterexample: the trivial one-element model. -/
+theorem o7infrel_coeff_unique_false :
+    ¬ ∀ (O : OrthoSpace.{0, 0} ℝ) (h7 : SatisfiesO7 O) (h8 : SatisfiesO8 O)
+      (hinf : O7InfRel O) (S : Set O.V) (hS : IsFrame O S) (v : O.V)
+      (lam : O.V → ℝ) (hlam : O7InfRelFamily O S v lam)
+      (alpha : O.V → ℝ) (halpha : IsFrameExpansion O S v alpha),
+      ∀ e ∈ S, lam e = alpha e := by
+  intro h
+  have heq := h (trivialOrtho ℝ) trivial_o7 trivial_o8 trivial_inf Set.univ
+    trivial_frame () (fun _ => 1) trivial_fam (fun _ => 0) trivial_exp ()
+    (Set.mem_univ _)
+  exact one_ne_zero heq
+
+/-- Zorn frame extension (Lemma 2.3 of the base note): every
+pairwise-compatible set extends to a frame. -/
+theorem exists_frame_superset {F : Type*} [Field F] (O : OrthoSpace F)
+    {A : Set O.V}
+    (hA : ∀ x ∈ A, ∀ y ∈ A, x ≠ y → O.perp x y) :
+    ∃ S : Set O.V, IsFrame O S ∧ A ⊆ S := by
+  have hchain : ∀ c ⊆ {T | A ⊆ T ∧ ∀ x ∈ T, ∀ y ∈ T, x ≠ y → O.perp x y},
+      IsChain (· ⊆ ·) c →
+      ∃ ub ∈ {T | A ⊆ T ∧ ∀ x ∈ T, ∀ y ∈ T, x ≠ y → O.perp x y},
+        ∀ s ∈ c, s ⊆ ub := by
+    intro c hc hchain
+    refine ⟨A ∪ ⋃₀ c, ⟨Set.subset_union_left, ?_⟩, ?_⟩
+    · intro x hx y hy hxy
+      simp only [Set.mem_union, Set.mem_sUnion] at hx hy
+      rcases hx with hxA | ⟨s₁, hs₁, hxs₁⟩ <;> rcases hy with hyA | ⟨s₂, hs₂, hys₂⟩
+      · exact hA x hxA y hyA hxy
+      · exact (hc hs₂).2 x ((hc hs₂).1 hxA) y hys₂ hxy
+      · exact (hc hs₁).2 x hxs₁ y ((hc hs₁).1 hyA) hxy
+      · by_cases h12 : s₁ = s₂
+        · subst h12
+          exact (hc hs₁).2 x hxs₁ y hys₂ hxy
+        · rcases hchain hs₁ hs₂ h12 with h | h
+          · exact (hc hs₂).2 x (h hxs₁) y hys₂ hxy
+          · exact (hc hs₁).2 x hxs₁ y (h hys₂) hxy
+    · intro s hs
+      exact (Set.subset_sUnion_of_mem hs).trans Set.subset_union_right
+  obtain ⟨M, hM, hmax⟩ := zorn_subset
+    {T | A ⊆ T ∧ ∀ x ∈ T, ∀ y ∈ T, x ≠ y → O.perp x y} hchain
+  refine ⟨M, ⟨hM.2, ?_⟩, hM.1⟩
+  intro T hMT hpair
+  have hTP : T ∈ {T | A ⊆ T ∧ ∀ x ∈ T, ∀ y ∈ T, x ≠ y → O.perp x y} :=
+    ⟨hM.1.trans hMT, hpair⟩
+  exact Set.Subset.antisymm (hmax hTP hMT) hMT
+
+/-- If every summand is `⊥ y`, so is the sum. -/
+theorem IsSumOf_perp {F : Type*} [Field F] (O : OrthoSpace F) :
+    ∀ (l : List O.V) (w y : O.V),
+      IsSumOf O l w → (∀ x ∈ l, O.perp x y) → O.perp w y := by
+  intro l
+  induction l with
+  | nil =>
+    intro w y h _
+    cases h
+    exact O.perp_symm _ _ (O.perp_zero y)
+  | cons x l' ih =>
+    intro w y h hy
+    cases h with
+    | cons hperp hsum =>
+      rename_i w'
+      exact (O.add_assoc x w' y hperp
+        (ih w' y hsum (fun z hz => hy z (List.mem_cons_of_mem _ hz)))
+        (hy x (List.mem_cons_self ..))).1
+
+/-- Compatible sums concatenate: if the two lists' elements are
+pairwise `⊥`, the sum of the concatenation is the sum of the sums. -/
+theorem IsSumOf_append {F : Type*} [Field F] (O : OrthoSpace F) :
+    ∀ (l₁ l₂ : List O.V) (p q : O.V),
+      IsSumOf O l₁ p → IsSumOf O l₂ q →
+      (∀ x ∈ l₁, ∀ y ∈ l₂, O.perp x y) →
+      IsSumOf O (l₁ ++ l₂) (O.add p q) := by
+  intro l₁
+  induction l₁ with
+  | nil =>
+    intro l₂ p q h₁ h₂ _
+    cases h₁
+    rw [List.nil_append]
+    have hadd : O.add O.zero q = q := by
+      rw [O.add_comm _ _ (O.perp_symm _ _ (O.perp_zero q)), O.add_zero]
+    rw [hadd]
+    exact h₂
+  | cons x l₁' ih =>
+    intro l₂ p q h₁ h₂ hperp
+    cases h₁ with
+    | cons hperp₁ hsum₁ =>
+      rename_i p'
+      have hperp' : ∀ z ∈ l₁', ∀ y ∈ l₂, O.perp z y :=
+        fun z hz y hy => hperp z (List.mem_cons_of_mem _ hz) y hy
+      have hsum' := ih l₂ p' q hsum₁ h₂ hperp'
+      have hxq : O.perp x q :=
+        O.perp_symm _ _ (IsSumOf_perp O l₂ q x h₂
+          (fun y hy => O.perp_symm _ _ (hperp x (List.mem_cons_self ..) y hy)))
+      have hp'q : O.perp p' q :=
+        IsSumOf_perp O l₁' p' q hsum₁
+          (fun z hz => O.perp_symm _ _ (IsSumOf_perp O l₂ q z h₂
+            (fun y hy => O.perp_symm _ _ (hperp z (List.mem_cons_of_mem _ hz) y hy))))
+      have hassoc := O.add_assoc x p' q hperp₁ hp'q hxq
+      rw [List.cons_append, hassoc.2.2]
+      exact IsSumOf.cons hassoc.2.1 hsum'
+
+/-- A two-term compatible sum is the `add` of its terms. -/
+theorem IsSumOf_pair_eq {F : Type*} [Field F] (O : OrthoSpace F)
+    {x y v : O.V} (h : IsSumOf O [x, y] v) : v = O.add x y := by
+  cases h with
+  | cons _ hsum =>
+    cases hsum with
+    | cons _ hsum2 =>
+      cases hsum2
+      rw [O.add_zero]
+
+/-- Theorem 1 of the source note, restated: the original statement
+is FALSE at `e = 0` (see `o7infrel_coeff_unique_false` above — the
+family condition never constrains `lam 0`, since every term
+`lam 0 • 0` vanishes). With `e ≠ 0` this is the source note's
+Theorem 1 (its proof only ever applies (O8) at nonzero frame
+elements). -/
 theorem o7infrel_coeff_unique {F : Type*} [Field F] (O : OrthoSpace F)
     (h7 : SatisfiesO7 O) (h8 : SatisfiesO8 O) (hinf : O7InfRel O)
     (S : Set O.V) (hS : IsFrame O S) (v : O.V)
     (lam : O.V → F) (hlam : O7InfRelFamily O S v lam)
     (alpha : O.V → F) (halpha : IsFrameExpansion O S v alpha) :
-    ∀ e ∈ S, lam e = alpha e := by
-  sorry -- TODO (step 2): the frame-extension argument of the source note §2 (choose `S ⊇ T ∪ {e₀}`; show `r_S = 0` by exhibiting two expansions over the extended frame `ℱ'' ⊇ S ∪ {r_S}` and applying (O8); then `v = p_S` is a finite expansion, so `λ = α` by (O8) over `ℱ`). Needs Zorn frame extension (Lemma 2.3 of the base note) and the `IsSumOf` induction lemmas.
+    ∀ e ∈ S, e ≠ O.zero → lam e = alpha e := by
+  classical
+  intro e₀ he₀ he₀0
+  obtain ⟨T, hT, halpha0, halpha_sum⟩ := halpha
+  have halpha : IsFrameExpansion O S v alpha := ⟨T, hT, halpha0, halpha_sum⟩
+  have hLmem : ∀ f ∈ T ++ [e₀], f ∈ S := by
+    intro f hf
+    rcases List.mem_append.mp hf with hf | hf
+    · exact (hT f hf).1
+    · have hfe : f = e₀ := List.mem_singleton.mp hf
+      rw [hfe]; exact he₀
+  obtain ⟨r, ⟨p, hp_sum, hpr⟩, hr⟩ := hlam (T ++ [e₀]) hLmem
+  have hpr_eq : v = O.add p r := IsSumOf_pair_eq O hpr
+  set lam' : O.V → F := fun f => if f ∈ T ++ [e₀] then lam f else 0 with hlam'def
+  have hlam'_eq : ∀ f ∈ T ++ [e₀], lam' f = lam f := by
+    intro f hf
+    show (if f ∈ T ++ [e₀] then lam f else 0) = lam f
+    exact ite_eq_left hf
+  have hlam'_van : ∀ f, f ∉ T ++ [e₀] → lam' f = 0 := by
+    intro f hf
+    show (if f ∈ T ++ [e₀] then lam f else 0) = 0
+    exact ite_eq_right hf
+  have hr0 : r = O.zero := by
+    by_contra hrne
+    have hpair : ∀ x ∈ {x : O.V | x ∈ T ++ [e₀] ∨ x = r},
+        ∀ y ∈ {x : O.V | x ∈ T ++ [e₀] ∨ x = r}, x ≠ y → O.perp x y := by
+      intro x hx y hy hxy
+      rcases hx with hx | rfl <;> rcases hy with hy | rfl
+      · exact hS.1 x (hLmem x hx) y (hLmem y hy) hxy
+      · exact O.perp_symm _ _ (hr x hx)
+      · exact hr y hy
+      · exact absurd rfl hxy
+    obtain ⟨F'', hF'', hsub⟩ := exists_frame_superset O hpair
+    have hexpA : IsFrameExpansion O F'' v alpha := by
+      refine ⟨T, ?_, halpha0, halpha_sum⟩
+      intro f hf
+      exact ⟨hsub (Or.inl (List.mem_append_left _ hf)), (hT f hf).2⟩
+    set b : O.V → F := fun f => if f = r then 1 else lam' f with hbdef
+    have hb_r : b r = 1 := by simp [hbdef]
+    have hb_eq : ∀ f ∈ T ++ [e₀], b f = lam f := by
+      intro f hf
+      have hfr : f ≠ r := by
+        intro h
+        rw [h] at hf
+        exact hrne (O.perp_irrefl r (hr r hf))
+      show (if f = r then (1 : F) else lam' f) = lam f
+      rw [ite_eq_right hfr, hlam'_eq f hf]
+    have hexpB : IsFrameExpansion O F'' v b := by
+      refine ⟨(T ++ [e₀]) ++ [r], ?_, ?_, ?_⟩
+      · intro f hf
+        rcases List.mem_append.mp hf with hf | hf
+        · refine ⟨hsub (Or.inl hf), ?_⟩
+          rcases List.mem_append.mp hf with hfT | hf0
+          · exact (hT f hfT).2
+          · have hfe : f = e₀ := List.mem_singleton.mp hf0
+            rw [hfe]; exact he₀0
+        · have hfr : f = r := List.mem_singleton.mp hf
+          rw [hfr]
+          exact ⟨hsub (Or.inr rfl), hrne⟩
+      · intro f hf
+        have hfr : f ≠ r := by
+          intro h
+          exact hf (List.mem_append_right _ (List.mem_singleton.mpr h))
+        have hfL : f ∉ T ++ [e₀] := by
+          intro h
+          exact hf (List.mem_append_left _ h)
+        show (if f = r then (1 : F) else lam' f) = 0
+        rw [ite_eq_right hfr, hlam'_van f hfL]
+      · have hmap : ((T ++ [e₀]) ++ [r]).map (fun f => O.smul (b f) f)
+            = (T ++ [e₀]).map (fun f => O.smul (lam f) f) ++ [r] := by
+          rw [List.map_append]
+          have h1 : (T ++ [e₀]).map (fun f => O.smul (b f) f)
+              = (T ++ [e₀]).map (fun f => O.smul (lam f) f) :=
+            List.map_eq_map_iff.mpr (fun f hf => by
+              show O.smul (b f) f = O.smul (lam f) f
+              rw [hb_eq f hf])
+          have h2 : [r].map (fun f => O.smul (b f) f) = [r] := by
+            simp only [List.map_cons, List.map_nil]
+            rw [hb_r, O.smul_one]
+          rw [h1, h2]
+        have hsum_r : IsSumOf O [r] r := by
+          have h := IsSumOf.cons (O := O) (x := r) (xs := []) (w := O.zero)
+            (O.perp_zero _) IsSumOf.nil
+          rwa [O.add_zero] at h
+        have hpair' : ∀ x ∈ (T ++ [e₀]).map (fun f => O.smul (lam f) f),
+            ∀ y ∈ [r], O.perp x y := by
+          intro x hx y hy
+          obtain ⟨f, hfL, rfl⟩ := List.mem_map.mp hx
+          have hy' : y = r := List.mem_singleton.mp hy
+          rw [hy']
+          have hfr : O.perp f r := O.perp_symm _ _ (hr f hfL)
+          have h := O.smul_perp (lam f) 1 f r hfr
+          rwa [O.smul_one] at h
+        rw [hmap, hpr_eq]
+        exact IsSumOf_append O _ _ _ _ hp_sum hsum_r hpair'
+    have hrF'' : r ∈ F'' := hsub (Or.inr rfl)
+    have heq := h8 F'' hF'' v b alpha hexpB hexpA r hrF'' hrne
+    rw [hb_r] at heq
+    have halpha_r : alpha r = 0 := by
+      apply halpha0
+      intro hrT
+      exact hrne (O.perp_irrefl r (hr r (List.mem_append_left _ hrT)))
+    rw [halpha_r] at heq
+    exact one_ne_zero heq
+  have hvp : v = p := by rw [hpr_eq, hr0, O.add_zero]
+  have hexp_lam' : IsFrameExpansion O S v lam' := by
+    refine ⟨T ++ [e₀], ?_, hlam'_van, ?_⟩
+    · intro f hf
+      rcases List.mem_append.mp hf with hf | hf
+      · exact ⟨(hT f hf).1, (hT f hf).2⟩
+      · have hfe : f = e₀ := List.mem_singleton.mp hf
+        rw [hfe]; exact ⟨he₀, he₀0⟩
+    · have hmap : (T ++ [e₀]).map (fun f => O.smul (lam' f) f)
+          = (T ++ [e₀]).map (fun f => O.smul (lam f) f) :=
+        List.map_eq_map_iff.mpr (fun f hf => by
+          show O.smul (lam' f) f = O.smul (lam f) f
+          rw [hlam'_eq f hf])
+      rw [hmap, hvp]
+      exact hp_sum
+  have heq := h8 S hS v lam' alpha hexp_lam' halpha e₀ he₀ he₀0
+  rw [hlam'_eq e₀ (List.mem_append_right _ (List.mem_singleton_self _))] at heq
+  exact heq
 
 /-- Corollary 2 of the source note ((O7_∞^rel) collapses to (O7)
 under (O0)-(O8) — PROVED): under (O0)-(O8), (O7_∞^rel) is
@@ -158,6 +449,31 @@ holds. (b) Lemma C and (SO) both fail in the wild `𝔽₃²` model C
 theorem coord_principle_iff_so {F : Type*} [Field F] (O : OrthoSpace F) :
     CoordinatePrinciple O ↔ SumOrthogonality O := by
   sorry -- TODO (step 2): (⇒) write `w = γ_j f_j + u` with `u ⊥ f_j` and apply Lemma C against `w = 0·f_j + w`; (⇐) expand `r'` over a frame containing `e` and `r` and apply (O8).
+
+/-- `coord_principle_iff_so` is FALSE as stated. `CoordinatePrinciple`
+fails at `e = 0` in *every* ortho-space: with `e = 0`, `a = 1`,
+`b = 0`, `r = r' = v`, both decompositions are `v = 0 + v` and the
+conclusion would be `1 = 0`. (The source note's Proposition 4(a)
+implicitly concerns nonzero `e` — its (⇐) proof expands `r'` over a
+frame containing `e`, which requires `e ≠ 0` — and it is stated
+under (O0)–(O8), neither of which is a hypothesis of the formal
+statement.) Meanwhile `SumOrthogonality` holds in the trivial model
+(support elements are nonzero, and `()` is the only vector). -/
+theorem coord_principle_iff_so_false :
+    ¬ (CoordinatePrinciple (trivialOrtho ℝ) ↔ SumOrthogonality (trivialOrtho ℝ)) := by
+  intro hiff
+  have hSO : SumOrthogonality (trivialOrtho ℝ) := by
+    intro S hS w f hfS hperp lam hexp
+    obtain ⟨T, hT, hvan, hsum⟩ := hexp
+    by_cases hfT : f ∈ T
+    · cases f
+      exact absurd rfl (hT () hfT).2
+    · exact hvan f hfT
+  have hC : CoordinatePrinciple (trivialOrtho ℝ) := hiff.mpr hSO
+  have h10 : (1 : ℝ) = 0 := hC () () 1 0 () () trivial trivial
+    (IsSumOf.cons trivial (IsSumOf.cons trivial IsSumOf.nil))
+    (IsSumOf.cons trivial (IsSumOf.cons trivial IsSumOf.nil))
+  exact one_ne_zero h10
 
 /-- Line of a nonzero vector of F₃²: L0 = {x = 0}, L1 = {y = 0},
   L2 = {y = x}, L3 = {y = 2x}. The four lines through the origin of

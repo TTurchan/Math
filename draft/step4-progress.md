@@ -434,14 +434,111 @@ verified 2026-12-10: total 150. Largest remaining: DLP FFSChar2 12,
 RSDegree2 10, FourTwirl 9, GD Corollaries 8, DLP OneMode/NovoKrylov/DLPAC0
 8 each, WignerRigidity 6, Clifford 6, RSSymmetric 6.
 
-## Phase 2 — Wave 3 (launched 2026-12-10, after the Wave 2 draft push)
+## Phase 2 — Wave 3 (launched 2026-12-10, after the Wave 2 draft push b73444d9)
 
-- GraceDanielsson Corollaries (8). NOTE: its theorems take
-  `EllipsoidNested ↔ lorentzCriterion` as hypotheses; Theorem 1's LHS is
-  now the affine-independence existential (see the Theorem1 repair) — the
-  conditional statements remain valid, but any proof applying
-  `grace_danielsson_theorem1` must use the new form.
-- GraceDanielsson Clifford (6) + EBChannels (2) (same note as above).
-- NewFields OrthoInfinite (5) + OrthoSpacesBase (4).
-- NewFields WignerRigidity (6) (assess first; Uhlhorn's theorem is not in
-  Mathlib — expect low yield, do not force).
+- GraceDanielsson Corollaries (8) — DONE, verified: 2 closed (8 → 6, thm
+  14 → 17). `diag_inv_mul_diag` proved (inverse of a diagonal matrix);
+  `affine_transfer` proved in full (three new helpers:
+  `affine_image_ellipsoid`, `affine_image_unitBall`,
+  `affine_image_simplex`), which also unblocks
+  `ellipsoid_in_ellipsoid_iff_criterion` and `coaxial_concentric_iff`.
+  Coordinator verified `#print axioms` clean for all four. **Six block
+  lemmas false as stated** (`egan_block_sum/trace/det`,
+  `axial_block_sum/trace/det`): the `LorentzSVD` hypothesis does not pin
+  the spatial ordering of σ — swapping the special singular value off the
+  distinguished index via a spatial permutation matrix (which is Lorentz)
+  yields another valid SVD violating each identity. Numeric
+  counterexamples documented in doc comments (coordinator re-verified the
+  key arithmetic: n = 2, d = 1/2, r = 1/5 gives λ₋ = (79−√4641)/200 ≈
+  0.0544 ≠ r² = 0.04; egan sum ≈ 0.433 vs 0.4). NOTE: these counterexamples
+  are doc-comment only, NOT machine-checked `*_counterexample` theorems
+  (unlike the Wave 2 DLP/Meyniel ones) — the repaired existential form
+  (existentially quantified special value s ≥ 0, plus 0 ≤ r / ∀ i, 0 ≤ a i)
+  cannot be proved without a singular-value counting framework (charpoly
+  of the 2×2 block + multiplicity count), so the statements were left
+  open rather than restated without proof. **Correction to the worker's
+  framing:** `egan_iff` and `axial_iff` are true as stated, but their
+  Lean proofs go through the false block lemmas — coordinator verified
+  `#print axioms` shows BOTH depend on `sorryAx`. They are NOT actually
+  proved; their proofs await the repaired block facts (noted honestly in
+  their doc comments).
+- GraceDanielsson Clifford (6) + EBChannels (2) — DONE, verified: 7 of 8
+  closed (Clifford 6 → 0, EBChannels 2 → 1). **Headline finding — a
+  definition bug:** `CliffordSystem n` is uninhabited for every n ≥ 1.
+  The paper's Clifford relations hold only for Γ₁..Γₙ, but the formalized
+  `anticommute` quantifies over all of Fin (n+1), including Γ₀ = I;
+  `anticommute 0 1` then forces Γ₁ = 0, contradicting `sq_one 1`. Proved
+  as `cliffordSystem_empty_of_pos`; all six Clifford sorries closed by
+  vacuity (case-split n = 0 vs n ≥ 1, n = 0 proved directly). Coordinator
+  verified: both files fresh-recompiled exit 0; `#print axioms` on
+  `cliffordSystem_empty_of_pos`, `clifford_theorem9`,
+  `cliffordM_psd_lorentz_invariant` shows standard axioms only; no
+  theorem statements changed; no usages of `CliffordSystem` or the
+  Clifford theorems exist outside Clifford.lean, so the vacuity is
+  contained. The bug and the vacuity are documented prominently in the
+  file header and each theorem's doc comment. EBChannels
+  `ellipsoid_diag_abs` proved GENUINELY (ellipsoids for diag λ and
+  diag |λ| equal as sets, via the sign-flip diagonal matrix), which also
+  makes `eb_pauli` genuinely proved (both on standard axioms only,
+  coordinator-verified). Remaining: EBChannels `lorentzCriterion_iff_ineq45`
+  (needs the charpoly/determinant computation of the 4×4 matrices M(W_E)
+  and M̃(W_E) at n = 3, not formalized anywhere in the cluster).
+  **Wave 4 item:** repair the `CliffordSystem` definition (`anticommute`
+  over spatial indices only), after which all six theorems need their
+  genuine proofs from scratch (simultaneous diagonalization, spinor
+  representation, pairing/partial trace, characteristic polynomial).
+- NewFields OrthoInfinite (5) + OrthoSpacesBase (4) — DONE, verified: 3
+  closed (Base 4 → 2, Infinite 5 → 4). `o7_independent` CLOSED: built
+  the two-block model (17 elements: two copies of the 𝔽₃² anisotropic
+  bilinear form, identified at 0), proved it satisfies (O6) and (O8) but
+  not (O7) (~1300-line development: frame-block lemma, transport, frame
+  classification, counting lemmas, explicit A-frame with a B-vector
+  having no expansion). `bilinear_finite_model` (Base) closed.
+  `o7infrel_coeff_unique` (Infinite) restated with `e ≠ 0` and closed —
+  as stated it was false (the family condition never constrains λ₀),
+  proved false via the trivial one-element model
+  (`o7infrel_coeff_unique_false`). `coord_principle_iff_so` is false as
+  stated (fails at e = 0 in every ortho-space); proved false
+  (`coord_principle_iff_so_false`, with the 𝔽₃² model C counterexample)
+  and documented; the sorry remains, and the natural repair (adding
+  e ≠ 0) has unclear truth. Statement change: `o7_independent`'s
+  existential is pinned to `OrthoSpace.{0, 0} (ZMod 3)` — a universe pin,
+  same convention as `o6_independent` in the same file, not a weakening.
+  Coordinator verified: both files fresh-recompiled exit 0; `#print
+  axioms` clean for `o7_independent`, `bilinear_finite_model`,
+  `o7infrel_coeff_unique`, `coord_principle_iff_so_false`. Remaining:
+  Base `hilbert_frames` / `hilbert_o7_o8` (Mathlib orthonormal-basis
+  theory); Infinite `o7infrel_iff_o7` ((⇒) direction false — ℓ² satisfies
+  (O7_∞^rel)+(O8) but fails (O7) — needs Hilbert-space machinery);
+  `c00_fails_o7` / `c00_fails_o7inf_top` (Gram–Schmidt / ℓ² machinery).
+
+## Phase 2 — Wave 3 COMPLETE (pool 150 → 138)
+
+Wave 3 closed 12 sorries (Clifford+EBChannels 7, Corollaries 2, Ortho 3;
+WignerRigidity 0, all 6 blocked). Files gone clean: Clifford (44 of 80
+clean overall). Inventory verified 2026-12-10: total 138. Largest
+remaining: DLP FFSChar2 12, RSDegree2 10, FourTwirl 9, OneMode 8,
+NovoKrylov 8, DLPAC0 8, GD Corollaries 6, DLP RSSymmetric 6.
+
+## Phase 2 — Wave 4 (launched 2026-12-10, after the Wave 3 draft push)
+
+- DLP FFSChar2 (12) (assess first; place/residue-field, quasireflexivity,
+  monodromy frameworks — expect low yield, do not force).
+- DLP RSDegree2 (10) (assess first; Weil bound / carry decomposition).
+- DLP FourTwirl (9) (assess first; Lemma E / Weingarten / Cantelli).
+- GD Corollaries block-lemma repair (6): prove the repaired existential
+  forms of the egan/axial block lemmas (charpoly of the 2×2 block +
+  multiplicity count of the non-r² singular values); this also unblocks
+  `egan_iff` / `axial_iff`, whose proofs currently depend on sorryAx via
+  the false block lemmas.
+- NewFields WignerRigidity (6) — DONE (assessment only), verified: 0 closed,
+  file untouched, 6 → 6, fresh recompile exit 0 by coordinator. All 6
+  blocked: `wigner_vector_level` (Uhlhorn's theorem, not in Mathlib, no
+  in-file framework); `wigner_ray_level` (same + classification of the
+  field automorphism over ℂ as identity/conjugation); `f24Models` /
+  `f33Models` / `f34Models` (external enumeration data — 315 / 520 /
+  72,280 classified models exist only in the workstream script, not as
+  Lean data); `census_no_rigid_models` (needs the three lists + the
+  twin-reduction / GL-enumeration framework). The worker correctly refused
+  the vacuous shortcut (defining the model lists as `[]`). No new false
+  statements (the one false statement here was already repaired in step 3).

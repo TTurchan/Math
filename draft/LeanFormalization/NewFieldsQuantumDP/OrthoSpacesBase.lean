@@ -263,14 +263,494 @@ theorem hilbert_o7_o8 {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ 
         ¬ SatisfiesO7 (hilbertOrthoSpace (H := H))) := by
   sorry -- TODO (step 2): (O8) by inner product with a frame element; (O7) finite case by the Fourier expansion, infinite case by a vector of infinite support (e.g. `∑ 2⁻ⁿ eₙ`).
 
+/-- The bilinear form B(x,y) = x₁y₁ - a·x₂y₂ on (ZMod q)². -/
+def bilinB {q : ℕ} (a : ZMod q) (x y : ZMod q × ZMod q) : ZMod q :=
+  x.1 * y.1 - a * x.2 * y.2
+
+theorem bilinB_add_left {q : ℕ} (a : ZMod q) (x y z : ZMod q × ZMod q) :
+    bilinB a (x + y) z = bilinB a x z + bilinB a y z := by
+  simp only [bilinB, Prod.fst_add, Prod.snd_add]; ring
+
+theorem bilinB_add_right {q : ℕ} (a : ZMod q) (x y z : ZMod q × ZMod q) :
+    bilinB a x (y + z) = bilinB a x y + bilinB a x z := by
+  simp only [bilinB, Prod.fst_add, Prod.snd_add]; ring
+
+theorem bilinB_smul_left {q : ℕ} (a : ZMod q) (k : ZMod q)
+    (x y : ZMod q × ZMod q) :
+    bilinB a (k • x) y = k * bilinB a x y := by
+  simp only [bilinB, Prod.smul_fst, Prod.smul_snd, smul_eq_mul]; ring
+
+theorem bilinB_smul_right {q : ℕ} (a : ZMod q) (k : ZMod q)
+    (x y : ZMod q × ZMod q) :
+    bilinB a x (k • y) = k * bilinB a x y := by
+  simp only [bilinB, Prod.smul_fst, Prod.smul_snd, smul_eq_mul]; ring
+
+theorem bilinB_symm {q : ℕ} (a : ZMod q) (x y : ZMod q × ZMod q) :
+    bilinB a x y = bilinB a y x := by
+  simp only [bilinB]; ring
+
+theorem bilinB_self {q : ℕ} (a : ZMod q) (x : ZMod q × ZMod q) :
+    bilinB a x x = x.1 ^ 2 - a * x.2 ^ 2 := by
+  simp only [bilinB]; ring
+
+/-- Anisotropy: B(x,x) = 0 forces x = 0 when a is a non-square. -/
+theorem bilinB_self_eq_zero {q : ℕ} [Fact (Nat.Prime q)] (a : ZMod q)
+    (ha : ¬ IsSquare a) {x : ZMod q × ZMod q} (h : bilinB a x x = 0) :
+    x = 0 := by
+  rw [bilinB_self] at h
+  have ha0 : a ≠ 0 := by
+    intro h0; apply ha; rw [h0]; exact ⟨0, by simp⟩
+  by_cases h2 : x.2 = 0
+  · have h1 : x.1 ^ 2 = 0 := by
+      rw [h2] at h; simpa using h
+    have h1' : x.1 = 0 := sq_eq_zero_iff.mp h1
+    exact Prod.ext h1' h2
+  · exfalso
+    apply ha
+    have h1 : a * x.2 ^ 2 = x.1 ^ 2 := (sub_eq_zero.mp h).symm
+    have h2' : x.2 ^ 2 ≠ 0 := pow_ne_zero 2 h2
+    have hsq : a = (x.1 * x.2⁻¹) ^ 2 := by
+      rw [mul_pow, inv_pow, ← div_eq_mul_inv, eq_div_iff h2']
+      exact h1
+    exact ⟨x.1 * x.2⁻¹, by rw [hsq, pow_two]⟩
+/-- The bilinear-form model (B(x,y) = x₁y₁ - a·x₂y₂) as an ortho-space. -/
+abbrev bilinModel {q : ℕ} [Fact (Nat.Prime q)] (a : ZMod q)
+    (ha : ¬ IsSquare a) : OrthoSpace (ZMod q) where
+  V := ZMod q × ZMod q
+  zero := 0
+  perp := fun x y => bilinB a x y = 0
+  add := fun x y => x + y
+  smul := fun k x => k • x
+  smul_one := by intro x; simp
+  smul_mul := by intro k l x; simp [mul_smul]
+  smul_zero := by intro x; simp
+  smul_zero' := by intro k; simp
+  perp_symm := by
+    intro x y h
+    show bilinB a y x = 0
+    rw [bilinB_symm]; exact h
+  perp_zero := by
+    intro x
+    show bilinB a x (0, 0) = 0
+    simp [bilinB]
+  perp_irrefl := by
+    intro x h
+    exact bilinB_self_eq_zero a ha h
+  add_comm := by
+    intro x y _
+    exact add_comm x y
+  add_zero := by
+    intro x
+    exact add_zero x
+  add_assoc := by
+    intro x y z hxy hyz hxz
+    refine ⟨?_, ?_, add_assoc x y z⟩
+    · show bilinB a (x + y) z = 0
+      rw [bilinB_add_left, hxz, hyz]; simp
+    · show bilinB a x (y + z) = 0
+      rw [bilinB_add_right, hxy, hxz]; simp
+  smul_perp := by
+    intro k l x y h
+    show bilinB a (k • x) (l • y) = 0
+    rw [bilinB_smul_left, bilinB_smul_right, h]; simp
+  smul_add := by
+    intro k x y _
+    exact smul_add k x y
+
+/-- Projection unfolding lemmas for the bilinear model (all `rfl`). -/
+theorem bilinModel_add {q : ℕ} [Fact (Nat.Prime q)] {a : ZMod q} {ha : ¬ IsSquare a}
+    (x y : ZMod q × ZMod q) :
+    (bilinModel a ha).add x y = x + y := rfl
+
+theorem bilinModel_smul {q : ℕ} [Fact (Nat.Prime q)] {a : ZMod q} {ha : ¬ IsSquare a}
+    (k : ZMod q) (x : ZMod q × ZMod q) :
+    (bilinModel a ha).smul k x = k • x := rfl
+
+theorem bilinModel_zero {q : ℕ} [Fact (Nat.Prime q)] {a : ZMod q} {ha : ¬ IsSquare a} :
+    (bilinModel a ha).zero = (0 : ZMod q × ZMod q) := rfl
+
+/-- Coordinate extraction: B of a compatible sum against a frame
+element picks out the coefficient (up to the count of occurrences). -/
+theorem bilin_countB {q : ℕ} [Fact (Nat.Prime q)] {a : ZMod q} {ha : ¬ IsSquare a}
+    {S : Set (ZMod q × ZMod q)} (hS : IsFrame (bilinModel a ha) S) :
+    ∀ (supp : List (ZMod q × ZMod q)) (lam : (ZMod q × ZMod q) → ZMod q)
+      (w : ZMod q × ZMod q),
+      (∀ g ∈ supp, g ∈ S) →
+      IsSumOf (bilinModel a ha)
+        (supp.map fun g => (bilinModel a ha).smul (lam g) g) w →
+      ∀ u ∈ S, u ≠ 0 →
+        bilinB a w u = (supp.count u : ZMod q) * lam u * bilinB a u u := by
+  intro supp
+  induction supp with
+  | nil =>
+    intro lam w _ hsum u _ _
+    cases hsum
+    rw [List.count_nil, Nat.cast_zero, zero_mul, zero_mul, bilinModel_zero]
+    simp [bilinB]
+  | cons g₀ supp' ih =>
+    intro lam w hSsupp hsum u huS hu0
+    rw [List.map_cons] at hsum
+    cases hsum with
+    | cons hperp hsum' =>
+      have hS' : ∀ g ∈ supp', g ∈ S := fun g hg => hSsupp g (List.mem_cons_of_mem _ hg)
+      have hg₀ : g₀ ∈ S := hSsupp g₀ (List.mem_cons_self ..)
+      have ih' := ih lam _ hS' hsum' u huS hu0
+      rw [bilinModel_add, bilinModel_smul, bilinB_add_left, bilinB_smul_left, ih']
+      by_cases hgu : g₀ = u
+      · rw [← hgu, List.count_cons_self]
+        push_cast
+        ring
+      · have hB : bilinB a g₀ u = 0 := hS.1 g₀ hg₀ u huS hgu
+        rw [hB, List.count_cons_of_ne hgu]
+        simp
+
+/-- In a compatible sum, a frame element with nonzero coefficient
+occurs at most once (the `IsSumOf` perp conditions force the
+remaining multiplicity to be `0 mod q`, and the second-to-last
+copy already forces it to be `0`). -/
+theorem bilin_count_le_one {q : ℕ} [Fact (Nat.Prime q)] {a : ZMod q} {ha : ¬ IsSquare a}
+    {S : Set (ZMod q × ZMod q)} (hS : IsFrame (bilinModel a ha) S) :
+    ∀ (supp : List (ZMod q × ZMod q)) (lam : (ZMod q × ZMod q) → ZMod q)
+      (w : ZMod q × ZMod q),
+      (∀ g ∈ supp, g ∈ S) →
+      IsSumOf (bilinModel a ha)
+        (supp.map fun g => (bilinModel a ha).smul (lam g) g) w →
+      ∀ u ∈ S, u ≠ 0 → lam u ≠ 0 → supp.count u ≤ 1 := by
+  intro supp
+  induction supp with
+  | nil =>
+    intro lam w _ _ u _ _ _
+    simp
+  | cons g₀ supp' ih =>
+    intro lam w hSsupp hsum u huS hu0 hlam
+    rw [List.map_cons] at hsum
+    cases hsum with
+    | cons hperp hsum' =>
+      rename_i w'
+      have hS' : ∀ g ∈ supp', g ∈ S := fun g hg => hSsupp g (List.mem_cons_of_mem _ hg)
+      have hg₀ : g₀ ∈ S := hSsupp g₀ (List.mem_cons_self ..)
+      by_cases hgu : g₀ = u
+      · rw [← hgu, List.count_cons_self]
+        have hcount0 : supp'.count g₀ = 0 := by
+          rw [hgu]
+          by_contra hc
+          have hu_mem : u ∈ supp' := by
+            by_contra hmem
+            exact hc (List.count_eq_zero.mpr hmem)
+          have hle : supp'.count u ≤ 1 := ih lam _ hS' hsum' u huS hu0 hlam
+          have hpos : 0 < supp'.count u := Nat.pos_of_ne_zero hc
+          have hcount1 : supp'.count u = 1 := by omega
+          have hBuu : bilinB a u u ≠ 0 := fun h0 => hu0 (bilinB_self_eq_zero a ha h0)
+          have hB0 : bilinB a ((bilinModel a ha).smul (lam u) u) w' = 0 := by
+            rw [← hgu]; exact hperp
+          rw [bilinModel_smul, bilinB_smul_left, bilinB_symm] at hB0
+          have hcountB := bilin_countB hS supp' lam _ hS' hsum' u huS hu0
+          rw [hcountB, hcount1, Nat.cast_one, one_mul] at hB0
+          rcases mul_eq_zero.mp hB0 with h1 | h1
+          · exact hlam h1
+          · rcases mul_eq_zero.mp h1 with h2 | h2
+            · exact hlam h2
+            · exact hBuu h2
+        omega
+      · rw [List.count_cons_of_ne hgu]
+        exact ih lam _ hS' hsum' u huS hu0 hlam
+
+/-- (O8) holds in the bilinear model. -/
+theorem bilin_satisfies_o8 {q : ℕ} [Fact (Nat.Prime q)] {a : ZMod q} {ha : ¬ IsSquare a} :
+    SatisfiesO8 (bilinModel a ha) := by
+  intro S hS v lam mu hlam hmu f hfS hf0
+  have key : ∀ lam : (ZMod q × ZMod q) → ZMod q,
+      IsFrameExpansion (bilinModel a ha) S v lam →
+      bilinB a v f = lam f * bilinB a f f := by
+    intro lam hexp
+    obtain ⟨supp, hsupp, hlam0, hsum⟩ := hexp
+    have hcountB := bilin_countB hS supp lam v (fun g hg => (hsupp g hg).1) hsum f hfS hf0
+    by_cases hlam : lam f = 0
+    · rw [hcountB, hlam]; simp
+    · have hle : supp.count f ≤ 1 :=
+        bilin_count_le_one hS supp lam v (fun g hg => (hsupp g hg).1) hsum f hfS hf0 hlam
+      have hcount1 : supp.count f = 1 := by
+        by_contra hc
+        have h0 : supp.count f = 0 := by omega
+        have hfmem : f ∉ supp := by
+          rw [← List.count_eq_zero]
+          exact h0
+        exact hlam (hlam0 f hfmem)
+      rw [hcountB, hcount1]
+      simp
+  have hBff : bilinB a f f ≠ 0 := fun h0 => hf0 (bilinB_self_eq_zero a ha h0)
+  have e1 := key lam hlam
+  have e2 := key mu hmu
+  exact mul_right_cancel₀ hBff (by rw [← e1, ← e2])
+
+/-- Two nonzero orthogonal vectors are linearly independent. -/
+theorem bilin_linIndep {q : ℕ} [Fact (Nat.Prime q)] {a : ZMod q} {ha : ¬ IsSquare a}
+    {u v : ZMod q × ZMod q} (hu : u ≠ 0) (hv : v ≠ 0)
+    (huv : (bilinModel a ha).perp u v) :
+    LinearIndependent (ZMod q) ![u, v] := by
+  rw [LinearIndependent.pair_iff]
+  intro s t h
+  have hBuu : bilinB a u u ≠ 0 := fun h0 => hu (bilinB_self_eq_zero a ha h0)
+  have hBvv : bilinB a v v ≠ 0 := fun h0 => hv (bilinB_self_eq_zero a ha h0)
+  have huvB : bilinB a u v = 0 := huv
+  have hvuB : bilinB a v u = 0 := by rw [bilinB_symm]; exact huvB
+  have h1 : bilinB a (s • u + t • v) u = 0 := by rw [h]; simp [bilinB]
+  rw [bilinB_add_left, bilinB_smul_left, bilinB_smul_left, hvuB] at h1
+  have hs : s = 0 := by
+    have h0 : s * bilinB a u u = 0 := by simpa using h1
+    exact (mul_eq_zero.mp h0).resolve_right hBuu
+  have h2 : bilinB a (s • u + t • v) v = 0 := by rw [h]; simp [bilinB]
+  rw [bilinB_add_left, bilinB_smul_left, bilinB_smul_left, huvB] at h2
+  have ht : t = 0 := by
+    have h0 : t * bilinB a v v = 0 := by simpa using h2
+    exact (mul_eq_zero.mp h0).resolve_right hBvv
+  exact ⟨hs, ht⟩
+
+/-- Two nonzero orthogonal vectors span the whole plane. -/
+theorem bilin_span {q : ℕ} [Fact (Nat.Prime q)] {a : ZMod q} {ha : ¬ IsSquare a}
+    {u v : ZMod q × ZMod q} (hu : u ≠ 0) (hv : v ≠ 0)
+    (huv : (bilinModel a ha).perp u v) :
+    Submodule.span (ZMod q) ({u, v} : Set (ZMod q × ZMod q)) = ⊤ := by
+  have hli := bilin_linIndep hu hv huv
+  have hfr : Module.finrank (ZMod q) (ZMod q × ZMod q) = 2 := by
+    rw [Module.finrank_prod, Module.finrank_self]
+  have htop := LinearIndependent.span_eq_top_of_card_eq_finrank hli (by simp [hfr])
+  have hrange : Set.range ![u, v] = ({u, v} : Set (ZMod q × ZMod q)) := by
+    ext z
+    simp only [Set.mem_range, Set.mem_insert_iff, Set.mem_singleton_iff]
+    constructor
+    · rintro ⟨i, rfl⟩
+      fin_cases i <;> simp
+    · rintro (rfl | rfl)
+      · exact ⟨0, rfl⟩
+      · exact ⟨1, rfl⟩
+  rw [hrange] at htop
+  exact htop
+
+/-- Every vector is a combination of two nonzero orthogonal vectors. -/
+theorem bilin_comb {q : ℕ} [Fact (Nat.Prime q)] {a : ZMod q} {ha : ¬ IsSquare a}
+    {u v : ZMod q × ZMod q} (hu : u ≠ 0) (hv : v ≠ 0)
+    (huv : (bilinModel a ha).perp u v) (w : ZMod q × ZMod q) :
+    ∃ s t : ZMod q, s • u + t • v = w := by
+  have htop := bilin_span hu hv huv
+  have hw : w ∈ Submodule.span (ZMod q) ({u, v} : Set (ZMod q × ZMod q)) := by
+    rw [htop]; exact Submodule.mem_top
+  exact (Submodule.mem_span_pair).mp hw
+
+/-- Frame classification: every frame is `{0, u, v}` with `u, v`
+nonzero, distinct, and orthogonal. -/
+theorem bilin_frame_classify {q : ℕ} [Fact (Nat.Prime q)] {a : ZMod q}
+    {ha : ¬ IsSquare a} {S : Set (ZMod q × ZMod q)}
+    (hS : IsFrame (bilinModel a ha) S) :
+    ∃ u v : ZMod q × ZMod q, u ≠ 0 ∧ v ≠ 0 ∧ u ≠ v ∧ S = {0, u, v} := by
+  have ha0 : a ≠ 0 := by
+    intro h0; exact ha (h0 ▸ ⟨0, by simp⟩)
+  have h0S : (0 : ZMod q × ZMod q) ∈ S := zero_mem_frame _ hS
+  have h10 : ((1, 0) : ZMod q × ZMod q) ≠ 0 := by
+    intro h10
+    have h1 : (1 : ZMod q) = 0 := congrArg Prod.fst h10
+    exact one_ne_zero h1
+  obtain ⟨u, huS, hu0⟩ : ∃ u ∈ S, u ≠ 0 := by
+    by_contra hcon
+    have hcon : ∀ u ∈ S, u = 0 := fun u hu => by
+      by_contra hu0
+      exact hcon ⟨u, hu, hu0⟩
+    have hpair : ∀ x ∈ S ∪ {(1, 0)}, ∀ y ∈ S ∪ {(1, 0)}, x ≠ y →
+        (bilinModel a ha).perp x y := by
+      intro x hx y hy hxy
+      simp only [Set.mem_union, Set.mem_singleton_iff] at hx hy
+      rcases hx with hx | rfl <;> rcases hy with hy | rfl
+      · have hx0 : x = 0 := hcon x hx
+        have hy0 : y = 0 := hcon y hy
+        subst hx0; subst hy0
+        exact (bilinModel a ha).perp_zero _
+      · have hx0 : x = 0 := hcon x hx
+        subst hx0
+        exact (bilinModel a ha).perp_symm _ _ ((bilinModel a ha).perp_zero _)
+      · have hy0 : y = 0 := hcon y hy
+        subst hy0
+        exact (bilinModel a ha).perp_zero _
+      · exact absurd rfl hxy
+    have hEq := hS.2 (S ∪ {(1, 0)}) Set.subset_union_left hpair
+    have hmem : (1, 0) ∈ S := by
+      have hmem' : (1, 0) ∈ S ∪ {(1, 0)} := Set.mem_union_right S (Set.mem_singleton _)
+      rw [hEq] at hmem'; exact hmem'
+    exact h10 (hcon _ hmem)
+  obtain ⟨v, hvS, hv0, hvu⟩ : ∃ v ∈ S, v ≠ 0 ∧ v ≠ u := by
+    by_contra hcon
+    have hcon : ∀ v ∈ S, v ≠ 0 → v = u := by
+      intro v hv hv0
+      by_contra hvu
+      exact hcon ⟨v, hv, hv0, hvu⟩
+    set w : ZMod q × ZMod q := (a * u.2, u.1) with hw
+    have hBwu : bilinB a w u = 0 := by
+      show a * u.2 * u.1 - a * u.1 * u.2 = 0
+      ring
+    have hw0 : w ≠ 0 := by
+      intro hw0
+      have h1 : u.1 = 0 := congrArg Prod.snd hw0
+      have h2 : a * u.2 = 0 := congrArg Prod.fst hw0
+      have h3 : u.2 = 0 := by
+        rcases mul_eq_zero.mp h2 with h | h
+        · exact absurd h ha0
+        · exact h
+      exact hu0 (Prod.ext h1 h3)
+    have hwS : w ∉ S := by
+      intro hwS
+      have hwu : w = u := hcon w hwS hw0
+      have hBuu : bilinB a u u = 0 := hwu ▸ hBwu
+      exact hu0 (bilinB_self_eq_zero a ha hBuu)
+    have hpair : ∀ x ∈ S ∪ {w}, ∀ y ∈ S ∪ {w}, x ≠ y →
+        (bilinModel a ha).perp x y := by
+      intro x hx y hy hxy
+      simp only [Set.mem_union, Set.mem_singleton_iff] at hx hy
+      rcases hx with hx | rfl <;> rcases hy with hy | rfl
+      · exact hS.1 x hx y hy hxy
+      · by_cases hx0 : x = 0
+        · subst hx0
+          exact (bilinModel a ha).perp_symm _ _ ((bilinModel a ha).perp_zero _)
+        · have hxu : x = u := hcon x hx hx0
+          subst hxu
+          show bilinB a x w = 0
+          rw [bilinB_symm]; exact hBwu
+      · by_cases hy0 : y = 0
+        · subst hy0
+          exact (bilinModel a ha).perp_zero _
+        · have hyu : y = u := hcon y hy hy0
+          subst hyu
+          show bilinB a w y = 0
+          exact hBwu
+      · exact absurd rfl hxy
+    have hEq := hS.2 (S ∪ {w}) Set.subset_union_left hpair
+    have hmem : w ∈ S := by
+      have hmem' : w ∈ S ∪ {w} := Set.mem_union_right S (Set.mem_singleton _)
+      rw [hEq] at hmem'; exact hmem'
+    exact hwS hmem
+  have hsub : S ⊆ {0, u, v} := by
+    intro x hx
+    simp only [Set.mem_insert_iff, Set.mem_singleton_iff]
+    by_cases hx0 : x = 0
+    · exact Or.inl hx0
+    · by_cases hxu : x = u
+      · exact Or.inr (Or.inl hxu)
+      · by_cases hxv : x = v
+        · exact Or.inr (Or.inr hxv)
+        · exfalso
+          have hxuv : (bilinModel a ha).perp x u := hS.1 x hx u huS hxu
+          have hxvv : (bilinModel a ha).perp x v := hS.1 x hx v hvS hxv
+          have huv' : (bilinModel a ha).perp u v := hS.1 u huS v hvS hvu.symm
+          obtain ⟨s, t, hst⟩ := bilin_comb hu0 hv0 huv' x
+          have hBu : bilinB a x u = s * bilinB a u u := by
+            rw [← hst, bilinB_add_left, bilinB_smul_left, bilinB_smul_left]
+            have hvuB : bilinB a v u = 0 := by rw [bilinB_symm]; exact huv'
+            rw [hvuB]; simp
+          have hBv : bilinB a x v = t * bilinB a v v := by
+            rw [← hst, bilinB_add_left, bilinB_smul_left, bilinB_smul_left]
+            have huvB : bilinB a u v = 0 := huv'
+            rw [huvB]; simp
+          have hBuu : bilinB a u u ≠ 0 := fun h0 => hu0 (bilinB_self_eq_zero a ha h0)
+          have hBvv : bilinB a v v ≠ 0 := fun h0 => hv0 (bilinB_self_eq_zero a ha h0)
+          have hs : s = 0 := by
+            have h0 : s * bilinB a u u = 0 := by rw [← hBu]; exact hxuv
+            exact (mul_eq_zero.mp h0).resolve_right hBuu
+          have ht : t = 0 := by
+            have h0 : t * bilinB a v v = 0 := by rw [← hBv]; exact hxvv
+            exact (mul_eq_zero.mp h0).resolve_right hBvv
+          rw [hs, ht] at hst
+          have hx00 : x = 0 := by simpa using hst.symm
+          exact hx0 hx00
+  refine ⟨u, v, hu0, hv0, hvu.symm, ?_⟩
+  apply Set.Subset.antisymm hsub
+  intro x hx
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hx
+  rcases hx with rfl | rfl | rfl
+  · exact h0S
+  · exact huS
+  · exact hvS
+
+/-- (O6) holds in the bilinear model: every frame has card 3. -/
+theorem bilin_satisfies_o6 {q : ℕ} [Fact (Nat.Prime q)] {a : ZMod q} {ha : ¬ IsSquare a} :
+    SatisfiesO6 (bilinModel a ha) := by
+  intro S T hS hT
+  obtain ⟨u, v, hu0, hv0, huv, hSeq⟩ := bilin_frame_classify hS
+  obtain ⟨u', v', hu'0, hv'0, hu'v', hTeq⟩ := bilin_frame_classify hT
+  rw [hSeq, hTeq]
+  have c1 : Nat.card ({0, u, v} : Set (ZMod q × ZMod q)) = 3 := by
+    rw [Nat.card_coe_set_eq,
+      Set.ncard_insert_of_notMem (by
+        simp only [Set.mem_insert_iff, Set.mem_singleton_iff, not_or]
+        exact ⟨fun h => hu0 h.symm, fun h => hv0 h.symm⟩),
+      Set.ncard_insert_of_notMem (by
+        simp only [Set.mem_singleton_iff]
+        exact huv),
+      Set.ncard_singleton]
+  have c2 : Nat.card ({0, u', v'} : Set (ZMod q × ZMod q)) = 3 := by
+    rw [Nat.card_coe_set_eq,
+      Set.ncard_insert_of_notMem (by
+        simp only [Set.mem_insert_iff, Set.mem_singleton_iff, not_or]
+        exact ⟨fun h => hu'0 h.symm, fun h => hv'0 h.symm⟩),
+      Set.ncard_insert_of_notMem (by
+        simp only [Set.mem_singleton_iff]
+        exact hu'v'),
+      Set.ncard_singleton]
+  rw [c1, c2]
+
+/-- (O7) holds in the bilinear model: every vector is a combination
+of the two nonzero frame elements. -/
+theorem bilin_satisfies_o7 {q : ℕ} [Fact (Nat.Prime q)] {a : ZMod q} {ha : ¬ IsSquare a} :
+    SatisfiesO7 (bilinModel a ha) := by
+  intro S hS w
+  obtain ⟨u, v, hu0, hv0, huv, hSeq⟩ := bilin_frame_classify hS
+  have huS : u ∈ S := by rw [hSeq]; simp
+  have hvS : v ∈ S := by rw [hSeq]; simp
+  have huv' : (bilinModel a ha).perp u v := hS.1 u huS v hvS huv
+  obtain ⟨s, t, hst⟩ := bilin_comb hu0 hv0 huv' w
+  refine ⟨fun f => if f = u then s else if f = v then t else 0, [u, v], ?_, ?_, ?_⟩
+  · intro f hf
+    have hdis : f = u ∨ f = v := by
+      have h1 := List.mem_cons.mp hf
+      rcases h1 with h | h
+      · exact Or.inl h
+      · exact Or.inr (List.mem_singleton.mp h)
+    rcases hdis with rfl | rfl
+    · exact ⟨huS, hu0⟩
+    · exact ⟨hvS, hv0⟩
+  · intro f hf
+    have hf1 : f ≠ u := by
+      intro h; exact hf (List.mem_cons.mpr (Or.inl h))
+    have hf2 : f ≠ v := by
+      intro h; exact hf (List.mem_cons.mpr (Or.inr (List.mem_singleton.mpr h)))
+    simp only [hf1, hf2, ite_false]
+  · have hlam_u : (fun f => if f = u then s else if f = v then t else 0) u = s := by
+      simp
+    have hlam_v : (fun f => if f = u then s else if f = v then t else 0) v = t := by
+      simp [huv.symm]
+    rw [List.map_cons, List.map_cons, List.map_nil, hlam_u, hlam_v]
+    have h1 : IsSumOf (bilinModel a ha) [(bilinModel a ha).smul t v]
+        ((bilinModel a ha).smul t v) := by
+      have h := IsSumOf.cons (O := bilinModel a ha)
+        (x := (bilinModel a ha).smul t v) (xs := []) (w := (bilinModel a ha).zero)
+        ((bilinModel a ha).perp_zero _) IsSumOf.nil
+      rwa [(bilinModel a ha).add_zero] at h
+    have h2 := IsSumOf.cons (O := bilinModel a ha)
+      (x := (bilinModel a ha).smul s u) (xs := [(bilinModel a ha).smul t v])
+      (w := (bilinModel a ha).smul t v)
+      ((bilinModel a ha).smul_perp s t u v huv') h1
+    have hst' : (bilinModel a ha).add ((bilinModel a ha).smul s u)
+        ((bilinModel a ha).smul t v) = w := hst
+    rwa [hst'] at h2
+
 /-- Theorem 4.3 of the source note: for every odd prime power `q`
 and every non-square `a ∈ 𝔽_q`, `(𝔽_q², B)` with
 `B(x,y) = x₁y₁ - a·x₂y₂` is an ortho-space satisfying (O0)-(O8)
 with (O2*), finite, non-total, of dimension 2. -/
 theorem bilinear_finite_model (q : ℕ) [Fact (Nat.Prime q)] (a : ZMod q)
     (ha : ¬ IsSquare a) :
-    ∃ O : OrthoSpace (ZMod q), SatisfiesO6 O ∧ SatisfiesO7 O ∧ SatisfiesO8 O := by
-  sorry -- TODO (step 2): build the bilinear-form model; `B` is anisotropic since `a` is a non-square, so (O1) holds; frames are orthogonal pairs.
+    ∃ O : OrthoSpace.{0, 0} (ZMod q), SatisfiesO6 O ∧ SatisfiesO7 O ∧ SatisfiesO8 O :=
+  -- (The statement is pinned to universe 0: as written, `OrthoSpace (ZMod q)`
+  -- elaborated with an auto-bound universe variable, but the model lives in
+  -- `Type 0`, so the existential is stated there.)
+  ⟨bilinModel a ha, bilin_satisfies_o6, bilin_satisfies_o7, bilin_satisfies_o8⟩
 
 -- Theorem 4.2 of the source note: (O6) is independent. The
 -- disjoint-support model on `𝔽₂⁴` satisfies (O1)-(O5), (O2*), (O8)
@@ -611,12 +1091,1326 @@ theorem o6_independent :
     ∃ O : OrthoSpace.{0, 0} (ZMod 2), SatisfiesO8 O ∧ ¬ SatisfiesO6 O :=
   ⟨o6model, o6_satisfies_o8, o6_not_o6⟩
 
-/-- Theorem 6.1 of the source note: (O7) is independent. The
-two-block model (two copies of the `𝔽₃²` bilinear model identified
-at `0`) satisfies (O1)-(O6), (O2*), (O8) but not (O7). -/
+/-- The two-block model for (O7)-independence (source note §6.1):
+two copies of the `𝔽₃²` anisotropic bilinear model (form
+`B(x,y) = x₁y₁ - 2x₂y₂`, with `2` a non-square mod 3) identified
+at `0`. The carrier is the subtype of pairs of `𝔽₃²`-vectors with
+at least one block zero: 9 + 9 - 1 = 17 elements. The first
+component is the block-`A` coordinate, the second the block-`B`
+coordinate. -/
+abbrev TBV : Type := {p : (ZMod 3 × ZMod 3) × (ZMod 3 × ZMod 3) // p.1 = 0 ∨ p.2 = 0}
+
+theorem tb_nonsquare : ¬ IsSquare (2 : ZMod 3) := by decide
+
+/-- The zero of the two-block model. -/
+abbrev tbZero : TBV := ⟨(0, 0), Or.inl rfl⟩
+
+theorem tbZero_val : tbZero.1 = 0 := rfl
+
+theorem tb_eq_zero {x : TBV} (h : x.1 = 0) : x = tbZero := Subtype.ext h
+
+/-- Orthogonality in the two-block model: `0` is orthogonal to
+everything, and two nonzero vectors are orthogonal iff they lie
+in the same block and are `B`-orthogonal there. -/
+abbrev tbPerp (x y : TBV) : Prop :=
+  x.1 = 0 ∨ y.1 = 0 ∨
+    (x.1.2 = 0 ∧ y.1.2 = 0 ∧ bilinB 2 x.1.1 y.1.1 = 0) ∨
+    (x.1.1 = 0 ∧ y.1.1 = 0 ∧ bilinB 2 x.1.2 y.1.2 = 0)
+
+/-- Addition in the two-block model: within a block it is
+componentwise; mixed sums are `0` — only `⊥`-pairs are ever added
+by `IsSumOf`, and mixed nonzero pairs are never `⊥`. -/
+abbrev tbAdd (x y : TBV) : TBV :=
+  if x.1.2 = 0 ∧ y.1.2 = 0 then ⟨(x.1.1 + y.1.1, 0), Or.inr rfl⟩
+  else if x.1.1 = 0 ∧ y.1.1 = 0 then ⟨(0, x.1.2 + y.1.2), Or.inl rfl⟩
+  else tbZero
+
+/-- Scalar multiplication in the two-block model: within the
+block containing `x` it is componentwise. -/
+abbrev tbSmul (k : ZMod 3) (x : TBV) : TBV :=
+  if x.1.2 = 0 then ⟨(k • x.1.1, 0), Or.inr rfl⟩
+  else ⟨(0, k • x.1.2), Or.inl rfl⟩
+
+theorem tbAdd_A {x y : TBV} (hx : x.1.2 = 0) (hy : y.1.2 = 0) :
+    tbAdd x y = ⟨(x.1.1 + y.1.1, 0), Or.inr rfl⟩ := by
+  apply Subtype.ext
+  simp [tbAdd, hx, hy]
+
+theorem tbAdd_B {x y : TBV} (hx : x.1.1 = 0) (hy : y.1.1 = 0)
+    (h : ¬ (x.1.2 = 0 ∧ y.1.2 = 0)) :
+    tbAdd x y = ⟨(0, x.1.2 + y.1.2), Or.inl rfl⟩ := by
+  apply Subtype.ext
+  simp [tbAdd, hx, hy, h]
+
+theorem tbAdd_mixed {x y : TBV}
+    (hA : ¬ (x.1.2 = 0 ∧ y.1.2 = 0)) (hB : ¬ (x.1.1 = 0 ∧ y.1.1 = 0)) :
+    tbAdd x y = tbZero := by
+  apply Subtype.ext
+  simp [tbAdd, hA, hB]
+
+theorem tbSmul_A {k : ZMod 3} {x : TBV} (hx : x.1.2 = 0) :
+    tbSmul k x = ⟨(k • x.1.1, 0), Or.inr rfl⟩ := by
+  apply Subtype.ext
+  simp [tbSmul, hx]
+
+theorem tbSmul_B {k : ZMod 3} {x : TBV} (hx : x.1.2 ≠ 0) :
+    tbSmul k x = ⟨(0, k • x.1.2), Or.inl rfl⟩ := by
+  apply Subtype.ext
+  simp [tbSmul, hx]
+
+theorem tbAdd_zero_left (y : TBV) : tbAdd tbZero y = y := by
+  by_cases hy : y.1.2 = 0
+  · rw [tbAdd_A (by rfl : (tbZero : TBV).1.2 = 0) hy]
+    apply Subtype.ext
+    simp [tbZero_val, Prod.ext_iff, hy]
+  · have hyA : y.1.1 = 0 := y.2.resolve_right hy
+    rw [tbAdd_B (by rfl : (tbZero : TBV).1.1 = 0) hyA (by simp [hy])]
+    apply Subtype.ext
+    simp [tbZero_val, Prod.ext_iff, hyA]
+
+theorem tbAdd_zero_right (x : TBV) : tbAdd x tbZero = x := by
+  by_cases hx : x.1.2 = 0
+  · rw [tbAdd_A hx (by rfl : (tbZero : TBV).1.2 = 0)]
+    apply Subtype.ext
+    simp [tbZero_val, Prod.ext_iff, hx]
+  · have hxA : x.1.1 = 0 := x.2.resolve_right hx
+    rw [tbAdd_B hxA (by rfl : (tbZero : TBV).1.1 = 0) (by simp [hx])]
+    apply Subtype.ext
+    simp [tbZero_val, Prod.ext_iff, hxA]
+
+theorem tbSmul_of_zero {a : ZMod 3} {x : TBV} (h : x.1 = 0) :
+    tbSmul a x = tbZero := by
+  have h2 : x.1.2 = 0 := by rw [h]; rfl
+  rw [tbSmul_A h2]
+  apply Subtype.ext
+  simp [tbZero_val, show x.1.1 = 0 by rw [h]; rfl]
+
+/-- A block-`B` vector with nonzero value is genuinely nonzero. -/
+theorem tb_ne_of_B {x : TBV} (h1 : x.1.1 = 0) (h0 : x.1 ≠ 0) : x.1.2 ≠ 0 := by
+  intro h2
+  exact h0 (Prod.ext h1 h2)
+
+/-- A block-`A` vector with nonzero value is genuinely nonzero. -/
+theorem tb_ne_of_A {x : TBV} (h2 : x.1.2 = 0) (h0 : x.1 ≠ 0) : x.1.1 ≠ 0 := by
+  intro h1
+  exact h0 (Prod.ext h1 h2)
+
+theorem tbSmul_zero (a : ZMod 3) : tbSmul a tbZero = tbZero := by
+  rw [tbSmul_A (by rfl : (tbZero : TBV).1.2 = 0)]
+  apply Subtype.ext
+  show (a • (0 : ZMod 3 × ZMod 3), 0) = (0, 0)
+  exact Prod.ext (smul_zero a) rfl
+
+theorem tbSmul_zero_scalar (x : TBV) : tbSmul 0 x = tbZero := by
+  by_cases hx : x.1.2 = 0
+  · rw [tbSmul_A hx]
+    apply Subtype.ext
+    show (0 • x.1.1, 0) = (0, 0)
+    exact Prod.ext (zero_smul _ _) rfl
+  · rw [tbSmul_B hx]
+    apply Subtype.ext
+    show (0, 0 • x.1.2) = (0, 0)
+    exact Prod.ext rfl (zero_smul _ _)
+
+theorem tbPerp_zero_left (y : TBV) : tbPerp tbZero y := Or.inl rfl
+
+theorem tbPerp_zero_right (x : TBV) : tbPerp x tbZero := Or.inr (Or.inl rfl)
+
+/-- The two-block model as an ortho-space. -/
+abbrev tbModel : OrthoSpace (ZMod 3) where
+  V := TBV
+  zero := tbZero
+  perp := tbPerp
+  add := tbAdd
+  smul := tbSmul
+  smul_one := by
+    intro x
+    by_cases hx : x.1.2 = 0
+    · rw [tbSmul_A hx]
+      apply Subtype.ext
+      simp [Prod.ext_iff, hx]
+    · have hxA : x.1.1 = 0 := x.2.resolve_right hx
+      rw [tbSmul_B hx]
+      apply Subtype.ext
+      simp [Prod.ext_iff, hxA]
+  smul_mul := by
+    intro a b x
+    by_cases hb : b = 0
+    · rw [hb, mul_zero, tbSmul_zero_scalar, tbSmul_zero]
+    · by_cases hx : x.1.2 = 0
+      · have hbx : (tbSmul b x).1.2 = 0 := by rw [tbSmul_A hx]
+        rw [tbSmul_A hx, tbSmul_A hbx, tbSmul_A hx]
+        apply Subtype.ext
+        simp [mul_smul]
+      · have hbx2 : b • x.1.2 ≠ 0 := by simp [smul_eq_zero, hb, hx]
+        have hbx : (tbSmul b x).1.2 ≠ 0 := by rw [tbSmul_B hx]; exact hbx2
+        rw [tbSmul_B hx, tbSmul_B hbx, tbSmul_B hx]
+        apply Subtype.ext
+        simp [mul_smul]
+  smul_zero := by
+    intro x
+    by_cases hx : x.1.2 = 0
+    · rw [tbSmul_A hx]
+      apply Subtype.ext
+      show (0 • x.1.1, 0) = (0, 0)
+      exact Prod.ext (zero_smul _ _) rfl
+    · rw [tbSmul_B hx]
+      apply Subtype.ext
+      show (0, 0 • x.1.2) = (0, 0)
+      exact Prod.ext rfl (zero_smul _ _)
+  smul_zero' := by
+    intro a
+    rw [tbSmul_A (by rfl : (tbZero : TBV).1.2 = 0)]
+    apply Subtype.ext
+    show (a • (0 : ZMod 3 × ZMod 3), 0) = (0, 0)
+    exact Prod.ext (smul_zero a) rfl
+  perp_symm := by
+    intro x y h
+    show tbPerp y x
+    rcases h with h | h | h | h
+    · exact Or.inr (Or.inl h)
+    · exact Or.inl h
+    · exact Or.inr (Or.inr (Or.inl ⟨h.2.1, h.1, by rw [bilinB_symm]; exact h.2.2⟩))
+    · exact Or.inr (Or.inr (Or.inr ⟨h.2.1, h.1, by rw [bilinB_symm]; exact h.2.2⟩))
+  perp_zero := by
+    intro x
+    exact Or.inr (Or.inl rfl)
+  perp_irrefl := by
+    intro x h
+    rcases h with h | h | h | h
+    · exact tb_eq_zero h
+    · exact tb_eq_zero h
+    · have h1 : x.1.1 = 0 := bilinB_self_eq_zero 2 tb_nonsquare h.2.2
+      exact tb_eq_zero (Prod.ext h1 h.1)
+    · have h2 : x.1.2 = 0 := bilinB_self_eq_zero 2 tb_nonsquare h.2.2
+      exact tb_eq_zero (Prod.ext h.1 h2)
+  add_comm := by
+    intro x y h
+    rcases h with h | h | h | h
+    · rw [tb_eq_zero h, tbAdd_zero_left, tbAdd_zero_right]
+    · rw [tb_eq_zero h, tbAdd_zero_right, tbAdd_zero_left]
+    · rw [tbAdd_A h.1 h.2.1, tbAdd_A h.2.1 h.1]
+      apply Subtype.ext; simp [add_comm]
+    · by_cases hx0 : x.1 = 0
+      · rw [tb_eq_zero hx0, tbAdd_zero_left, tbAdd_zero_right]
+      · by_cases hy0 : y.1 = 0
+        · rw [tb_eq_zero hy0, tbAdd_zero_right, tbAdd_zero_left]
+        · have hx2 : x.1.2 ≠ 0 := tb_ne_of_B h.1 hx0
+          have hy2 : y.1.2 ≠ 0 := tb_ne_of_B h.2.1 hy0
+          rw [tbAdd_B h.1 h.2.1 (fun hc => hx2 hc.1),
+            tbAdd_B h.2.1 h.1 (fun hc => hy2 hc.1)]
+          apply Subtype.ext; simp [add_comm]
+  add_zero := by
+    intro x
+    exact tbAdd_zero_right x
+  add_assoc := by
+    intro x y z hxy hyz hxz
+    by_cases hx0 : x.1 = 0
+    · rw [tb_eq_zero hx0]
+      simp only [tbAdd_zero_left]
+      exact ⟨hyz, tbPerp_zero_left _, trivial⟩
+    · by_cases hy0 : y.1 = 0
+      · rw [tb_eq_zero hy0]
+        simp only [tbAdd_zero_left, tbAdd_zero_right]
+        exact ⟨hxz, hxz, trivial⟩
+      · by_cases hz0 : z.1 = 0
+        · rw [tb_eq_zero hz0]
+          simp only [tbAdd_zero_right]
+          exact ⟨tbPerp_zero_right _, hxy, trivial⟩
+        · rcases hxy with h | h | hA | hB
+          · exact absurd h hx0
+          · exact absurd h hy0
+          · have hyA : y.1.2 = 0 ∧ z.1.2 = 0 ∧ bilinB 2 y.1.1 z.1.1 = 0 := by
+              rcases hyz with h | h | h' | h'
+              · exact absurd h hy0
+              · exact absurd h hz0
+              · exact h'
+              · exfalso
+                exact tb_ne_of_A hA.2.1 hy0 h'.1
+            have hxA : x.1.2 = 0 ∧ z.1.2 = 0 ∧ bilinB 2 x.1.1 z.1.1 = 0 := by
+              rcases hxz with h | h | h' | h'
+              · exact absurd h hx0
+              · exact absurd h hz0
+              · exact h'
+              · exfalso
+                exact tb_ne_of_A hA.1 hx0 h'.1
+            have hxyA : tbAdd x y = ⟨(x.1.1 + y.1.1, 0), Or.inr rfl⟩ :=
+              tbAdd_A hA.1 hA.2.1
+            have hyzA : tbAdd y z = ⟨(y.1.1 + z.1.1, 0), Or.inr rfl⟩ :=
+              tbAdd_A hA.2.1 hyA.2.1
+            refine ⟨?_, ?_, ?_⟩
+            · refine Or.inr (Or.inr (Or.inl ⟨?_, ?_, ?_⟩))
+              · rw [hxyA]
+              · exact hyA.2.1
+              · rw [hxyA]
+                show bilinB 2 (x.1.1 + y.1.1) z.1.1 = 0
+                rw [bilinB_add_left, hxA.2.2, hyA.2.2]; simp
+            · refine Or.inr (Or.inr (Or.inl ⟨?_, ?_, ?_⟩))
+              · exact hA.1
+              · rw [hyzA]
+              · rw [hyzA]
+                show bilinB 2 x.1.1 (y.1.1 + z.1.1) = 0
+                rw [bilinB_add_right, hA.2.2, hxA.2.2]; simp
+            · have hadd1 : (tbAdd x y).1.2 = 0 := by simp [hxyA]
+              have hadd2 : (tbAdd y z).1.2 = 0 := by simp [hyzA]
+              rw [tbAdd_A hadd1 hyA.2.1, tbAdd_A hA.1 hadd2, hxyA, hyzA]
+              apply Subtype.ext
+              simp [add_assoc]
+          · have hyB : y.1.1 = 0 ∧ z.1.1 = 0 ∧ bilinB 2 y.1.2 z.1.2 = 0 := by
+              rcases hyz with h | h | h' | h'
+              · exact absurd h hy0
+              · exact absurd h hz0
+              · exfalso
+                exact tb_ne_of_B hB.2.1 hy0 h'.1
+              · exact h'
+            have hxB : x.1.1 = 0 ∧ z.1.1 = 0 ∧ bilinB 2 x.1.2 z.1.2 = 0 := by
+              rcases hxz with h | h | h' | h'
+              · exact absurd h hx0
+              · exact absurd h hz0
+              · exfalso
+                exact tb_ne_of_B hB.1 hx0 h'.1
+              · exact h'
+            have hx2 : x.1.2 ≠ 0 := tb_ne_of_B hB.1 hx0
+            have hy2 : y.1.2 ≠ 0 := tb_ne_of_B hB.2.1 hy0
+            have hz2 : z.1.2 ≠ 0 := tb_ne_of_B hxB.2.1 hz0
+            have hxyB : tbAdd x y = ⟨(0, x.1.2 + y.1.2), Or.inl rfl⟩ :=
+              tbAdd_B hB.1 hB.2.1 (fun hc => hx2 hc.1)
+            have hyzB : tbAdd y z = ⟨(0, y.1.2 + z.1.2), Or.inl rfl⟩ :=
+              tbAdd_B hyB.1 hyB.2.1 (fun hc => hy2 hc.1)
+            refine ⟨?_, ?_, ?_⟩
+            · refine Or.inr (Or.inr (Or.inr ⟨?_, ?_, ?_⟩))
+              · rw [hxyB]
+              · exact hyB.2.1
+              · rw [hxyB]
+                show bilinB 2 (x.1.2 + y.1.2) z.1.2 = 0
+                rw [bilinB_add_left, hxB.2.2, hyB.2.2]; simp
+            · refine Or.inr (Or.inr (Or.inr ⟨?_, ?_, ?_⟩))
+              · exact hB.1
+              · rw [hyzB]
+              · rw [hyzB]
+                show bilinB 2 x.1.2 (y.1.2 + z.1.2) = 0
+                rw [bilinB_add_right, hB.2.2, hxB.2.2]; simp
+            · have hsum1 : x.1.2 + y.1.2 ≠ 0 := by
+                intro hsum
+                have hv : y.1.2 = -x.1.2 := eq_neg_of_add_eq_zero_right hsum
+                have h2 : bilinB 2 x.1.2 (-x.1.2) = -bilinB 2 x.1.2 x.1.2 := by
+                  rw [← neg_one_smul (R := ZMod 3) x.1.2, bilinB_smul_right]
+                  simp
+                have hB0 : bilinB 2 x.1.2 x.1.2 = 0 := by
+                  have h1 := hB.2.2
+                  rw [hv, h2] at h1
+                  exact neg_eq_zero.mp h1
+                exact hx2 (bilinB_self_eq_zero 2 tb_nonsquare hB0)
+              have hsum2 : y.1.2 + z.1.2 ≠ 0 := by
+                intro hsum
+                have hv : z.1.2 = -y.1.2 := eq_neg_of_add_eq_zero_right hsum
+                have h2 : bilinB 2 y.1.2 (-y.1.2) = -bilinB 2 y.1.2 y.1.2 := by
+                  rw [← neg_one_smul (R := ZMod 3) y.1.2, bilinB_smul_right]
+                  simp
+                have hB0 : bilinB 2 y.1.2 y.1.2 = 0 := by
+                  have h1 := hyB.2.2
+                  rw [hv, h2] at h1
+                  exact neg_eq_zero.mp h1
+                exact hy2 (bilinB_self_eq_zero 2 tb_nonsquare hB0)
+              have hadd1 : (tbAdd x y).1.1 = 0 := by simp [hxyB]
+              have hadd2 : (tbAdd y z).1.1 = 0 := by simp [hyzB]
+              rw [tbAdd_B hadd1 hyB.2.1 (fun hc => by
+                  rw [hxyB] at hc; exact hsum1 hc.1),
+                tbAdd_B hB.1 hadd2 (fun hc => by
+                  rw [hyzB] at hc; exact hsum2 hc.2), hxyB, hyzB]
+              apply Subtype.ext
+              simp [add_assoc]
+  smul_perp := by
+    intro a b x y h
+    rcases h with h | h | h | h
+    · rw [tb_eq_zero h, tbSmul_of_zero (by rfl : (tbZero : TBV).1 = 0)]
+      exact Or.inl rfl
+    · rw [tb_eq_zero h, tbSmul_of_zero (by rfl : (tbZero : TBV).1 = 0)]
+      exact Or.inr (Or.inl rfl)
+    · by_cases hx0 : x.1 = 0
+      · rw [tbSmul_of_zero hx0]
+        exact Or.inl rfl
+      · by_cases hy0 : y.1 = 0
+        · rw [tbSmul_of_zero hy0]
+          exact Or.inr (Or.inl rfl)
+        · refine Or.inr (Or.inr (Or.inl ⟨?_, ?_, ?_⟩))
+          · rw [tbSmul_A h.1]
+          · rw [tbSmul_A h.2.1]
+          · rw [tbSmul_A h.1, tbSmul_A h.2.1]
+            show bilinB 2 (a • x.1.1) (b • y.1.1) = 0
+            rw [bilinB_smul_left, bilinB_smul_right, h.2.2]
+            simp
+    · by_cases hx0 : x.1 = 0
+      · rw [tbSmul_of_zero hx0]
+        exact Or.inl rfl
+      · by_cases hy0 : y.1 = 0
+        · rw [tbSmul_of_zero hy0]
+          exact Or.inr (Or.inl rfl)
+        · refine Or.inr (Or.inr (Or.inr ⟨?_, ?_, ?_⟩))
+          · by_cases hx : x.1.2 = 0
+            · exact absurd (show x.1 = 0 from Prod.ext h.1 hx) hx0
+            · rw [tbSmul_B hx]
+          · by_cases hy : y.1.2 = 0
+            · exact absurd (show y.1 = 0 from Prod.ext h.2.1 hy) hy0
+            · rw [tbSmul_B hy]
+          · by_cases hx : x.1.2 = 0
+            · exact absurd (show x.1 = 0 from Prod.ext h.1 hx) hx0
+            · rw [tbSmul_B hx]
+              by_cases hy : y.1.2 = 0
+              · exact absurd (show y.1 = 0 from Prod.ext h.2.1 hy) hy0
+              · rw [tbSmul_B hy]
+                show bilinB 2 (a • x.1.2) (b • y.1.2) = 0
+                rw [bilinB_smul_left, bilinB_smul_right, h.2.2]
+                simp
+  smul_add := by
+    intro a x y h
+    rcases h with h | h | h | h
+    · rw [tb_eq_zero h, tbAdd_zero_left, tbSmul_zero, tbAdd_zero_left]
+    · rw [tb_eq_zero h, tbAdd_zero_right, tbSmul_zero, tbAdd_zero_right]
+    · have hadd : (tbAdd x y).1.2 = 0 := by rw [tbAdd_A h.1 h.2.1]
+      rw [tbSmul_A hadd, tbAdd_A h.1 h.2.1, tbSmul_A h.1, tbSmul_A h.2.1]
+      apply Subtype.ext
+      simp [tbAdd, smul_add]
+    · by_cases hx0 : x.1 = 0
+      · rw [tb_eq_zero hx0, tbAdd_zero_left, tbSmul_zero, tbAdd_zero_left]
+      · by_cases hy0 : y.1 = 0
+        · rw [tb_eq_zero hy0, tbAdd_zero_right, tbSmul_zero, tbAdd_zero_right]
+        · have hx2 : x.1.2 ≠ 0 := tb_ne_of_B h.1 hx0
+          have hy2 : y.1.2 ≠ 0 := tb_ne_of_B h.2.1 hy0
+          have hne : ¬ (x.1.2 = 0 ∧ y.1.2 = 0) := fun hc => hx2 hc.1
+          have hsum : x.1.2 + y.1.2 ≠ 0 := by
+            intro hs
+            have hv : y.1.2 = -x.1.2 := eq_neg_of_add_eq_zero_right hs
+            have h2 : bilinB 2 x.1.2 (-x.1.2) = -bilinB 2 x.1.2 x.1.2 := by
+              rw [← neg_one_smul (R := ZMod 3) x.1.2, bilinB_smul_right]
+              simp
+            have hB0 : bilinB 2 x.1.2 x.1.2 = 0 := by
+              have h1 := h.2.2
+              rw [hv, h2] at h1
+              exact neg_eq_zero.mp h1
+            exact hx2 (bilinB_self_eq_zero 2 tb_nonsquare hB0)
+          by_cases ha0 : a = 0
+          · rw [ha0, tbSmul_zero_scalar, tbSmul_zero_scalar, tbSmul_zero_scalar,
+              tbAdd_zero_left]
+          · have hax : a • x.1.2 ≠ 0 := by simp [smul_eq_zero, ha0, hx2]
+            have hay : a • y.1.2 ≠ 0 := by simp [smul_eq_zero, ha0, hy2]
+            have hadd2 : (tbAdd x y).1.2 ≠ 0 := by
+              rw [tbAdd_B h.1 h.2.1 hne]
+              exact hsum
+            rw [tbSmul_B hadd2, tbAdd_B h.1 h.2.1 hne, tbSmul_B hx2, tbSmul_B hy2]
+            apply Subtype.ext
+            simp [tbAdd, smul_add, hax, hay]
+
+
+/-- Projection unfolding lemmas for the two-block model (all `rfl`). -/
+theorem tbModel_add (x y : TBV) : tbModel.add x y = tbAdd x y := rfl
+
+theorem tbModel_smul (k : ZMod 3) (x : TBV) : tbModel.smul k x = tbSmul k x := rfl
+
+theorem tbModel_zero : tbModel.zero = tbZero := rfl
+
+/-- A predicate preserved by `O.zero` and by compatible addition is
+preserved by every compatible sum. (Follows the `IsSumOf_perp` pattern:
+`O` is a variable and the statement is in `∀`-form, so `cases` on
+`IsSumOf` works.) -/
+theorem IsSumOf_mem_of {F : Type*} [Field F] (O : OrthoSpace F) (P : O.V → Prop)
+    (hP0 : P O.zero)
+    (hPadd : ∀ {x y : O.V}, O.perp x y → P x → P y → P (O.add x y)) :
+    ∀ (l : List O.V) (w : O.V), (∀ g ∈ l, P g) → IsSumOf O l w → P w := by
+  intro l
+  induction l with
+  | nil =>
+    intro w _ hsum
+    cases hsum
+    exact hP0
+  | cons x xs ih =>
+    intro w hP hsum
+    cases hsum with
+    | cons hperp hsum' =>
+      rename_i w'
+      have hx : P x := hP x (List.mem_cons_self ..)
+      have hxs : ∀ g ∈ xs, P g := fun g hg => hP g (List.mem_cons_of_mem _ hg)
+      exact hPadd hperp hx (ih w' hxs hsum')
+
+/-- Compatible sums of block-`A` elements stay in block `A`. -/
+theorem tbSum_mem_A {l : List TBV} {w : TBV} (hA : ∀ g ∈ l, g.1.2 = 0)
+    (hsum : IsSumOf tbModel l w) : w.1.2 = 0 := by
+  refine IsSumOf_mem_of tbModel (fun g => g.1.2 = 0) ?_ ?_ l w hA hsum
+  · rfl
+  · intro x y _ hx hy
+    have hx' : x.1.2 = 0 := hx
+    have hy' : y.1.2 = 0 := hy
+    show (tbModel.add x y).1.2 = 0
+    rw [tbModel_add, tbAdd_A hx' hy']
+
+/-- Compatible sums of block-`B` elements stay in block `B`. -/
+theorem tbSum_mem_B {l : List TBV} {w : TBV} (hB : ∀ g ∈ l, g.1.1 = 0)
+    (hsum : IsSumOf tbModel l w) : w.1.1 = 0 := by
+  refine IsSumOf_mem_of tbModel (fun g => g.1.1 = 0) ?_ ?_ l w hB hsum
+  · rfl
+  · intro x y _ hx hy
+    have hx' : x.1.1 = 0 := hx
+    have hy' : y.1.1 = 0 := hy
+    show (tbModel.add x y).1.1 = 0
+    by_cases hA : x.1.2 = 0 ∧ y.1.2 = 0
+    · rw [tbModel_add, tbAdd_A hA.1 hA.2]
+      simp [hx', hy']
+    · rw [tbModel_add, tbAdd_B hx' hy' hA]
+
+/-- The block-`A` bilinear form (the `B`-form on first components). -/
+def tbBA (x y : TBV) : ZMod 3 := bilinB 2 x.1.1 y.1.1
+
+/-- The block-`B` bilinear form (the `B`-form on second components). -/
+def tbBB (x y : TBV) : ZMod 3 := bilinB 2 x.1.2 y.1.2
+
+theorem tbBA_symm (x y : TBV) : tbBA x y = tbBA y x := bilinB_symm 2 x.1.1 y.1.1
+
+theorem tbBB_symm (x y : TBV) : tbBB x y = tbBB y x := bilinB_symm 2 x.1.2 y.1.2
+
+/-- Orthogonality implies vanishing of the block-`A` form. -/
+theorem tbPerp_BA {x y : TBV} (h : tbModel.perp x y) : tbBA x y = 0 := by
+  show bilinB 2 x.1.1 y.1.1 = 0
+  rcases h with h | h | h | h
+  · rw [show x.1.1 = 0 by rw [h]; rfl]
+    simp [bilinB]
+  · rw [show y.1.1 = 0 by rw [h]; rfl]
+    simp [bilinB]
+  · exact h.2.2
+  · rw [h.1]
+    simp [bilinB]
+
+/-- Orthogonality implies vanishing of the block-`B` form. -/
+theorem tbPerp_BB {x y : TBV} (h : tbModel.perp x y) : tbBB x y = 0 := by
+  show bilinB 2 x.1.2 y.1.2 = 0
+  rcases h with h | h | h | h
+  · rw [show x.1.2 = 0 by rw [h]; rfl]
+    simp [bilinB]
+  · rw [show y.1.2 = 0 by rw [h]; rfl]
+    simp [bilinB]
+  · rw [h.2.1]
+    simp [bilinB]
+  · exact h.2.2
+
+theorem tbBA_add_left {x y z : TBV} (hx : x.1.2 = 0) (hy : y.1.2 = 0) :
+    tbBA (tbAdd x y) z = tbBA x z + tbBA y z := by
+  rw [tbAdd_A hx hy]
+  show bilinB 2 (x.1.1 + y.1.1) z.1.1 = bilinB 2 x.1.1 z.1.1 + bilinB 2 y.1.1 z.1.1
+  exact bilinB_add_left 2 x.1.1 y.1.1 z.1.1
+
+theorem tbBA_smul_left (k : ZMod 3) {x y : TBV} (hx : x.1.2 = 0) :
+    tbBA (tbSmul k x) y = k * tbBA x y := by
+  rw [tbSmul_A hx]
+  show bilinB 2 (k • x.1.1) y.1.1 = k * bilinB 2 x.1.1 y.1.1
+  exact bilinB_smul_left 2 k x.1.1 y.1.1
+
+theorem tbBB_add_left {x y z : TBV} (hx : x.1.1 = 0) (hy : y.1.1 = 0) :
+    tbBB (tbAdd x y) z = tbBB x z + tbBB y z := by
+  by_cases hA : x.1.2 = 0 ∧ y.1.2 = 0
+  · rw [tbAdd_A hA.1 hA.2]
+    show bilinB 2 (0 : ZMod 3 × ZMod 3) z.1.2
+        = bilinB 2 x.1.2 z.1.2 + bilinB 2 y.1.2 z.1.2
+    rw [hA.1, hA.2]
+    simp [bilinB]
+  · rw [tbAdd_B hx hy hA]
+    show bilinB 2 (x.1.2 + y.1.2) z.1.2
+        = bilinB 2 x.1.2 z.1.2 + bilinB 2 y.1.2 z.1.2
+    exact bilinB_add_left 2 x.1.2 y.1.2 z.1.2
+
+theorem tbBB_smul_left (k : ZMod 3) {x y : TBV} (hx : x.1.2 ≠ 0) :
+    tbBB (tbSmul k x) y = k * tbBB x y := by
+  rw [tbSmul_B hx]
+  show bilinB 2 (k • x.1.2) y.1.2 = k * bilinB 2 x.1.2 y.1.2
+  exact bilinB_smul_left 2 k x.1.2 y.1.2
+
+/-- Coordinate extraction in block `A`: `B` of a compatible sum
+against a frame element picks out the coefficient (up to the count
+of occurrences). Mirrors `bilin_countB`. -/
+theorem tb_countB_A {S : Set TBV} (hS : IsFrame tbModel S)
+    (hSA : ∀ f ∈ S, f ≠ tbModel.zero → f.1.2 = 0) :
+    ∀ (supp : List TBV) (lam : TBV → ZMod 3) (w : TBV),
+      (∀ g ∈ supp, g ∈ S) →
+      IsSumOf tbModel (supp.map fun g => tbModel.smul (lam g) g) w →
+      ∀ u ∈ S, u ≠ tbModel.zero →
+        tbBA w u = (supp.count u : ZMod 3) * lam u * tbBA u u := by
+  intro supp
+  induction supp with
+  | nil =>
+    intro lam w _ hsum u _ _
+    cases hsum
+    simp only [List.count_nil, Nat.cast_zero, zero_mul]
+    show bilinB 2 (0 : ZMod 3 × ZMod 3) u.1.1 = 0
+    simp [bilinB]
+  | cons g₀ supp' ih =>
+    intro lam w hSsupp hsum u huS hu0
+    have hg₀A : g₀.1.2 = 0 := by
+      by_cases hg0 : g₀ = tbModel.zero
+      · rw [hg0]
+      · exact hSA g₀ (hSsupp g₀ (List.mem_cons_self ..)) hg0
+    have hsupp'A : ∀ g ∈ supp', g.1.2 = 0 := by
+      intro g hg
+      by_cases hg0 : g = tbModel.zero
+      · rw [hg0]
+      · exact hSA g (hSsupp g (List.mem_cons_of_mem _ hg)) hg0
+    have htermsA : ∀ g ∈ supp'.map (fun g => tbModel.smul (lam g) g), g.1.2 = 0 := by
+      intro g hg
+      obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hg
+      rw [tbModel_smul, tbSmul_A (hsupp'A f hf)]
+    rw [List.map_cons] at hsum
+    cases hsum with
+    | cons hperp hsum' =>
+      rename_i w'
+      have hw'A : w'.1.2 = 0 := tbSum_mem_A htermsA hsum'
+      have hg₀smulA : (tbModel.smul (lam g₀) g₀).1.2 = 0 := by
+        rw [tbModel_smul, tbSmul_A hg₀A]
+      have ih' := ih lam _ (fun g hg => hSsupp g (List.mem_cons_of_mem _ hg)) hsum'
+        u huS hu0
+      rw [tbModel_add, tbBA_add_left hg₀smulA hw'A, tbModel_smul,
+        tbBA_smul_left (lam g₀) hg₀A, ih']
+      by_cases hgu : g₀ = u
+      · rw [← hgu, List.count_cons_self]
+        push_cast
+        ring
+      · have hB : tbBA g₀ u = 0 :=
+          tbPerp_BA (hS.1 g₀ (hSsupp g₀ (List.mem_cons_self ..)) u huS hgu)
+        rw [hB, List.count_cons_of_ne hgu]
+        simp
+
+/-- Coordinate extraction in block `B`. Mirrors `tb_countB_A`. -/
+theorem tb_countB_B {S : Set TBV} (hS : IsFrame tbModel S)
+    (hSB : ∀ f ∈ S, f ≠ tbModel.zero → f.1.1 = 0) :
+    ∀ (supp : List TBV) (lam : TBV → ZMod 3) (w : TBV),
+      (∀ g ∈ supp, g ∈ S) →
+      IsSumOf tbModel (supp.map fun g => tbModel.smul (lam g) g) w →
+      ∀ u ∈ S, u ≠ tbModel.zero →
+        tbBB w u = (supp.count u : ZMod 3) * lam u * tbBB u u := by
+  intro supp
+  induction supp with
+  | nil =>
+    intro lam w _ hsum u _ _
+    cases hsum
+    simp only [List.count_nil, Nat.cast_zero, zero_mul]
+    show bilinB 2 (0 : ZMod 3 × ZMod 3) u.1.2 = 0
+    simp [bilinB]
+  | cons g₀ supp' ih =>
+    intro lam w hSsupp hsum u huS hu0
+    have hg₀B : g₀.1.1 = 0 := by
+      by_cases hg0 : g₀ = tbModel.zero
+      · rw [hg0]
+      · exact hSB g₀ (hSsupp g₀ (List.mem_cons_self ..)) hg0
+    have hsupp'B : ∀ g ∈ supp', g.1.1 = 0 := by
+      intro g hg
+      by_cases hg0 : g = tbModel.zero
+      · rw [hg0]
+      · exact hSB g (hSsupp g (List.mem_cons_of_mem _ hg)) hg0
+    have htermsB : ∀ g ∈ supp'.map (fun g => tbModel.smul (lam g) g), g.1.1 = 0 := by
+      intro g hg
+      obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hg
+      by_cases hf2 : f.1.2 = 0
+      · simp [tbModel_smul, tbSmul_A hf2, hsupp'B f hf]
+      · rw [tbModel_smul, tbSmul_B hf2]
+    rw [List.map_cons] at hsum
+    cases hsum with
+    | cons hperp hsum' =>
+      rename_i w'
+      have hw'B : w'.1.1 = 0 := tbSum_mem_B htermsB hsum'
+      have hg₀smulB : (tbModel.smul (lam g₀) g₀).1.1 = 0 := by
+        by_cases hf2 : g₀.1.2 = 0
+        · simp [tbModel_smul, tbSmul_A hf2, hg₀B]
+        · rw [tbModel_smul, tbSmul_B hf2]
+      have hsmul : tbBB (tbModel.smul (lam g₀) g₀) u
+          = lam g₀ * tbBB g₀ u := by
+        by_cases hf2 : g₀.1.2 = 0
+        · rw [tbModel_smul, tbSmul_A hf2]
+          show bilinB 2 (0 : ZMod 3 × ZMod 3) u.1.2
+              = lam g₀ * bilinB 2 g₀.1.2 u.1.2
+          rw [hf2]
+          simp [bilinB]
+        · rw [tbModel_smul, tbSmul_B hf2]
+          show bilinB 2 ((lam g₀) • g₀.1.2) u.1.2 = lam g₀ * bilinB 2 g₀.1.2 u.1.2
+          exact bilinB_smul_left 2 (lam g₀) g₀.1.2 u.1.2
+      have ih' := ih lam _ (fun g hg => hSsupp g (List.mem_cons_of_mem _ hg)) hsum'
+        u huS hu0
+      rw [tbModel_add, tbBB_add_left hg₀smulB hw'B, hsmul, ih']
+      by_cases hgu : g₀ = u
+      · rw [← hgu, List.count_cons_self]
+        push_cast
+        ring
+      · have hB : tbBB g₀ u = 0 :=
+          tbPerp_BB (hS.1 g₀ (hSsupp g₀ (List.mem_cons_self ..)) u huS hgu)
+        rw [hB, List.count_cons_of_ne hgu]
+        simp
+
+/-- In a compatible sum over a block-`A` frame, a frame element with
+nonzero coefficient occurs at most once. Mirrors `bilin_count_le_one`. -/
+theorem tb_count_le_one_A {S : Set TBV} (hS : IsFrame tbModel S)
+    (hSA : ∀ f ∈ S, f ≠ tbModel.zero → f.1.2 = 0) :
+    ∀ (supp : List TBV) (lam : TBV → ZMod 3) (w : TBV),
+      (∀ g ∈ supp, g ∈ S) →
+      IsSumOf tbModel (supp.map fun g => tbModel.smul (lam g) g) w →
+      ∀ u ∈ S, u ≠ tbModel.zero → lam u ≠ 0 → supp.count u ≤ 1 := by
+  intro supp
+  induction supp with
+  | nil =>
+    intro lam w _ _ u _ _ _
+    simp
+  | cons g₀ supp' ih =>
+    intro lam w hSsupp hsum u huS hu0 hlam
+    have hg₀A : g₀.1.2 = 0 := by
+      by_cases hg0 : g₀ = tbModel.zero
+      · rw [hg0]
+      · exact hSA g₀ (hSsupp g₀ (List.mem_cons_self ..)) hg0
+    have hsupp'A : ∀ g ∈ supp', g.1.2 = 0 := by
+      intro g hg
+      by_cases hg0 : g = tbModel.zero
+      · rw [hg0]
+      · exact hSA g (hSsupp g (List.mem_cons_of_mem _ hg)) hg0
+    have htermsA : ∀ g ∈ supp'.map (fun g => tbModel.smul (lam g) g), g.1.2 = 0 := by
+      intro g hg
+      obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hg
+      rw [tbModel_smul, tbSmul_A (hsupp'A f hf)]
+    rw [List.map_cons] at hsum
+    cases hsum with
+    | cons hperp hsum' =>
+      rename_i w'
+      have hw'A : w'.1.2 = 0 := tbSum_mem_A htermsA hsum'
+      have hS' : ∀ g ∈ supp', g ∈ S := fun g hg => hSsupp g (List.mem_cons_of_mem _ hg)
+      have hg₀ : g₀ ∈ S := hSsupp g₀ (List.mem_cons_self ..)
+      by_cases hgu : g₀ = u
+      · rw [← hgu, List.count_cons_self]
+        have hcount0 : supp'.count g₀ = 0 := by
+          rw [hgu]
+          by_contra hc
+          have hu_mem : u ∈ supp' := by
+            by_contra hmem
+            exact hc (List.count_eq_zero.mpr hmem)
+          have hle : supp'.count u ≤ 1 :=
+            ih lam _ hS' hsum' u huS hu0 hlam
+          have hpos : 0 < supp'.count u := Nat.pos_of_ne_zero hc
+          have hcount1 : supp'.count u = 1 := by omega
+          have hBuu : tbBA u u ≠ 0 := by
+            intro h0
+            apply hu0
+            apply tb_eq_zero
+            have huA : u.1.2 = 0 := hSA u huS hu0
+            have h1 : u.1.1 = 0 := bilinB_self_eq_zero 2 tb_nonsquare (by
+              have htb : tbBA u u = bilinB 2 u.1.1 u.1.1 := rfl
+              rw [htb] at h0
+              exact h0)
+            exact Prod.ext h1 huA
+          have hB0 : tbBA (tbModel.smul (lam u) u) w' = 0 := by
+            rw [← hgu]
+            exact tbPerp_BA hperp
+          rw [tbModel_smul, tbBA_smul_left (lam u) (hSA u huS hu0), tbBA_symm] at hB0
+          have hcountB := tb_countB_A hS hSA supp' lam _ hS' hsum' u huS hu0
+          rw [hcountB, hcount1, Nat.cast_one, one_mul] at hB0
+          rcases mul_eq_zero.mp hB0 with h1 | h1
+          · exact hlam h1
+          · rcases mul_eq_zero.mp h1 with h2 | h2
+            · exact hlam h2
+            · exact hBuu h2
+        omega
+      · rw [List.count_cons_of_ne hgu]
+        exact ih lam _ hS' hsum' u huS hu0 hlam
+
+/-- In a compatible sum over a block-`B` frame, a frame element with
+nonzero coefficient occurs at most once. Mirrors `tb_count_le_one_A`. -/
+theorem tb_count_le_one_B {S : Set TBV} (hS : IsFrame tbModel S)
+    (hSB : ∀ f ∈ S, f ≠ tbModel.zero → f.1.1 = 0) :
+    ∀ (supp : List TBV) (lam : TBV → ZMod 3) (w : TBV),
+      (∀ g ∈ supp, g ∈ S) →
+      IsSumOf tbModel (supp.map fun g => tbModel.smul (lam g) g) w →
+      ∀ u ∈ S, u ≠ tbModel.zero → lam u ≠ 0 → supp.count u ≤ 1 := by
+  intro supp
+  induction supp with
+  | nil =>
+    intro lam w _ _ u _ _ _
+    simp
+  | cons g₀ supp' ih =>
+    intro lam w hSsupp hsum u huS hu0 hlam
+    have hg₀B : g₀.1.1 = 0 := by
+      by_cases hg0 : g₀ = tbModel.zero
+      · rw [hg0]
+      · exact hSB g₀ (hSsupp g₀ (List.mem_cons_self ..)) hg0
+    have hsupp'B : ∀ g ∈ supp', g.1.1 = 0 := by
+      intro g hg
+      by_cases hg0 : g = tbModel.zero
+      · rw [hg0]
+      · exact hSB g (hSsupp g (List.mem_cons_of_mem _ hg)) hg0
+    have htermsB : ∀ g ∈ supp'.map (fun g => tbModel.smul (lam g) g), g.1.1 = 0 := by
+      intro g hg
+      obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hg
+      by_cases hf2 : f.1.2 = 0
+      · rw [tbModel_smul, tbSmul_A hf2, hsupp'B f hf]
+        simp
+      · rw [tbModel_smul, tbSmul_B hf2]
+    rw [List.map_cons] at hsum
+    cases hsum with
+    | cons hperp hsum' =>
+      rename_i w'
+      have hw'B : w'.1.1 = 0 := tbSum_mem_B htermsB hsum'
+      have hS' : ∀ g ∈ supp', g ∈ S := fun g hg => hSsupp g (List.mem_cons_of_mem _ hg)
+      have hg₀ : g₀ ∈ S := hSsupp g₀ (List.mem_cons_self ..)
+      by_cases hgu : g₀ = u
+      · rw [← hgu, List.count_cons_self]
+        have hcount0 : supp'.count g₀ = 0 := by
+          rw [hgu]
+          by_contra hc
+          have hu_mem : u ∈ supp' := by
+            by_contra hmem
+            exact hc (List.count_eq_zero.mpr hmem)
+          have hle : supp'.count u ≤ 1 :=
+            ih lam _ hS' hsum' u huS hu0 hlam
+          have hpos : 0 < supp'.count u := Nat.pos_of_ne_zero hc
+          have hcount1 : supp'.count u = 1 := by omega
+          have hBuu : tbBB u u ≠ 0 := by
+            intro h0
+            apply hu0
+            apply tb_eq_zero
+            have huB : u.1.1 = 0 := hSB u huS hu0
+            have h1 : u.1.2 = 0 := bilinB_self_eq_zero 2 tb_nonsquare (by
+              have htb : tbBB u u = bilinB 2 u.1.2 u.1.2 := rfl
+              rw [htb] at h0
+              exact h0)
+            exact Prod.ext huB h1
+          have hB0 : tbBB (tbModel.smul (lam u) u) w' = 0 := by
+            rw [← hgu]
+            exact tbPerp_BB hperp
+          have hsmul : tbBB (tbModel.smul (lam u) u) w'
+              = lam u * tbBB u w' := by
+            by_cases hf2 : u.1.2 = 0
+            · rw [tbModel_smul, tbSmul_A hf2]
+              show bilinB 2 (0 : ZMod 3 × ZMod 3) w'.1.2
+                  = lam u * bilinB 2 u.1.2 w'.1.2
+              rw [hf2]
+              simp [bilinB]
+            · rw [tbModel_smul, tbSmul_B hf2]
+              show bilinB 2 ((lam u) • u.1.2) w'.1.2
+                  = lam u * bilinB 2 u.1.2 w'.1.2
+              exact bilinB_smul_left 2 (lam u) u.1.2 w'.1.2
+          rw [hsmul, tbBB_symm] at hB0
+          have hcountB := tb_countB_B hS hSB supp' lam _ hS' hsum' u huS hu0
+          rw [hcountB, hcount1, Nat.cast_one, one_mul] at hB0
+          rcases mul_eq_zero.mp hB0 with h1 | h1
+          · exact hlam h1
+          · rcases mul_eq_zero.mp h1 with h2 | h2
+            · exact hlam h2
+            · exact hBuu h2
+        omega
+      · rw [List.count_cons_of_ne hgu]
+        exact ih lam _ hS' hsum' u huS hu0 hlam
+
+
+/-- Lift a pair into block `A` (second component `0`). -/
+def tbLiftA (z : ZMod 3 × ZMod 3) : TBV := ⟨(z, 0), Or.inr rfl⟩
+
+/-- Lift a pair into block `B` (first component `0`). -/
+def tbLiftB (z : ZMod 3 × ZMod 3) : TBV := ⟨(0, z), Or.inl rfl⟩
+
+theorem tbLiftA_ne_zero {z : ZMod 3 × ZMod 3} (hz : z ≠ 0) :
+    tbLiftA z ≠ tbModel.zero := by
+  intro h
+  exact hz (congrArg (fun f : TBV => f.1.1) h)
+
+theorem tbLiftB_ne_zero {z : ZMod 3 × ZMod 3} (hz : z ≠ 0) :
+    tbLiftB z ≠ tbModel.zero := by
+  intro h
+  exact hz (congrArg (fun f : TBV => f.1.2) h)
+
+theorem tbLiftA_inj {z w : ZMod 3 × ZMod 3} (h : tbLiftA z = tbLiftA w) :
+    z = w :=
+  congrArg (fun f : TBV => f.1.1) h
+
+theorem tbLiftB_inj {z w : ZMod 3 × ZMod 3} (h : tbLiftB z = tbLiftB w) :
+    z = w :=
+  congrArg (fun f : TBV => f.1.2) h
+
+/-- A frame's nonzero elements all lie in a single block. -/
+theorem tb_frame_block {S : Set TBV} (hS : IsFrame tbModel S) :
+    (∀ f ∈ S, f ≠ tbModel.zero → f.1.2 = 0) ∨
+    (∀ f ∈ S, f ≠ tbModel.zero → f.1.1 = 0) := by
+  by_cases hA : ∃ f ∈ S, f ≠ tbModel.zero ∧ f.1.2 = 0
+  · left
+    obtain ⟨f, hfS, hf0, hfA⟩ := hA
+    have hfA1 : f.1.1 ≠ 0 := by
+      intro h1
+      apply hf0
+      apply tb_eq_zero
+      exact Prod.ext h1 hfA
+    intro g hgS hg0
+    by_contra hg2
+    have hgB : g.1.1 = 0 := by
+      rcases g.2 with h | h
+      · exact h
+      · exact absurd h hg2
+    have hfg : f ≠ g := by
+      intro h
+      rw [h] at hfA
+      exact hg2 hfA
+    have hperp : tbModel.perp f g := hS.1 f hfS g hgS hfg
+    rcases hperp with h | h | h | h
+    · exact hf0 (tb_eq_zero h)
+    · exact hg0 (tb_eq_zero h)
+    · exact hg2 h.2.1
+    · exact hfA1 h.1
+  · right
+    intro f hfS hf0
+    by_contra hf1
+    apply hA
+    exact ⟨f, hfS, hf0, by
+      rcases f.2 with h | h
+      · exact absurd h hf1
+      · exact h⟩
+
+/-- The block-`A` lift of `z` is orthogonal to a block-`A` frame
+element `y` (when `z` is orthogonal to `y.1.1` in the bilinear model). -/
+theorem tb_perp_liftA {S : Set TBV} (hS : IsFrame tbModel S)
+    (hSA : ∀ f ∈ S, f ≠ tbModel.zero → f.1.2 = 0)
+    {T : Set (ZMod 3 × ZMod 3)} (hST : (fun f : TBV => f.1.1) '' S ⊆ T)
+    (hTpair : ∀ x ∈ T, ∀ y ∈ T, x ≠ y → (bilinModel 2 tb_nonsquare).perp x y)
+    {z : ZMod 3 × ZMod 3} (hz : z ∈ T) {y : TBV} (hy : y ∈ S)
+    (hwy : tbLiftA z ≠ y) :
+    tbModel.perp (tbLiftA z) y := by
+  by_cases hy0 : y = tbModel.zero
+  · rw [hy0]
+    exact tbPerp_zero_right _
+  · have hy2 : y.1.2 = 0 := hSA y hy hy0
+    have hy1mem : y.1.1 ∈ T := hST ⟨y, hy, rfl⟩
+    have hzne : z ≠ y.1.1 := by
+      intro h
+      apply hwy
+      apply Subtype.ext
+      exact Prod.ext h hy2.symm
+    have hB : bilinB 2 z y.1.1 = 0 := hTpair z hz y.1.1 hy1mem hzne
+    exact Or.inr (Or.inr (Or.inl ⟨rfl, hy2, hB⟩))
+
+/-- The block-`A` lift of a vector orthogonal to a frame's image
+lies in the frame. -/
+theorem tb_liftA_mem {S : Set TBV} (hS : IsFrame tbModel S)
+    (hSA : ∀ f ∈ S, f ≠ tbModel.zero → f.1.2 = 0)
+    {T : Set (ZMod 3 × ZMod 3)} (hST : (fun f : TBV => f.1.1) '' S ⊆ T)
+    (hTpair : ∀ x ∈ T, ∀ y ∈ T, x ≠ y → (bilinModel 2 tb_nonsquare).perp x y)
+    {z : ZMod 3 × ZMod 3} (hz : z ∈ T) : tbLiftA z ∈ S := by
+  have hpair : ∀ x ∈ S ∪ {tbLiftA z}, ∀ y ∈ S ∪ {tbLiftA z}, x ≠ y →
+      tbModel.perp x y := by
+    intro x hx y hy hxy
+    simp only [Set.mem_union, Set.mem_singleton_iff] at hx hy
+    rcases hx with hx | rfl <;> rcases hy with hy | rfl
+    · exact hS.1 x hx y hy hxy
+    · exact tbModel.perp_symm _ _
+        (tb_perp_liftA hS hSA hST hTpair hz hx (Ne.symm hxy))
+    · exact tb_perp_liftA hS hSA hST hTpair hz hy hxy
+    · exact absurd rfl hxy
+  have hEq : S ∪ {tbLiftA z} = S := hS.2 _ (Set.subset_union_left) hpair
+  have hmem : tbLiftA z ∈ S ∪ {tbLiftA z} := Set.mem_union_right S rfl
+  rw [hEq] at hmem
+  exact hmem
+
+/-- The block-`A` image of a block-`A` frame is a frame of the
+bilinear model. -/
+theorem tb_image_frame_A {S : Set TBV} (hS : IsFrame tbModel S)
+    (hSA : ∀ f ∈ S, f ≠ tbModel.zero → f.1.2 = 0) :
+    IsFrame (bilinModel 2 tb_nonsquare) ((fun f : TBV => f.1.1) '' S) := by
+  constructor
+  · intro x hx y hy hxy
+    obtain ⟨f, hfS, hfx⟩ := hx
+    obtain ⟨g, hgS, hgy⟩ := hy
+    have hfg : f ≠ g := by
+      intro h
+      rw [h] at hfx
+      exact hxy (hfx.symm.trans hgy)
+    have hperp : tbModel.perp f g := hS.1 f hfS g hgS hfg
+    rw [← hfx, ← hgy]
+    exact tbPerp_BA hperp
+  · intro T hST hTpair
+    apply Set.Subset.antisymm _ hST
+    intro z hz
+    have hwS : tbLiftA z ∈ S := tb_liftA_mem hS hSA hST hTpair hz
+    exact ⟨tbLiftA z, hwS, rfl⟩
+
+/-- Classification of block-`A` frames: `S = {0, lift u, lift v}`. -/
+theorem tb_frame_classify_A {S : Set TBV} (hS : IsFrame tbModel S)
+    (hSA : ∀ f ∈ S, f ≠ tbModel.zero → f.1.2 = 0) :
+    ∃ u v : ZMod 3 × ZMod 3, u ≠ 0 ∧ v ≠ 0 ∧ u ≠ v ∧
+      S = {tbModel.zero, tbLiftA u, tbLiftA v} := by
+  obtain ⟨u, v, hu0, hv0, huv, hSeq⟩ := bilin_frame_classify (tb_image_frame_A hS hSA)
+  refine ⟨u, v, hu0, hv0, huv, ?_⟩
+  apply Set.Subset.antisymm
+  · intro f hf
+    have hf1 : f.1.1 ∈ ({0, u, v} : Set (ZMod 3 × ZMod 3)) := by
+      rw [← hSeq]
+      exact ⟨f, hf, rfl⟩
+    simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hf1
+    rcases hf1 with h | h | h
+    · have hf0 : f = tbModel.zero := by
+        by_contra hf0
+        have hf2 : f.1.2 = 0 := hSA f hf hf0
+        exact hf0 (tb_eq_zero (Prod.ext h hf2))
+      rw [hf0]
+      simp
+    · have hf0 : f ≠ tbModel.zero := by
+        intro h0
+        rw [h0] at h
+        exact hu0 h.symm
+      have hf2 : f.1.2 = 0 := hSA f hf hf0
+      have hfu : f = tbLiftA u := by
+        apply Subtype.ext
+        exact Prod.ext h hf2
+      rw [hfu]
+      simp
+    · have hf0 : f ≠ tbModel.zero := by
+        intro h0
+        rw [h0] at h
+        exact hv0 h.symm
+      have hf2 : f.1.2 = 0 := hSA f hf hf0
+      have hfv : f = tbLiftA v := by
+        apply Subtype.ext
+        exact Prod.ext h hf2
+      rw [hfv]
+      simp
+  · intro f hf
+    simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hf
+    rcases hf with rfl | rfl | rfl
+    · exact zero_mem_frame _ hS
+    · exact tb_liftA_mem hS hSA Set.Subset.rfl (tb_image_frame_A hS hSA).1
+        (by rw [hSeq]; simp)
+    · exact tb_liftA_mem hS hSA Set.Subset.rfl (tb_image_frame_A hS hSA).1
+        (by rw [hSeq]; simp)
+
+/-- Every block-`A` frame has cardinality `3`. -/
+theorem tb_frame_card_A {S : Set TBV} (hS : IsFrame tbModel S)
+    (hSA : ∀ f ∈ S, f ≠ tbModel.zero → f.1.2 = 0) : Nat.card S = 3 := by
+  obtain ⟨u, v, hu0, hv0, huv, hSeq⟩ := tb_frame_classify_A hS hSA
+  have hu0' : tbLiftA u ≠ tbModel.zero := tbLiftA_ne_zero hu0
+  have hv0' : tbLiftA v ≠ tbModel.zero := tbLiftA_ne_zero hv0
+  have huv' : tbLiftA u ≠ tbLiftA v := fun h => huv (tbLiftA_inj h)
+  rw [hSeq, Nat.card_coe_set_eq,
+    Set.ncard_insert_of_notMem (by
+      simp only [Set.mem_insert_iff, Set.mem_singleton_iff, not_or]
+      exact ⟨fun h => hu0' h.symm, fun h => hv0' h.symm⟩),
+    Set.ncard_insert_of_notMem (by
+      simp only [Set.mem_singleton_iff]
+      exact huv'),
+    Set.ncard_singleton]
+
+
+/-- The block-`B` lift of `z` is orthogonal to a block-`B` frame
+element `y`. -/
+theorem tb_perp_liftB {S : Set TBV} (hS : IsFrame tbModel S)
+    (hSB : ∀ f ∈ S, f ≠ tbModel.zero → f.1.1 = 0)
+    {T : Set (ZMod 3 × ZMod 3)} (hST : (fun f : TBV => f.1.2) '' S ⊆ T)
+    (hTpair : ∀ x ∈ T, ∀ y ∈ T, x ≠ y → (bilinModel 2 tb_nonsquare).perp x y)
+    {z : ZMod 3 × ZMod 3} (hz : z ∈ T) {y : TBV} (hy : y ∈ S)
+    (hwy : tbLiftB z ≠ y) :
+    tbModel.perp (tbLiftB z) y := by
+  by_cases hy0 : y = tbModel.zero
+  · rw [hy0]
+    exact tbPerp_zero_right _
+  · have hy1 : y.1.1 = 0 := hSB y hy hy0
+    have hy2mem : y.1.2 ∈ T := hST ⟨y, hy, rfl⟩
+    have hzne : z ≠ y.1.2 := by
+      intro h
+      apply hwy
+      apply Subtype.ext
+      exact Prod.ext hy1.symm h
+    have hB : bilinB 2 z y.1.2 = 0 := hTpair z hz y.1.2 hy2mem hzne
+    exact Or.inr (Or.inr (Or.inr ⟨rfl, hy1, hB⟩))
+
+/-- The block-`B` lift of a vector orthogonal to a frame's image
+lies in the frame. -/
+theorem tb_liftB_mem {S : Set TBV} (hS : IsFrame tbModel S)
+    (hSB : ∀ f ∈ S, f ≠ tbModel.zero → f.1.1 = 0)
+    {T : Set (ZMod 3 × ZMod 3)} (hST : (fun f : TBV => f.1.2) '' S ⊆ T)
+    (hTpair : ∀ x ∈ T, ∀ y ∈ T, x ≠ y → (bilinModel 2 tb_nonsquare).perp x y)
+    {z : ZMod 3 × ZMod 3} (hz : z ∈ T) : tbLiftB z ∈ S := by
+  have hpair : ∀ x ∈ S ∪ {tbLiftB z}, ∀ y ∈ S ∪ {tbLiftB z}, x ≠ y →
+      tbModel.perp x y := by
+    intro x hx y hy hxy
+    simp only [Set.mem_union, Set.mem_singleton_iff] at hx hy
+    rcases hx with hx | rfl <;> rcases hy with hy | rfl
+    · exact hS.1 x hx y hy hxy
+    · exact tbModel.perp_symm _ _
+        (tb_perp_liftB hS hSB hST hTpair hz hx (Ne.symm hxy))
+    · exact tb_perp_liftB hS hSB hST hTpair hz hy hxy
+    · exact absurd rfl hxy
+  have hEq : S ∪ {tbLiftB z} = S := hS.2 _ (Set.subset_union_left) hpair
+  have hmem : tbLiftB z ∈ S ∪ {tbLiftB z} := Set.mem_union_right S rfl
+  rw [hEq] at hmem
+  exact hmem
+
+/-- The block-`B` image of a block-`B` frame is a frame of the
+bilinear model. -/
+theorem tb_image_frame_B {S : Set TBV} (hS : IsFrame tbModel S)
+    (hSB : ∀ f ∈ S, f ≠ tbModel.zero → f.1.1 = 0) :
+    IsFrame (bilinModel 2 tb_nonsquare) ((fun f : TBV => f.1.2) '' S) := by
+  constructor
+  · intro x hx y hy hxy
+    obtain ⟨f, hfS, hfx⟩ := hx
+    obtain ⟨g, hgS, hgy⟩ := hy
+    have hfg : f ≠ g := by
+      intro h
+      rw [h] at hfx
+      exact hxy (hfx.symm.trans hgy)
+    have hperp : tbModel.perp f g := hS.1 f hfS g hgS hfg
+    rw [← hfx, ← hgy]
+    exact tbPerp_BB hperp
+  · intro T hST hTpair
+    apply Set.Subset.antisymm _ hST
+    intro z hz
+    have hwS : tbLiftB z ∈ S := tb_liftB_mem hS hSB hST hTpair hz
+    exact ⟨tbLiftB z, hwS, rfl⟩
+
+/-- Classification of block-`B` frames. -/
+theorem tb_frame_classify_B {S : Set TBV} (hS : IsFrame tbModel S)
+    (hSB : ∀ f ∈ S, f ≠ tbModel.zero → f.1.1 = 0) :
+    ∃ u v : ZMod 3 × ZMod 3, u ≠ 0 ∧ v ≠ 0 ∧ u ≠ v ∧
+      S = {tbModel.zero, tbLiftB u, tbLiftB v} := by
+  obtain ⟨u, v, hu0, hv0, huv, hSeq⟩ := bilin_frame_classify (tb_image_frame_B hS hSB)
+  refine ⟨u, v, hu0, hv0, huv, ?_⟩
+  apply Set.Subset.antisymm
+  · intro f hf
+    have hf2 : f.1.2 ∈ ({0, u, v} : Set (ZMod 3 × ZMod 3)) := by
+      rw [← hSeq]
+      exact ⟨f, hf, rfl⟩
+    simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hf2
+    rcases hf2 with h | h | h
+    · have hf0 : f = tbModel.zero := by
+        by_contra hf0
+        have hf1 : f.1.1 = 0 := hSB f hf hf0
+        exact hf0 (tb_eq_zero (Prod.ext hf1 h))
+      rw [hf0]
+      simp
+    · have hf0 : f ≠ tbModel.zero := by
+        intro h0
+        rw [h0] at h
+        exact hu0 h.symm
+      have hf1 : f.1.1 = 0 := hSB f hf hf0
+      have hfu : f = tbLiftB u := by
+        apply Subtype.ext
+        exact Prod.ext hf1 h
+      rw [hfu]
+      simp
+    · have hf0 : f ≠ tbModel.zero := by
+        intro h0
+        rw [h0] at h
+        exact hv0 h.symm
+      have hf1 : f.1.1 = 0 := hSB f hf hf0
+      have hfv : f = tbLiftB v := by
+        apply Subtype.ext
+        exact Prod.ext hf1 h
+      rw [hfv]
+      simp
+  · intro f hf
+    simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hf
+    rcases hf with rfl | rfl | rfl
+    · exact zero_mem_frame _ hS
+    · exact tb_liftB_mem hS hSB Set.Subset.rfl (tb_image_frame_B hS hSB).1
+        (by rw [hSeq]; simp)
+    · exact tb_liftB_mem hS hSB Set.Subset.rfl (tb_image_frame_B hS hSB).1
+        (by rw [hSeq]; simp)
+
+/-- Every block-`B` frame has cardinality `3`. -/
+theorem tb_frame_card_B {S : Set TBV} (hS : IsFrame tbModel S)
+    (hSB : ∀ f ∈ S, f ≠ tbModel.zero → f.1.1 = 0) : Nat.card S = 3 := by
+  obtain ⟨u, v, hu0, hv0, huv, hSeq⟩ := tb_frame_classify_B hS hSB
+  have hu0' : tbLiftB u ≠ tbModel.zero := tbLiftB_ne_zero hu0
+  have hv0' : tbLiftB v ≠ tbModel.zero := tbLiftB_ne_zero hv0
+  have huv' : tbLiftB u ≠ tbLiftB v := fun h => huv (tbLiftB_inj h)
+  rw [hSeq, Nat.card_coe_set_eq,
+    Set.ncard_insert_of_notMem (by
+      simp only [Set.mem_insert_iff, Set.mem_singleton_iff, not_or]
+      exact ⟨fun h => hu0' h.symm, fun h => hv0' h.symm⟩),
+    Set.ncard_insert_of_notMem (by
+      simp only [Set.mem_singleton_iff]
+      exact huv'),
+    Set.ncard_singleton]
+
+/-- Every frame of the two-block model has cardinality `3`. -/
+theorem tb_frame_card {S : Set TBV} (hS : IsFrame tbModel S) :
+    Nat.card S = 3 := by
+  rcases tb_frame_block hS with hSA | hSB
+  · exact tb_frame_card_A hS hSA
+  · exact tb_frame_card_B hS hSB
+
+/-- (O6) holds in the two-block model: all frames have cardinality `3`. -/
+theorem tb_satisfies_o6 : SatisfiesO6 tbModel := by
+  intro S T hS hT
+  rw [tb_frame_card hS, tb_frame_card hT]
+
+/-- (O8) holds in the two-block model: expansion coefficients are
+unique, by the counting lemmas in each block. -/
+theorem tb_satisfies_o8 : SatisfiesO8 tbModel := by
+  intro S hS v lam mu hlam hmu f hfS hf0
+  rcases tb_frame_block hS with hSA | hSB
+  · have key : ∀ lam : TBV → ZMod 3,
+        IsFrameExpansion tbModel S v lam →
+        tbBA v f = lam f * tbBA f f := by
+      intro lam hexp
+      obtain ⟨supp, hsupp, hlam0, hsum⟩ := hexp
+      have hcountB := tb_countB_A hS hSA supp lam v
+        (fun g hg => (hsupp g hg).1) hsum f hfS hf0
+      by_cases hlam : lam f = 0
+      · rw [hcountB, hlam]; simp
+      · have hle : supp.count f ≤ 1 :=
+          tb_count_le_one_A hS hSA supp lam v
+            (fun g hg => (hsupp g hg).1) hsum f hfS hf0 hlam
+        have hcount1 : supp.count f = 1 := by
+          by_contra hc
+          have h0 : supp.count f = 0 := by omega
+          have hfmem : f ∉ supp := by
+            rw [← List.count_eq_zero]
+            exact h0
+          exact hlam (hlam0 f hfmem)
+        rw [hcountB, hcount1]
+        simp
+    have h1 := key lam hlam
+    have h2 := key mu hmu
+    rw [h1] at h2
+    have hBne : tbBA f f ≠ 0 := by
+      intro h0
+      apply hf0
+      apply tb_eq_zero
+      have hfA : f.1.2 = 0 := hSA f hfS hf0
+      have h1 : f.1.1 = 0 := bilinB_self_eq_zero 2 tb_nonsquare (by
+        have htb : tbBA f f = bilinB 2 f.1.1 f.1.1 := rfl
+        rw [htb] at h0
+        exact h0)
+      exact Prod.ext h1 hfA
+    exact mul_right_cancel₀ hBne h2
+  · have key : ∀ lam : TBV → ZMod 3,
+        IsFrameExpansion tbModel S v lam →
+        tbBB v f = lam f * tbBB f f := by
+      intro lam hexp
+      obtain ⟨supp, hsupp, hlam0, hsum⟩ := hexp
+      have hcountB := tb_countB_B hS hSB supp lam v
+        (fun g hg => (hsupp g hg).1) hsum f hfS hf0
+      by_cases hlam : lam f = 0
+      · rw [hcountB, hlam]; simp
+      · have hle : supp.count f ≤ 1 :=
+          tb_count_le_one_B hS hSB supp lam v
+            (fun g hg => (hsupp g hg).1) hsum f hfS hf0 hlam
+        have hcount1 : supp.count f = 1 := by
+          by_contra hc
+          have h0 : supp.count f = 0 := by omega
+          have hfmem : f ∉ supp := by
+            rw [← List.count_eq_zero]
+            exact h0
+          exact hlam (hlam0 f hfmem)
+        rw [hcountB, hcount1]
+        simp
+    have h1 := key lam hlam
+    have h2 := key mu hmu
+    rw [h1] at h2
+    have hBne : tbBB f f ≠ 0 := by
+      intro h0
+      apply hf0
+      apply tb_eq_zero
+      have hfB : f.1.1 = 0 := hSB f hfS hf0
+      have h1 : f.1.2 = 0 := bilinB_self_eq_zero 2 tb_nonsquare (by
+        have htb : tbBB f f = bilinB 2 f.1.2 f.1.2 := rfl
+        rw [htb] at h0
+        exact h0)
+      exact Prod.ext hfB h1
+    exact mul_right_cancel₀ hBne h2
+
+/-- The two block-`A` frame elements. -/
+def tbE1 : TBV := tbLiftA (1, 0)
+
+def tbE2 : TBV := tbLiftA (0, 1)
+
+/-- A block-`B` vector with no expansion over the block-`A` frame. -/
+def tbW : TBV := tbLiftB (1, 0)
+
+/-- `{0, e₁, e₂}` is a frame of the two-block model. -/
+theorem tb_frameA : IsFrame tbModel {tbModel.zero, tbE1, tbE2} := by
+  constructor
+  · intro x hx y hy hxy
+    simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hx hy
+    rcases hx with rfl | rfl | rfl <;> rcases hy with rfl | rfl | rfl
+    · exact absurd rfl hxy
+    · exact tbPerp_zero_left _
+    · exact tbPerp_zero_left _
+    · exact tbPerp_zero_right _
+    · exact absurd rfl hxy
+    · exact Or.inr (Or.inr (Or.inl ⟨rfl, rfl, by decide⟩))
+    · exact tbPerp_zero_right _
+    · exact Or.inr (Or.inr (Or.inl ⟨rfl, rfl, by decide⟩))
+    · exact absurd rfl hxy
+  · intro T hST hTpair
+    apply Set.Subset.antisymm _ hST
+    intro x hx
+    have he1T : tbE1 ∈ T := hST (by simp)
+    have he2T : tbE2 ∈ T := hST (by simp)
+    by_cases hxe1 : x = tbE1
+    · rw [hxe1]; simp
+    · by_cases hxe2 : x = tbE2
+      · rw [hxe2]; simp
+      · have hp1 : tbModel.perp x tbE1 := hTpair x hx tbE1 he1T hxe1
+        have hp2 : tbModel.perp x tbE2 := hTpair x hx tbE2 he2T hxe2
+        have hx2 : x.1.2 = 0 := by
+          rcases hp1 with h | h | h | h
+          · rw [h]; rfl
+          · exact absurd h (by decide)
+          · exact h.1
+          · exact absurd h.2.1 (by decide)
+        have hx11 : x.1.1.1 = 0 := by
+          rcases hp1 with h | h | h | h
+          · have h11 : x.1.1 = 0 := by rw [h]; rfl
+            rw [h11]; rfl
+          · exact absurd h (by decide)
+          · have hB : bilinB 2 x.1.1 (1, 0) = 0 := h.2.2
+            have hcoord : bilinB 2 x.1.1 (1, 0) = x.1.1.1 := by simp [bilinB]
+            rw [hcoord] at hB
+            exact hB
+          · have h11 : x.1.1 = 0 := h.1
+            rw [h11]; rfl
+        have hx12 : x.1.1.2 = 0 := by
+          rcases hp2 with h | h | h | h
+          · have h11 : x.1.1 = 0 := by rw [h]; rfl
+            rw [h11]; rfl
+          · exact absurd h (by decide)
+          · have hB : bilinB 2 x.1.1 (0, 1) = 0 := h.2.2
+            have hcoord : bilinB 2 x.1.1 (0, 1) = -(2 * x.1.1.2) := by
+              simp [bilinB]
+            rw [hcoord] at hB
+            have h3 : (2 : ZMod 3) * x.1.1.2 = 0 := neg_eq_zero.mp hB
+            rcases mul_eq_zero.mp h3 with h4 | h4
+            · exact absurd h4 (by decide)
+            · exact h4
+          · have h11 : x.1.1 = 0 := h.1
+            rw [h11]; rfl
+        have hx0 : x = tbModel.zero :=
+          tb_eq_zero (Prod.ext (Prod.ext hx11 hx12) hx2)
+        rw [hx0]
+        simp
+
+/-- (O7) fails in the two-block model: the block-`B` vector `tbW`
+has no expansion over the block-`A` frame `{0, e₁, e₂}`, since
+every compatible sum of block-`A` terms stays in block `A`. -/
+theorem tb_not_o7 : ¬ SatisfiesO7 tbModel := by
+  intro h7
+  obtain ⟨lam, supp, hsupp, hlam0, hsum⟩ :=
+    h7 {tbModel.zero, tbE1, tbE2} tb_frameA tbW
+  have htermsA : ∀ g ∈ supp.map (fun f => tbModel.smul (lam f) f), g.1.2 = 0 := by
+    intro g hg
+    obtain ⟨f, hf, rfl⟩ := List.mem_map.mp hg
+    have hfA : f.1.2 = 0 := by
+      have hfm := (hsupp f hf).1
+      simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hfm
+      rcases hfm with rfl | rfl | rfl
+      · rfl
+      · rfl
+      · rfl
+    rw [tbModel_smul, tbSmul_A hfA]
+  have hw2 : tbW.1.2 = 0 := tbSum_mem_A htermsA hsum
+  exact (by decide : tbW.1.2 ≠ 0) hw2
+
+-- (Step 3, proved: the two-block model of source note §6.1.
+-- The statement is pinned to universe 0: as written, `OrthoSpace (ZMod 3)`
+-- elaborated with an auto-bound universe variable, but the model lives in
+-- `Type 0`.)
 theorem o7_independent :
-    ∃ O : OrthoSpace (ZMod 3), SatisfiesO6 O ∧ SatisfiesO8 O ∧ ¬ SatisfiesO7 O := by
-  sorry -- TODO (step 2): the two-block model (17 elements, 16 frames); a block-`B` vector has no expansion w.r.t. a block-`A` frame.
+    ∃ O : OrthoSpace.{0, 0} (ZMod 3), SatisfiesO6 O ∧ SatisfiesO8 O ∧ ¬ SatisfiesO7 O :=
+  ⟨tbModel, tb_satisfies_o6, tb_satisfies_o8, tb_not_o7⟩
 
 /- Theorem 5.1 of the source note: (O8) is independent. The
 3-element model `V = {0, a, b}` over `𝔽₂` with `a + b = a`

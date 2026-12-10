@@ -91,14 +91,67 @@ theorem entanglementBreaking_iff_ineq45 (c a : Fin 3 → ℝ)
 /-- The image ellipsoid of a diagonal channel depends only on the
 absolute values of the diagonal entries: flipping the sign of a
 coordinate of `u` flips the sign of the corresponding entry of
-`T u` without changing the ellipsoid.
-
-TODO: prove by the change of variables `u ↦ (εᵢ uᵢ)` with
-`εᵢ = sign (λᵢ)`, which is a bijection of the unit ball. -/
+`T u` without changing the ellipsoid. Proved 2026-12-09 by the
+change of variables `u ↦ (εᵢ uᵢ)` with `εᵢ = sign (λᵢ)`, which is
+a bijection of the unit ball (the sign-flip diagonal matrix is an
+involution). -/
 theorem ellipsoid_diag_abs (lam : Fin 3 → ℝ) :
     EllipsoidNested 3 0 (Matrix.diagonal lam) ↔
       EllipsoidNested 3 0 (Matrix.diagonal (fun i => |lam i|)) := by
-  sorry
+  classical
+  set ε : Fin 3 → ℝ := fun i => if 0 ≤ lam i then 1 else -1 with hε
+  have hε_sq : ∀ i, ε i * ε i = 1 := by
+    intro i
+    by_cases h : 0 ≤ lam i <;> simp [hε, h]
+  have habs : ∀ i, |lam i| = lam i * ε i := by
+    intro i
+    by_cases h : 0 ≤ lam i
+    · simp [hε, h, abs_of_nonneg h]
+    · simp [hε, h, abs_of_neg (lt_of_not_ge h)]
+  have hmul : ∀ i, |lam i| * ε i = lam i := by
+    intro i
+    rw [habs i, mul_assoc, hε_sq i, mul_one]
+  have hmul' : ∀ i, lam i * ε i = |lam i| := by
+    intro i
+    rw [habs i]
+  have hnorm : ∀ u : Fin 3 → ℝ,
+      ∑ i, ((Matrix.diagonal ε *ᵥ u) i) ^ 2 = ∑ i, (u i) ^ 2 := by
+    intro u
+    apply Finset.sum_congr rfl
+    intro i _
+    have h1 : (Matrix.diagonal ε *ᵥ u) i = ε i * u i := by
+      simp [Matrix.mulVec_diagonal]
+    have h2 : (ε i) ^ 2 = 1 := by rw [pow_two]; exact hε_sq i
+    rw [h1, mul_pow, h2, one_mul]
+  have hvec : ∀ u : Fin 3 → ℝ,
+      Matrix.diagonal (fun i => |lam i|) *ᵥ (Matrix.diagonal ε *ᵥ u) =
+        Matrix.diagonal lam *ᵥ u := by
+    intro u
+    funext i
+    simp only [Matrix.mulVec_diagonal]
+    rw [← mul_assoc, hmul i]
+  have hvec' : ∀ u : Fin 3 → ℝ,
+      Matrix.diagonal lam *ᵥ (Matrix.diagonal ε *ᵥ u) =
+        Matrix.diagonal (fun i => |lam i|) *ᵥ u := by
+    intro u
+    funext i
+    simp only [Matrix.mulVec_diagonal]
+    rw [← mul_assoc, hmul' i]
+  have hset : Ellipsoid 3 0 (Matrix.diagonal lam) =
+      Ellipsoid 3 0 (Matrix.diagonal (fun i => |lam i|)) := by
+    ext x
+    simp only [Ellipsoid, Set.mem_ofPred_eq]
+    constructor
+    · rintro ⟨u, hu, rfl⟩
+      refine ⟨Matrix.diagonal ε *ᵥ u, ?_, ?_⟩
+      · rw [hnorm u]; exact hu
+      · simp only [zero_add, hvec u]
+    · rintro ⟨u, hu, rfl⟩
+      refine ⟨Matrix.diagonal ε *ᵥ u, ?_, ?_⟩
+      · rw [hnorm u]; exact hu
+      · simp only [zero_add, hvec' u]
+  unfold EllipsoidNested
+  rw [hset]
 
 /-- Table 1, row 1: the depolarising channel `c = 0`,
 `T = (1 - p) I` is entanglement-breaking iff `p ≥ 2 / 3`.

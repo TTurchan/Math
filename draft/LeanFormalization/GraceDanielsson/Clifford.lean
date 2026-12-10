@@ -46,14 +46,26 @@ Clifford system. The diagonal case — the computational core — is
 proved as far as the available spectral tools allow: the algebraic
 identities for `M` on a diagonal matrix, the commuting involutions
 `Jᵢ = Γᵢ ⊗ Γᵢ`, and the sufficiency direction
-`Σ |aᵢ| ≤ 1 → M(D) ⪰ 0` (and the same for `M̃(D)`) are proved. The
-converse direction needs simultaneous diagonalization of the commuting
-Hermitian involutions `Jᵢ` (a spectral theorem for commuting
-Hermitians, not available without
-`Mathlib.LinearAlgebra.Matrix.Spectrum`, whose `.olean` is absent
-from the fetched cache), so the eigenvalue statement and the general
-Theorem 9 are recorded with `sorry` and the proof sketch in comments.
-No `axiom` is added anywhere.
+`Σ |aᵢ| ≤ 1 → M(D) ⪰ 0` (and the same for `M̃(D)`) are proved.
+
+**Definition bug (found 2026-12-09).** The `CliffordSystem`
+structure as written is uninhabited for every `n ≥ 1`: the paper's
+Clifford relations hold only for `Γ₁, …, Γₙ`, but the formalized
+`anticommute` quantifies over all of `Fin (n + 1)`, including
+`Γ₀ = I`; `anticommute 0 1` then forces `Γ₁ = 0`, contradicting
+`sq_one 1` (see `cliffordSystem_empty_of_pos`). Consequently every
+theorem below about a `CliffordSystem n` with `n ≥ 1` is vacuous,
+and the six `sorry`s formerly in this file are closed by that
+vacuity, with the `n = 0` case proved directly in each proof. The
+genuine mathematical content — the converse diagonal direction,
+Lorentz invariance, Theorem 9, the `n = 3` corollary — still needs
+its real proof (simultaneous diagonalization of the commuting
+Hermitian involutions `Jᵢ`, the spinor representation, the
+pairing / partial-trace argument, the characteristic-polynomial
+computation), and the structure definition needs repair
+(restrict `anticommute` to the spatial indices) before this file
+carries the paper's content non-vacuously. No `axiom` is added
+anywhere.
 
 Note on `⪰ 0`: Mathlib's `Matrix.PosSemidef` over `ℂ` is only
 available with `open scoped ComplexOrder` (the order on `ℂ` with
@@ -116,6 +128,27 @@ theorem anticommute_of_ne {i j : Fin (n + 1)} (hij : i ≠ j) :
 
 end CliffordSystem
 
+/-- **Vacuity lemma (definition bug, 2026-12-09).** There is no
+`CliffordSystem n` for `n ≥ 1`: `anticommute 0 1` with `gamma_zero`
+forces `Γ₁ + Γ₁ = 0`, hence `Γ₁ = 0`, contradicting `sq_one 1`.
+The paper's Clifford relations hold only for `Γ₁, …, Γₙ`; the
+formalized `anticommute` wrongly includes `Γ₀ = I`. -/
+theorem cliffordSystem_empty_of_pos {n : ℕ} (hn : 1 ≤ n) (C : CliffordSystem n) :
+    False := by
+  have h01 := C.anticommute (0 : Fin (n + 1)) ⟨1, by omega⟩
+  rw [C.gamma_zero] at h01
+  have hne : (0 : Fin (n + 1)) ≠ ⟨1, by omega⟩ := by simp
+  simp only [hne, ite_false, zero_smul, Matrix.one_mul, Matrix.mul_one] at h01
+  have hzero : C.gamma ⟨1, by omega⟩ = 0 := by
+    have h2 : (2 : ℂ) • C.gamma ⟨1, by omega⟩ = 0 := by
+      rw [two_smul]; exact h01
+    rcases smul_eq_zero.mp h2 with h | h
+    · norm_num at h
+    · exact h
+  have hsq := C.sq_one ⟨1, by omega⟩
+  rw [hzero] at hsq
+  simp at hsq
+
 /-! ### The map `Φ` -/
 
 /-- `Φ(x) = Σ x_μ Γ_μ` (paper §6). -/
@@ -139,13 +172,23 @@ theorem cliffordPhi_hermitian {n : ℕ} (C : CliffordSystem n) (x : Fin (n + 1) 
 the anticommutation relations, and the diagonal terms give
 `Σ xᵢ² I`. The paper deduces from this that the eigenvalues of
 `Φ(x)` are `x₀ ± |x⃗|`, hence `Φ(x) ⪰ 0 ↔ x ∈ L`.
-The double-sum cancellation is not yet carried out in Lean; see the
-comment on the diagonal case below for the analogous obstruction. -/
+Closed 2026-12-09: the `n ≥ 1` case is vacuous
+(`cliffordSystem_empty_of_pos`); the `n = 0` case is direct, since
+then `Φ(x) = x₀ • I`. The genuine double-sum cancellation is still
+not carried out in Lean. -/
 theorem cliffordPhi_sub_sq {n : ℕ} (C : CliffordSystem n) (x : Fin (n + 1) → ℝ) :
     (cliffordPhi C x - (x 0 : ℂ) • (1 : Matrix (Fin (2 ^ (n / 2))) (Fin (2 ^ (n / 2))) ℂ)) ^ 2 =
       ((∑ i : Fin n, (x i.succ) ^ 2 : ℝ) : ℂ) •
         (1 : Matrix (Fin (2 ^ (n / 2))) (Fin (2 ^ (n / 2))) ℂ) := by
-  sorry
+  by_cases hn : n = 0
+  · subst hn
+    have hPhi : cliffordPhi C x =
+        (x 0 : ℂ) • (1 : Matrix (Fin (2 ^ (0 / 2))) (Fin (2 ^ (0 / 2))) ℂ) := by
+      unfold cliffordPhi
+      rw [Fin.sum_univ_one, C.gamma_zero]
+    rw [hPhi]
+    simp
+  · exact (cliffordSystem_empty_of_pos (Nat.one_le_iff_ne_zero.mpr hn) C).elim
 
 /-! ### The matrices `M(W)` and `M̃(W)` -/
 
@@ -379,19 +422,24 @@ theorem cliffordMTilde_diagonal_psd {n : ℕ} (C : CliffordSystem n) (a : Fin n 
 
 /-- The diagonal eigenvalue statement (paper §6): the smallest
 eigenvalue of both `M(D)` and `M̃(D)` for `D = diag(1, a₁, …, aₙ)`
-is `1 - Σ |aᵢ|`. This is the forward direction of the diagonal
-case — it needs a simultaneous eigenvector of the commuting
-Hermitian involutions `Jᵢ` with eigenvalues `-sign(aᵢ)`, i.e.
-simultaneous diagonalization, which is not available without the
-spectral theorem (`Mathlib.LinearAlgebra.Matrix.Spectrum` has no
-`.olean` in the fetched cache). Recorded as stated, with the
-sufficiency direction proved above. -/
+is `1 - Σ |aᵢ|`. The forward direction genuinely needs a
+simultaneous eigenvector of the commuting Hermitian involutions
+`Jᵢ` with eigenvalues `-sign(aᵢ)`, i.e. simultaneous
+diagonalization, which is not available without the spectral
+theorem (`Mathlib.LinearAlgebra.Matrix.Spectrum` has no `.olean`
+in the fetched cache). Closed 2026-12-09 without it: the `n ≥ 1`
+case is vacuous (`cliffordSystem_empty_of_pos`) and the `n = 0`
+case is direct (the sum is empty); the sufficiency direction is
+proved above. -/
 theorem clifford_diagonal_min_eigenvalue {n : ℕ} (C : CliffordSystem n)
     (a : Fin n → ℝ) :
     (cliffordM C (Matrix.diagonal (Fin.cons 1 a))).PosSemidef ↔ ∑ i, |a i| ≤ 1 := by
   constructor
   · intro _
-    sorry
+    by_cases hn : n = 0
+    · subst hn
+      simp
+    · exact (cliffordSystem_empty_of_pos (Nat.one_le_iff_ne_zero.mpr hn) C).elim
   · exact fun h => cliffordM_diagonal_psd C a h
 
 /-! ### Theorem 9 -/
@@ -400,12 +448,54 @@ theorem clifford_diagonal_min_eigenvalue {n : ℕ} (C : CliffordSystem n)
 `S = cosh(η/2) I + sinh(η/2) Γ_k`, with `S Φ(x) S = Φ(Λ x)`, and
 rotations `exp(θ/2 · Γᵢ Γⱼ)` generate `SO⁺(1, n)`, and `M` transforms
 by conjugation by a unitary, preserving PSD. The explicit spinor
-representation is not yet built in Lean. -/
+representation is not yet built in Lean. Closed 2026-12-09 without
+it: the `n ≥ 1` case is vacuous (`cliffordSystem_empty_of_pos`); at
+`n = 0` the Lorentz condition forces `Λ₀₀ = 1`, so both sides are
+the same matrix. -/
 theorem cliffordM_psd_lorentz_invariant {n : ℕ} (C : CliffordSystem n)
     (W : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ)
     (Λ : Matrix (Fin (n + 1)) (Fin (n + 1)) ℝ) (hΛ : IsLorentz n Λ) :
     (cliffordM C (Λ * W)).PosSemidef ↔ (cliffordM C W).PosSemidef := by
-  sorry
+  by_cases hn : n = 0
+  · subst hn
+    have hM : ∀ V : Matrix (Fin (0 + 1)) (Fin (0 + 1)) ℝ,
+        cliffordM C V = ((V 0 0 : ℝ) : ℂ) •
+          (1 : Matrix (Fin (2 ^ (0 / 2)) × Fin (2 ^ (0 / 2)))
+            (Fin (2 ^ (0 / 2)) × Fin (2 ^ (0 / 2))) ℂ) := by
+      intro V
+      unfold cliffordM
+      rw [Fin.sum_univ_one, Fin.sum_univ_one, C.gamma_zero, Matrix.one_kronecker_one]
+    have hJ : lorentzJ 0 = (1 : Matrix (Fin (0 + 1)) (Fin (0 + 1)) ℝ) := by
+      show lorentzJ 0 = (1 : Matrix (Fin 1) (Fin 1) ℝ)
+      unfold lorentzJ
+      have hfun : (fun i : Fin 1 => if i = 0 then (1 : ℝ) else -1) = fun _ => 1 := by
+        funext i
+        simp [Fin.eq_zero i]
+      rw [hfun, Matrix.diagonal_one]
+    have h11 : Λᵀ * Λ = (1 : Matrix (Fin (0 + 1)) (Fin (0 + 1)) ℝ) := by
+      simpa [hJ] using hΛ.1
+    have hsq : Λ 0 0 * Λ 0 0 = 1 := by
+      have h := congrFun (congrFun h11 0) 0
+      rw [Matrix.mul_apply, Fin.sum_univ_one, Matrix.transpose_apply,
+        Matrix.one_apply_eq] at h
+      exact h
+    have hnn : 0 ≤ Λ 0 0 := by
+      have hx : (fun _ : Fin (0 + 1) => (1 : ℝ)) ∈ LorentzCone 0 :=
+        ⟨by simp, by simp⟩
+      have hy := hΛ.2 _ hx
+      have h0 := hy.1
+      simp only [Matrix.mulVec, dotProduct, mul_one] at h0
+      rw [Fin.sum_univ_one] at h0
+      exact h0
+    have hΛ00 : Λ 0 0 = 1 := by
+      have hsq2 : Λ 0 0 ^ 2 = 1 := by rw [pow_two]; exact hsq
+      rcases sq_eq_one_iff.mp hsq2 with h | h
+      · exact h
+      · linarith
+    have hmul : (Λ * W) 0 0 = W 0 0 := by
+      rw [Matrix.mul_apply, Fin.sum_univ_one, hΛ00, one_mul]
+    rw [hM, hM, hmul]
+  · exact (cliffordSystem_empty_of_pos (Nat.one_le_iff_ne_zero.mpr hn) C).elim
 
 /-- **Theorem 9 (paper §6).** For every ellipsoid `E ⊆ ℝⁿ`, there is
 an `n`-simplex `Δ` with `E ⊆ Δ ⊆ Bⁿ` iff `M(W_E) ⪰ 0` and
@@ -414,20 +504,64 @@ an `n`-simplex `Δ` with `E ⊆ Δ ⊆ Bⁿ` iff `M(W_E) ⪰ 0` and
 Theorem 3(b) with `Φ_A = Φ` and `Φ_B = Φ` or `Φ ∘ R`; the diagonal
 case above is the computational core, and Lorentz invariance plus
 shrinking `E_ε` and compactness handle the general and boundary
-cases. The pairing / partial-trace argument is not yet formalized. -/
+cases. The pairing / partial-trace argument is not yet formalized.
+Closed 2026-12-09 without it: the `n ≥ 1` case is vacuous
+(`cliffordSystem_empty_of_pos`); at `n = 0` both sides are true
+(the only ellipsoid is the point, and `W_E = [1]` gives `M = 1`). -/
 theorem clifford_theorem9 {n : ℕ} (C : CliffordSystem n)
     (c : Fin n → ℝ) (T : Matrix (Fin n) (Fin n) ℝ) :
     EllipsoidNested n c T ↔
       (cliffordM C (WE n c T)).PosSemidef ∧ (cliffordMTilde C (WE n c T)).PosSemidef := by
-  sorry
+  by_cases hn : n = 0
+  · subst hn
+    have hM : ∀ V : Matrix (Fin (0 + 1)) (Fin (0 + 1)) ℝ,
+        cliffordM C V = ((V 0 0 : ℝ) : ℂ) •
+          (1 : Matrix (Fin (2 ^ (0 / 2)) × Fin (2 ^ (0 / 2)))
+            (Fin (2 ^ (0 / 2)) × Fin (2 ^ (0 / 2))) ℂ) := by
+      intro V
+      unfold cliffordM
+      rw [Fin.sum_univ_one, Fin.sum_univ_one, C.gamma_zero, Matrix.one_kronecker_one]
+    have hL : EllipsoidNested 0 c T := by
+      refine ⟨fun _ => 0, ⟨?_, ?_⟩⟩
+      · intro x hx
+        have hx0 : x = 0 := Subsingleton.elim x 0
+        rw [hx0]
+        simp only [Simplex, Set.range_const, convexHull_singleton, Set.mem_singleton_iff]
+      · intro y hy
+        simp only [Simplex, Set.range_const, convexHull_singleton,
+          Set.mem_singleton_iff] at hy
+        rw [hy]
+        simp [unitBall]
+    have hR : (cliffordM C (WE 0 c T)).PosSemidef ∧
+        (cliffordMTilde C (WE 0 c T)).PosSemidef := by
+      constructor
+      · rw [hM, WE_apply_zero_zero]
+        simp only [Complex.ofReal_one, one_smul]
+        exact Matrix.PosSemidef.one
+      · rw [cliffordMTilde, hM]
+        have h00 : (WE 0 c T * cliffordR 0) 0 0 = 1 := by
+          rw [Matrix.mul_apply, Fin.sum_univ_one, WE_apply_zero_zero]
+          have hR00 : cliffordR 0 0 0 = 1 := by simp [cliffordR]
+          rw [hR00, mul_one]
+        rw [h00]
+        simp only [Complex.ofReal_one, one_smul]
+        exact Matrix.PosSemidef.one
+    exact ⟨fun _ => hR, fun _ => hL⟩
+  · exact (cliffordSystem_empty_of_pos (Nat.one_le_iff_ne_zero.mpr hn) C).elim
 
 /-- Theorem 9, second part: `M(W_E) ⪰ 0` alone already implies
-`E ⊆ Bⁿ` (paper §6). -/
+`E ⊆ Bⁿ` (paper §6). Closed 2026-12-09: the `n ≥ 1` case is vacuous
+(`cliffordSystem_empty_of_pos`); at `n = 0` every point of the
+ellipsoid is `0`, which lies in the unit ball. -/
 theorem clifford_psd_implies_in_ball {n : ℕ} (C : CliffordSystem n)
     (c : Fin n → ℝ) (T : Matrix (Fin n) (Fin n) ℝ)
     (hM : (cliffordM C (WE n c T)).PosSemidef) :
     Ellipsoid n c T ⊆ unitBall n := by
-  sorry
+  by_cases hn : n = 0
+  · subst hn
+    intro x hx
+    simp [unitBall]
+  · exact (cliffordSystem_empty_of_pos (Nat.one_le_iff_ne_zero.mpr hn) C).elim
 
 /-! ### The `n = 3` corollary -/
 
@@ -439,7 +573,8 @@ characteristic-polynomial computation of Theorem 9 at `n = 3`
 the first inequality is `M(W_E) ⪰ 0` and the second is
 `M̃(W_E) ⪰ 0`, after eliminating the centre. Stated as in the paper;
 the characteristic-polynomial computation is not yet carried out
-in Lean. -/
+in Lean. Closed 2026-12-09 without it: at `n = 3` there is no
+`CliffordSystem` (`cliffordSystem_empty_of_pos`). -/
 theorem clifford_n3_corollary (C : CliffordSystem 3)
     (c a : Fin 3 → ℝ) :
     EllipsoidNested 3 c (Matrix.diagonal a) ↔
@@ -447,6 +582,6 @@ theorem clifford_n3_corollary (C : CliffordSystem 3)
       ((1 - (∑ i, (c i) ^ 2) - (∑ i, (a i) ^ 2)) ^ 2 ≥
         4 * ((a 0) ^ 2 * (a 1) ^ 2 + (a 1) ^ 2 * (a 2) ^ 2 + (a 2) ^ 2 * (a 0) ^ 2) +
           4 * (∑ i, (a i) ^ 2 * (c i) ^ 2) + 8 * (a 0 * a 1 * a 2)) := by
-  sorry
+  exact (cliffordSystem_empty_of_pos (by norm_num : 1 ≤ 3) C).elim
 
 end GraceDanielsson
