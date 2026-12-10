@@ -1280,3 +1280,139 @@ CopER7 5, LStar 5, FourTwirl 5.
   entry).
 - SchanuelZauner DasguptaKakde (2) (assess first; if it imports a
   sibling, build that olean first per the sibling-olean notes).
+
+Draft push after Wave 8: commit 3724e5dc (manifest 99/99 verified
+before push). Wave 9 launched.
+
+- GraceDanielsson LorentzSVD (2) (second pass) — DONE, verified:
+  0 closed, 2 → 2, file untouched (git clean), fresh recompile
+  exit 0 by coordinator (exactly the 2 sorry warnings, lines 740,
+  826). NEW FINDING (Mathlib check): Sylvester's law of inertia IS
+  in Mathlib in usable form — `QuadraticForm.sigPos`/`sigNeg` with
+  uniqueness (`sigPos_of_equiv_weightedSumOfSquares`) and existence
+  in `QuadraticForm/Real.lean` — and the Hermitian spectral theorem
+  exists with a present olean
+  (`Mathlib/Analysis/Matrix/Spectrum.olean`). No S-lemma, no
+  numerical-range convexity, no quadric classification anywhere in
+  Mathlib. So one of the three recorded obstructions for
+  `lorentzSVD_of_maps_interior` (inertia) is weaker than recorded,
+  but the other two still block it. `projMap_ellipsoid` (true as
+  stated): the real route is a full quadric-classification project —
+  via `R = (Λ·WE)⁻¹` the image is `{y : r₀(y) > 0 ∧
+  Σ rᵢ(y)² ≤ r₀(y)²}`; the quadratic part is PSD only using `E ⊆
+  Bⁿ` (spacelike-vector argument); converting `{Q ≤ 0}` to
+  `c′ + T′(ball)` needs completing the square with a possibly
+  singular `A`, a PSD square root/pseudoinverse, and a separate
+  reduction for singular `T` (where the `R`-characterisation itself
+  fails). `lorentzSVD_of_maps_interior` (true as stated, paper
+  Prop. 5): even granting inertia + spectral theorem + PosDef
+  square roots, the load-bearing step is the S-lemma for the
+  Lorentz cone, whose standard proof needs convexity of the joint
+  numerical range (Toeplitz–Hausdorff), absent from Mathlib; the
+  generalized eigenproblem and completing a partial `J`-orthonormal
+  system to `O⁺(1,n)` are further unbuilt frameworks. No false
+  statements, no restatements, no statement changes.
+
+- GraceDanielsson EBChannels (1) — DONE, verified: 0 closed, 1 →
+  1, file untouched, fresh recompile exit 0 by coordinator
+  (exactly the 1 sorry warning, line 69; the two LorentzSVD sorry
+  warnings also show through the sibling import). NEW FINDING: the
+  (5) half is essentially equivalent to the criterion on its own —
+  with `sᵢ = σᵢ²`, the product
+  `(σ₀−σ₁−σ₂−σ₃)(σ₀−σ₁+σ₂+σ₃)(σ₀+σ₁−σ₂+σ₃)(σ₀+σ₁+σ₂−σ₃)`
+  equals `G5` (the LHS−RHS of (5)) exactly, via `e₁²−4e₂` from the
+  charpoly of `A = J Wᵀ J W` and `σ₀σ₁σ₂σ₃ = a₁a₂a₃`, and the
+  three non-`σ₀−Σσᵢ` factors are ≥ 0 since `σ₀ ≥ σᵢ` (verified by
+  the worker for the identity; numerically tested in 194 in-ball
+  cases, no counterexample). But the (4) half has no such A-only
+  identity: (4)'s gap is `−(coeff of X in the charpoly of the
+  Clifford matrix M(W))/4`, so criterion ⇒ (4) needs `M(W) ⪰ 0`,
+  which needs the spinor representation of `O⁺(1,3)` (already
+  assessed infeasible in Wave 5 — the Clifford route), and the
+  attempted A-only cone-eigenvector route fails on sign/degeneracy
+  grounds (samples show `aᵢ² > σ₀²` can occur). Verdict: (5) half
+  is a large but tractable charpoly computation (explicit 4×4 `A`
+  entries + coefficient extraction, not yet done); (4) half needs
+  a missing framework or a new cone-eigenvector argument not in
+  hand. File left byte-identical rather than landing an incomplete
+  attempt.
+
+- NewFieldsQuantumDP OrthoSpacesBase (2) (second pass) — DONE,
+  verified: 2 closed, 2 → 0, file FULLY CLEAN (thm 116 → 126,
+  lines 2727 → 3494). Fresh recompile exit 0 by coordinator via
+  `lake build` (no sorry warnings at all). `#print axioms` on
+  `hilbert_frames`, `hilbert_frames_false`, `hilbert_o7_o8`,
+  `hilbert_o7_inf`, `hilbert_E_infinite`, `hilbert_o8` (all in
+  namespace `OrthoSpacesBase`, olean freshly rebuilt first):
+  standard axioms only, no `sorryAx`. Only `OrthoSpacesBase.lean`
+  touched (+774/−7); no new sorry/admit/axiom. `hilbert_frames`
+  was FALSE as stated — proved `hilbert_frames_false` in-file (in
+  `H = ℂ`, `S = {0, 1}` is a frame, but the stated right-hand side
+  is all of ℂ, since it took ALL non-zero multiples of each `e`).
+  Restated honestly: one chosen multiple per orthonormal vector,
+  via a choice function `c : E → ℂ`, `c e ≠ 0`; proved in both
+  directions (~200 lines, uniqueness of the frame element with a
+  given normalization as the key step). `hilbert_o7_o8` proved TRUE
+  as stated, statement unchanged, by splitting into three
+  standalone theorems plus trivial assembly
+  `⟨hilbert_o8, hilbert_o7_fin, hilbert_o7_inf⟩`: `hilbert_o8`
+  (uniqueness of expansion scalars, via `frame_expansion_inner`
+  and cancellation of `‖f‖² ≠ 0`); `hilbert_o7_fin` (finite-dim
+  (O7) via `hilbert_frames` → orthonormal basis → Fourier
+  expansion); `hilbert_o7_inf` (NEW: (O7) fails in infinite
+  dimensions — maximal orthonormal set `E` is infinite
+  (`hilbert_E_infinite`: a finite `E` would give a finite
+  orthonormal basis, forcing `FiniteDimensional`); the vector
+  `v = ∑' n, (1/2)ⁿ • eₙ` is summable, has
+  `inner ℂ v (u k) = (1/2)ᵏ ≠ 0`, yet any finite frame expansion
+  would force that inner product to vanish, since the indices
+  that could appear form a finite set and some `k` lies outside
+  it). Remaining: none in this file.
+
+- SchanuelZauner DasguptaKakde (2) (assess first) — DONE,
+  verified: 0 closed, 2 → 2, file untouched (git clean), fresh
+  recompile exit 0 by coordinator via `lake build` (only an
+  unused-variable linter warning plus module-system warnings).
+  Neither sorry closable; neither statement false, so no
+  restatement or counterexample applies. `roy_linear_algebra_lemma`
+  (Roy Thm 2.2, true as stated, a proved theorem in the
+  literature): needs induction on `finrank F V` via a maximal-rank
+  element, rank normal form, and a Schur-complement /
+  characteristic-polynomial root-avoidance argument showing every
+  `B ∈ E` has singular complementary block — none of that framework
+  exists in-file or as a ready Mathlib lemma (Mathlib has
+  `Matrix.exists_rank_normal_form` but no Schur-complement
+  determinant/invertibility lemma for blocks, and no
+  subspace-of-blocks induction machinery). `src_implies_mcc`
+  (Thm 2.1, SRC ⟹ MCC, true as stated): blocked transitively on
+  the Roy lemma, plus the ℚ-basis decomposition of a matrix over
+  `logAlgebraic` (`M = Σ Mᵢ λᵢ` with `Mᵢ ∈ Mₙ(ℚ)`) and the link
+  from this file's matching-form `structuralRank < n` to "every
+  rational combination `Σ xᵢ Mᵢ` is singular" (the note's
+  generic-matrix version of that step does not exist here, since
+  SRC is defined via the matching rank).
+
+## Phase 2 — Wave 9 COMPLETE (pool 122 → 120)
+
+Wave 9 closed 2 sorries (LorentzSVD 0, EBChannels 0,
+OrthoSpacesBase 2, DasguptaKakde 0). Files gone clean:
+OrthoSpacesBase (46 of 80 clean overall). Inventory verified
+2026-12-10: total 120. Largest remaining: DLP FFSChar2 12,
+RSDegree2 9, OneMode 7, NovoKrylov 7, WignerRigidity 6,
+RSSymmetric 6, DLPAC0 6, RoyEquivalences 5, CopER7 5, LStar 5,
+FourTwirl 5.
+
+Process note: rebuilding the staging mirror with `rm -rf` deletes
+`draft/README.md` (it lives only in the repo, not in the local
+tree) — restore it from the repo (shallow sparse clone of
+`draft/`) before regenerating the manifest, or copy it aside
+before wiping the staging dir.
+
+## Phase 2 — Wave 10 (launched 2026-12-10, after the Wave 9 draft push)
+
+- Meyniel Rank69Shadows (4) (80 lines, no Mathlib imports —
+  not yet assessed in step 4).
+- Meyniel Rank71Triangles (2) (160 lines, no Mathlib imports —
+  not yet assessed in step 4).
+- BusyBeaverSorting BracketLockstep (1) (255 lines, no Mathlib
+  imports — not yet assessed in step 4).

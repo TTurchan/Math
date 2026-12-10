@@ -239,18 +239,785 @@ noncomputable def hilbertOrthoSpace {H : Type*} [NormedAddCommGroup H]
     intro a x y _
     exact smul_add a x y
 
-/-- Theorem 3.2 of the source note: the frames of a Hilbert space
-are exactly `{0} ∪ E'` where `E'` is obtained from a maximal
-orthonormal set `E` by replacing each `e ∈ E` by a non-zero scalar
-multiple; hence (O6) holds and `dim H` is the Hilbert dimension. -/
+/-- Theorem 3.2 of the source note, CORRECTED: the frames of a Hilbert space
+are exactly `{0} ∪ E'` where `E'` is obtained from a maximal orthonormal set
+`E` by replacing each `e ∈ E` by ONE non-zero scalar multiple (chosen by a
+function `c : E → ℂ`); hence (O6) holds and `dim H` is the Hilbert dimension.
+As stated in step 1 (taking ALL non-zero multiples of each `e`), the theorem
+is FALSE — see `hilbert_frames_false` below. -/
 theorem hilbert_frames {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
     [CompleteSpace H] (S : Set H) :
     IsFrame (hilbertOrthoSpace (H := H)) S ↔
       ∃ E : Set H, (∀ e ∈ E, ‖e‖ = 1) ∧
         (∀ e₁ ∈ E, ∀ e₂ ∈ E, e₁ ≠ e₂ → inner ℂ e₁ e₂ = 0) ∧
         (∀ u : H, (∀ e ∈ E, inner ℂ u e = 0) → u = 0) ∧
+        ∃ c : E → ℂ, (∀ e, c e ≠ 0) ∧
+          S = {0} ∪ (fun e : E => (c e) • (e : H)) '' Set.univ := by
+  constructor
+  · -- (⇒) Every frame has the stated form.
+    intro hS
+    -- Uniqueness of the frame element with a given normalization.
+    have huniq : ∀ w₁ w₂ : H, w₁ ∈ S → w₁ ≠ 0 → w₂ ∈ S → w₂ ≠ 0 →
+        ((‖w₁‖⁻¹ : ℝ) : ℂ) • w₁ = ((‖w₂‖⁻¹ : ℝ) : ℂ) • w₂ → w₁ = w₂ := by
+      intro w₁ w₂ hw₁ h01 hw₂ h02 hnorm
+      by_contra hne
+      have hperp : inner ℂ w₁ w₂ = 0 := hS.1 w₁ hw₁ w₂ hw₂ hne
+      have h2 : inner ℂ (((‖w₁‖⁻¹ : ℝ) : ℂ) • w₁) w₂
+          = inner ℂ (((‖w₂‖⁻¹ : ℝ) : ℂ) • w₂) w₂ := by rw [hnorm]
+      rw [inner_smul_left, inner_smul_left, hperp, mul_zero,
+        inner_self_eq_norm_sq_to_K] at h2
+      have hR : (starRingEnd ℂ) ((‖w₂‖⁻¹ : ℝ) : ℂ) * ((‖w₂‖ : ℂ) ^ 2) ≠ 0 := by
+        apply mul_ne_zero
+        · rw [starRingEnd_apply]
+          exact star_ne_zero.mpr
+            (Complex.ofReal_ne_zero.mpr (inv_ne_zero (norm_ne_zero_iff.mpr h02)))
+        · exact pow_ne_zero 2 (Complex.ofReal_ne_zero.mpr (norm_ne_zero_iff.mpr h02))
+      exact hR h2.symm
+    refine ⟨(fun v : H => ((‖v‖⁻¹ : ℝ) : ℂ) • v) '' {v ∈ S | v ≠ 0}, ?_, ?_, ?_, ?_⟩
+    · -- The normalized elements have norm 1.
+      intro e he
+      obtain ⟨v, hv, hve⟩ := (Set.mem_image _ _ _).mp he
+      obtain ⟨hvS, hv0⟩ := hv
+      rw [← hve]
+      show ‖((‖v‖⁻¹ : ℝ) : ℂ) • v‖ = 1
+      rw [norm_smul, Complex.norm_real,
+        Real.norm_of_nonneg (inv_nonneg.mpr (norm_nonneg v)),
+        inv_mul_cancel₀ (norm_ne_zero_iff.mpr hv0)]
+    · -- The normalized elements are pairwise orthogonal.
+      intro e₁ he₁ e₂ he₂ hne
+      obtain ⟨v₁, hv₁, hve₁⟩ := (Set.mem_image _ _ _).mp he₁
+      obtain ⟨v₂, hv₂, hve₂⟩ := (Set.mem_image _ _ _).mp he₂
+      obtain ⟨hvS₁, hv01⟩ := hv₁
+      obtain ⟨hvS₂, hv02⟩ := hv₂
+      have hv₁₂ : v₁ ≠ v₂ := fun h => hne (by rw [← hve₁, ← hve₂, h])
+      have h12 : inner ℂ v₁ v₂ = 0 := hS.1 v₁ hvS₁ v₂ hvS₂ hv₁₂
+      rw [← hve₁, ← hve₂]
+      show inner ℂ (((‖v₁‖⁻¹ : ℝ) : ℂ) • v₁) (((‖v₂‖⁻¹ : ℝ) : ℂ) • v₂) = 0
+      rw [inner_smul_left, inner_smul_right, h12, mul_zero, mul_zero]
+    · -- Maximality: a vector orthogonal to all normalized elements is 0.
+      intro u hu
+      have huS : ∀ v ∈ S, inner ℂ u v = 0 := by
+        intro v hv
+        by_cases hv0 : v = 0
+        · rw [hv0]
+          exact inner_zero_right _
+        · have hmem : ((‖v‖⁻¹ : ℝ) : ℂ) • v
+            ∈ (fun w : H => ((‖w‖⁻¹ : ℝ) : ℂ) • w) '' {w ∈ S | w ≠ 0} :=
+            (Set.mem_image _ _ _).mpr ⟨v, ⟨hv, hv0⟩, rfl⟩
+          have h0 := hu _ hmem
+          rw [inner_smul_right] at h0
+          exact (mul_eq_zero.mp h0).resolve_left
+            (Complex.ofReal_ne_zero.mpr (inv_ne_zero (norm_ne_zero_iff.mpr hv0)))
+      by_contra hu0
+      have huNS : u ∉ S := by
+        intro huS''
+        exact hu0 (inner_self_eq_zero.mp (huS u huS''))
+      have hpair : ∀ x ∈ S ∪ {u}, ∀ y ∈ S ∪ {u}, x ≠ y →
+          (hilbertOrthoSpace (H := H)).perp x y := by
+        intro x hx y hy hxy
+        rcases (Set.mem_union _ _ _).mp hx with hxS | hxU <;>
+          rcases (Set.mem_union _ _ _).mp hy with hyS | hyU
+        · exact hS.1 x hxS y hyS hxy
+        · have hyu : y = u := Set.mem_singleton_iff.mp hyU
+          rw [hyu]
+          have hxu : inner ℂ x u = 0 := by
+            have h := huS x hxS
+            rw [← inner_conj_symm, starRingEnd_apply] at h
+            exact star_eq_zero.mp h
+          exact hxu
+        · have hxu : x = u := Set.mem_singleton_iff.mp hxU
+          rw [hxu]
+          exact huS y hyS
+        · have hxu : x = u := Set.mem_singleton_iff.mp hxU
+          have hyu : y = u := Set.mem_singleton_iff.mp hyU
+          exact absurd (hxu.trans hyu.symm) hxy
+      have hEq := hS.2 (S ∪ {u}) Set.subset_union_left hpair
+      have hmemU : u ∈ S ∪ {u} := Set.mem_union_right S (Set.mem_singleton u)
+      exact huNS (hEq ▸ hmemU)
+    · -- The choice function and the description of `S`.
+      have hex : ∀ e : (fun v : H => ((‖v‖⁻¹ : ℝ) : ℂ) • v) '' {v ∈ S | v ≠ 0},
+          ∃ w : H, w ∈ S ∧ w ≠ 0 ∧ ((‖w‖⁻¹ : ℝ) : ℂ) • w = (e : H) := by
+        intro e
+        obtain ⟨v, hv, hve⟩ := (Set.mem_image _ _ _).mp e.2
+        exact ⟨v, hv.1, hv.2, hve⟩
+      choose w hwS hw0 hwe using hex
+      refine ⟨fun e => (‖w e‖ : ℂ), fun e => ?_, ?_⟩
+      · exact Complex.ofReal_ne_zero.mpr (norm_ne_zero_iff.mpr (hw0 e))
+      · apply Set.Subset.antisymm
+        · intro v hv
+          by_cases hv0 : v = 0
+          · rw [hv0]
+            exact Set.mem_union_left _ (Set.mem_singleton 0)
+          · apply Set.mem_union_right
+            have hmemE : ((‖v‖⁻¹ : ℝ) : ℂ) • v
+                ∈ (fun w : H => ((‖w‖⁻¹ : ℝ) : ℂ) • w) '' {w ∈ S | w ≠ 0} :=
+              (Set.mem_image _ _ _).mpr ⟨v, ⟨hv, hv0⟩, rfl⟩
+            have hwev : w ⟨((‖v‖⁻¹ : ℝ) : ℂ) • v, hmemE⟩ = v :=
+              huniq _ v (hwS _) (hw0 _) hv hv0 (hwe _)
+            refine (Set.mem_image _ _ _).mpr
+              ⟨⟨((‖v‖⁻¹ : ℝ) : ℂ) • v, hmemE⟩, Set.mem_univ _, ?_⟩
+            show (‖w ⟨((‖v‖⁻¹ : ℝ) : ℂ) • v, hmemE⟩‖ : ℂ) •
+                (((‖v‖⁻¹ : ℝ) : ℂ) • v) = v
+            rw [hwev, smul_smul,
+              show (‖v‖ : ℂ) * ((‖v‖⁻¹ : ℝ) : ℂ) = 1 by
+                rw [← Complex.ofReal_mul, mul_inv_cancel₀ (norm_ne_zero_iff.mpr hv0),
+                  Complex.ofReal_one],
+              one_smul]
+        · intro v hv
+          rcases (Set.mem_union _ _ _).mp hv with hv0 | hvI
+          · have hv0' : v = 0 := Set.mem_singleton_iff.mp hv0
+            rw [hv0']
+            exact zero_mem_frame _ hS
+          · obtain ⟨e, -, he⟩ := (Set.mem_image _ _ _).mp hvI
+            rw [← he]
+            show (‖w e‖ : ℂ) • (e : H) ∈ S
+            rw [← hwe e]
+            have hwe' : (‖w e‖ : ℂ) • (((‖w e‖⁻¹ : ℝ) : ℂ) • w e) = w e := by
+              rw [smul_smul,
+                show (‖w e‖ : ℂ) * ((‖w e‖⁻¹ : ℝ) : ℂ) = 1 by
+                  rw [← Complex.ofReal_mul, mul_inv_cancel₀ (norm_ne_zero_iff.mpr (hw0 e)),
+                    Complex.ofReal_one],
+                one_smul]
+            rw [hwe']
+            exact hwS e
+  · -- (⇐) A set of the stated form is a frame.
+    rintro ⟨E, hnorm, horth, hmax, c, hc, hS⟩
+    constructor
+    · intro x hx y hy hxy
+      rw [hS] at hx hy
+      rcases (Set.mem_union _ _ _).mp hx with hx0 | ⟨e₁, -, hx1⟩ <;>
+        rcases (Set.mem_union _ _ _).mp hy with hy0 | ⟨e₂, -, hy1⟩
+      · exact absurd ((Set.mem_singleton_iff.mp hx0).trans
+          (Set.mem_singleton_iff.mp hy0).symm) hxy
+      · rw [Set.mem_singleton_iff.mp hx0]
+        exact inner_zero_left _
+      · rw [Set.mem_singleton_iff.mp hy0]
+        exact inner_zero_right _
+      · rw [← hx1, ← hy1]
+        show inner ℂ ((c e₁) • (e₁ : H)) ((c e₂) • (e₂ : H)) = 0
+        by_cases he : e₁ = e₂
+        · rw [he] at hx1
+          exact absurd (hx1.symm.trans hy1) hxy
+        · rw [inner_smul_left, inner_smul_right,
+            horth _ e₁.2 _ e₂.2 (fun h => he (Subtype.ext h)), mul_zero, mul_zero]
+    · intro T hST hpair
+      apply Set.Subset.antisymm _ hST
+      intro v hv
+      by_cases hv0 : v = 0
+      · rw [hS, hv0]
+        exact Set.mem_union_left _ (Set.mem_singleton 0)
+      · by_cases hex : ∃ e : E, v = (c e) • (e : H)
+        · obtain ⟨e, he⟩ := hex
+          rw [hS]
+          apply Set.mem_union_right
+          exact ⟨e, Set.mem_univ e, he.symm⟩
+        · push_neg at hex
+          have hperp : ∀ e ∈ E, inner ℂ v e = 0 := by
+            intro e he
+            have hmem : (c ⟨e, he⟩) • e ∈ S := by
+              rw [hS]
+              apply Set.mem_union_right
+              exact ⟨⟨e, he⟩, Set.mem_univ _, rfl⟩
+            have hp := hpair v hv _ (hST hmem) (hex ⟨e, he⟩)
+            have h2 : inner ℂ v ((c ⟨e, he⟩) • e) = 0 := hp
+            rw [inner_smul_right] at h2
+            exact (mul_eq_zero.mp h2).resolve_left (hc ⟨e, he⟩)
+          exact absurd (hmax v hperp) hv0
+
+/-- `hilbert_frames` as stated is FALSE. In `H = ℂ`, `S = {0, 1}` is a frame
+(maximal pairwise-orthogonal set), but the right-hand side would force
+`S = ℂ`: any maximal orthonormal set `E` is nonempty, and then every nonzero
+`v` is a nonzero scalar multiple of an element of `E`. The source note's
+"replacing each `e ∈ E` by a non-zero scalar multiple" means choosing ONE
+multiple per `e`, not taking ALL of them; see the restated `hilbert_frames`
+above. -/
+theorem hilbert_frames_false :
+    ∃ S : Set ℂ, IsFrame (hilbertOrthoSpace (H := ℂ)) S ∧
+      ¬ ∃ E : Set ℂ, (∀ e ∈ E, ‖e‖ = 1) ∧
+        (∀ e₁ ∈ E, ∀ e₂ ∈ E, e₁ ≠ e₂ → inner ℂ e₁ e₂ = 0) ∧
+        (∀ u : ℂ, (∀ e ∈ E, inner ℂ u e = 0) → u = 0) ∧
         S = {0} ∪ {v | ∃ e ∈ E, ∃ c : ℂ, c ≠ 0 ∧ v = c • e} := by
-  sorry -- TODO (step 2): needs Mathlib orthonormal-basis theory (all maximal orthonormal sets have the same cardinality, countable-support argument).
+  refine ⟨{0, 1}, ⟨?_, ?_⟩, ?_⟩
+  · intro x hx y hy hxy
+    rcases Set.mem_insert_iff.mp hx with h0 | h1
+    · rcases Set.mem_insert_iff.mp hy with h0' | h1'
+      · exact absurd (h0.trans h0'.symm) hxy
+      · rw [h0, Set.mem_singleton_iff.mp h1']
+        exact inner_zero_left _
+    · rcases Set.mem_insert_iff.mp hy with h0' | h1'
+      · rw [Set.mem_singleton_iff.mp h1, h0']
+        exact inner_zero_right _
+      · exact absurd ((Set.mem_singleton_iff.mp h1).trans
+          (Set.mem_singleton_iff.mp h1').symm) hxy
+  · intro T hST hpair
+    apply Set.Subset.antisymm _ hST
+    intro v hv
+    by_cases h0 : v = 0
+    · rw [h0]; exact Set.mem_insert 0 _
+    · by_cases h1 : v = 1
+      · rw [h1]; exact Set.mem_insert_of_mem 0 (Set.mem_singleton 1)
+      · have hv1 : inner ℂ v 1 = 0 :=
+          hpair v hv (1 : ℂ) (hST (Set.mem_insert_of_mem (0 : ℂ) (Set.mem_singleton (1 : ℂ)))) h1
+        rw [RCLike.inner_apply, one_mul, starRingEnd_apply, star_eq_zero] at hv1
+        exact absurd hv1 h0
+  · rintro ⟨E, hnorm, _horth, hmax, hS⟩
+    have hne : E.Nonempty := by
+      by_contra h
+      rw [Set.not_nonempty_iff_eq_empty] at h
+      have h10 := hmax 1 (by simp [h])
+      norm_num at h10
+    obtain ⟨e₀, he₀⟩ := hne
+    have he₀0 : e₀ ≠ 0 := by
+      intro h
+      have hnorm0 := hnorm e₀ he₀
+      rw [h, norm_zero] at hnorm0
+      exact absurd hnorm0 (by norm_num)
+    have h2 : (2 : ℂ) ∈ {0} ∪ {v | ∃ e ∈ E, ∃ c : ℂ, c ≠ 0 ∧ v = c • e} := by
+      apply Set.mem_union_right
+      exact ⟨e₀, he₀, 2 / e₀, div_ne_zero (by norm_num) he₀0,
+        by rw [smul_eq_mul, div_mul_cancel₀ _ he₀0]⟩
+    rw [← hS] at h2
+    simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at h2
+    rcases h2 with h | h <;> norm_num at h
+
+/-- Inversion principle for `IsSumOf` (proved via the recursor directly:
+the `cases`/`induction` tactics fail here because the indices of `IsSumOf`
+live in `hilbertOrthoSpace.V`, definitionally but not syntactically `H`). -/
+theorem isSumOf_inv {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    {l : List H} {v : H} (h : IsSumOf (hilbertOrthoSpace (H := H)) l v) :
+    (l = [] ∧ v = 0) ∨
+      ∃ x xs w, l = x :: xs ∧ v = x + w ∧
+        (hilbertOrthoSpace (H := H)).perp x w ∧
+        IsSumOf (hilbertOrthoSpace (H := H)) xs w := by
+  exact IsSumOf.rec (motive := fun l v _ =>
+      (l = [] ∧ v = (hilbertOrthoSpace (H := H)).zero) ∨
+        ∃ x xs w, l = x :: xs ∧ v = (hilbertOrthoSpace (H := H)).add x w ∧
+          (hilbertOrthoSpace (H := H)).perp x w ∧
+          IsSumOf (hilbertOrthoSpace (H := H)) xs w)
+    (Or.inl ⟨rfl, rfl⟩)
+    (fun hperp hsum _ => Or.inr ⟨_, _, _, rfl, rfl, hperp, hsum⟩) h
+
+/-- The inner product of a compatible sum is the sum of the inner
+products of the summands. -/
+theorem isSumOf_inner {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    {l : List H} {v : H} (h : IsSumOf (hilbertOrthoSpace (H := H)) l v) (y : H) :
+    inner ℂ v y = (l.map fun x => inner ℂ x y).sum := by
+  induction l generalizing v with
+  | nil =>
+    rcases isSumOf_inv h with ⟨hl, hv⟩ | ⟨x, xs, w, hl, hv, hperp, hsum⟩
+    · subst hv
+      show inner ℂ (0 : H) y = 0
+      exact inner_zero_left _
+    · have hl2 : ([] : List H) = x :: xs := hl
+      exact absurd hl2.symm (List.cons_ne_nil _ _)
+  | cons x xs ih =>
+    rcases isSumOf_inv h with ⟨hl, hv⟩ | ⟨x', xs', w, hl, hv, hperp, hsum⟩
+    · have hl2 : (x :: xs) = ([] : List H) := hl
+      exact absurd hl2 (List.cons_ne_nil _ _)
+    · have hl2 : x :: xs = x' :: xs' := hl
+      injection hl2 with hx hxs
+      subst hx
+      subst hxs
+      subst hv
+      rw [inner_add_left, ih hsum, List.map_cons, List.sum_cons]
+
+/-- The inner product of a frame expansion with a frame element: it is
+`(starRingEnd ℂ) (lam f₀) * ‖f₀‖²`, unless `lam f₀ = 0` (in which case the
+inner product is also `0`). The point is that a frame element can occur
+twice in the support only with coefficient `0` (the compatibility condition
+in `IsSumOf` forces this, via the inner product with the partial sum). -/
+theorem frame_expansion_inner {H : Type*} [NormedAddCommGroup H]
+    [InnerProductSpace ℂ H] {S : Set H}
+    (hS : IsFrame (hilbertOrthoSpace (H := H)) S)
+    {lam : H → ℂ} {f₀ : H} (hf₀ : f₀ ∈ S) (hf₀0 : f₀ ≠ 0) :
+    ∀ (supp : List H), (∀ f ∈ supp, f ∈ S) → (f₀ ∉ supp → lam f₀ = 0) →
+      ∀ {v : H}, IsSumOf (hilbertOrthoSpace (H := H))
+        (supp.map fun f => (lam f) • f) v →
+      inner ℂ v f₀ = (starRingEnd ℂ) (lam f₀) * ‖f₀‖ ^ 2 ∨
+        (lam f₀ = 0 ∧ inner ℂ v f₀ = 0) := by
+  intro supp
+  induction supp with
+  | nil =>
+    intro _ hlam v hsum
+    rcases isSumOf_inv hsum with ⟨hl, hv⟩ | ⟨x, xs, w, hl, hv, hperp, hsum'⟩
+    · subst hv
+      right
+      refine ⟨hlam (by simp), ?_⟩
+      show inner ℂ (0 : H) f₀ = 0
+      exact inner_zero_left _
+    · have hl2 : ([] : List H) = x :: xs := hl
+      exact absurd hl2.symm (List.cons_ne_nil _ _)
+  | cons f rest ih =>
+    intro hSmem hlam v hsum
+    rcases isSumOf_inv hsum with ⟨hl, hv⟩ | ⟨x, xs, w, hl, hv, hperp, hsumt⟩
+    · have hl2 : (lam f) • f :: rest.map (fun f => (lam f) • f) = ([] : List H) := hl
+      exact absurd hl2 (List.cons_ne_nil _ _)
+    · have hl2 : (lam f) • f :: rest.map (fun f => (lam f) • f) = x :: xs := hl
+      injection hl2 with hx hxs
+      subst hx
+      subst hxs
+      subst hv
+      -- `v = (lam f • f) + w`, with `(lam f • f) ⊥ w` and `w` the sum over `rest`.
+      show inner ℂ ((lam f) • f + (w : H)) f₀ =
+          (starRingEnd ℂ) (lam f₀) * ‖f₀‖ ^ 2 ∨
+        (lam f₀ = 0 ∧ inner ℂ ((lam f) • f + (w : H)) f₀ = 0)
+      rw [inner_add_left, inner_smul_left]
+      by_cases hfe : f = f₀
+      · -- The head term is the `f₀`-term.
+        subst f
+        rw [inner_self_eq_norm_sq_to_K]
+        by_cases hf0rest : f₀ ∈ rest
+        · -- `f₀` occurs in the tail too: apply the induction hypothesis to the tail.
+          have hIw := ih (fun f' hf' => hSmem f' (List.mem_cons_of_mem _ hf'))
+            (fun h => absurd hf0rest h) hsumt
+          rcases hIw with hIw | ⟨hlam0, hw0⟩
+          · -- `inner ℂ w f₀ = X`: the compatibility condition forces `lam f₀ = 0`.
+            have hp0 : inner ℂ ((lam f₀) • f₀) w = 0 := hperp
+            rw [inner_smul_left, ← inner_conj_symm, hIw, map_mul,
+              starRingEnd_self_apply, map_pow, Complex.conj_ofReal] at hp0
+            have hne2 : ((‖f₀‖ : ℂ) ^ 2) ≠ 0 :=
+              pow_ne_zero 2 (Complex.ofReal_ne_zero.mpr (norm_ne_zero_iff.mpr hf₀0))
+            have hlam0 : lam f₀ = 0 := by
+              rcases mul_eq_zero.mp hp0 with h | h
+              · rw [starRingEnd_apply] at h
+                exact star_eq_zero.mp h
+              · rcases mul_eq_zero.mp h with h' | h'
+                · exact h'
+                · exact absurd h' hne2
+            right
+            refine ⟨hlam0, ?_⟩
+            rw [hIw, hlam0]
+            simp
+          · right
+            refine ⟨hlam0, ?_⟩
+            rw [hlam0, hw0]
+            simp
+        · -- `f₀` does not occur in the tail: the tail contributes `0`.
+          have hw0 : inner ℂ w f₀ = 0 := by
+            rw [isSumOf_inner hsumt, List.map_map]
+            apply List.sum_eq_zero
+            intro x hx
+            obtain ⟨f', hf', rfl⟩ := List.mem_map.mp hx
+            show inner ℂ (lam f' • f') f₀ = 0
+            rw [inner_smul_left,
+              hS.1 f' (hSmem f' (List.mem_cons_of_mem _ hf')) f₀ hf₀
+                (fun h => hf0rest (h ▸ hf'))]
+            exact mul_zero _
+          left
+          simp [hw0]
+      · -- The head term is orthogonal to `f₀`; apply the induction hypothesis.
+        have hff : inner ℂ f f₀ = 0 :=
+          hS.1 f (hSmem f List.mem_cons_self) f₀ hf₀ hfe
+        rw [hff, mul_zero, zero_add]
+        exact ih (fun f' hf' => hSmem f' (List.mem_cons_of_mem _ hf'))
+          (fun h => hlam (fun hmem => by
+            rcases List.mem_cons.mp hmem with h' | h'
+            · exact hfe h'.symm
+            · exact h h')) hsumt
+
+/-- (O8) holds for Hilbert spaces: the coefficients of a frame expansion
+are unique. -/
+theorem hilbert_o8 {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H] :
+    SatisfiesO8 (hilbertOrthoSpace (H := H)) := by
+  intro S hS v lam mu hlam hmu f hf hf0
+  obtain ⟨suppL, hSuppL, hlam0, hsumL⟩ := hlam
+  obtain ⟨suppM, hSuppM, hmu0, hsumM⟩ := hmu
+  -- `f` is `O.V`-typed in this context, so its norm and inner products
+  -- cannot be written directly; replace it by an `H`-typed copy.
+  obtain ⟨fH, hfH⟩ : ∃ g : H, g = f := ⟨f, rfl⟩
+  rw [← hfH]
+  have hfHS : fH ∈ S := hfH.symm ▸ hf
+  have hfH0 : fH ≠ 0 := hfH.symm ▸ hf0
+  have hneI : inner ℂ fH fH ≠ 0 := inner_self_ne_zero.mpr hfH0
+  have hL := frame_expansion_inner hS hfHS hfH0 suppL
+    (fun f' hf' => (hSuppL f' hf').1) (hlam0 fH) hsumL
+  have hM := frame_expansion_inner hS hfHS hfH0 suppM
+    (fun f' hf' => (hSuppM f' hf').1) (hmu0 fH) hsumM
+  -- Turn the `‖fH‖²` factor into `inner ℂ fH fH` (the two coercions
+  -- `RCLike.ofReal` and `Complex.ofReal` agree definitionally).
+  have hN : (↑‖fH‖ : ℂ) ^ 2 = inner ℂ fH fH :=
+    (inner_self_eq_norm_sq_to_K (𝕜 := ℂ) (x := fH)).symm
+  rw [hN] at hL hM
+  rcases hL with hL | ⟨hL0, hLi⟩
+  · rcases hM with hM | ⟨hM0, hMi⟩
+    · -- Both give the formula: cancel `inner ℂ fH fH` and take conjugates.
+      have hEq : (starRingEnd ℂ) (lam fH) * inner ℂ fH fH
+          = (starRingEnd ℂ) (mu fH) * inner ℂ fH fH := by rw [← hL, ← hM]
+      have hconj := mul_right_cancel₀ hneI hEq
+      exact (starRingEnd ℂ).injective hconj
+    · -- `mu fH = 0`, so the formula for `lam` forces `lam fH = 0`.
+      have hEq : (starRingEnd ℂ) (lam fH) * inner ℂ fH fH = 0 := by
+        rw [← hL, hMi]
+      rcases mul_eq_zero.mp hEq with h | h
+      · rw [starRingEnd_apply] at h
+        rw [star_eq_zero.mp h, hM0]
+      · exact absurd h hneI
+  · rcases hM with hM | ⟨hM0, hMi⟩
+    · -- `lam fH = 0`, so the formula for `mu` forces `mu fH = 0`.
+      have hEq : (starRingEnd ℂ) (mu fH) * inner ℂ fH fH = 0 := by
+        rw [← hM, hLi]
+      rcases mul_eq_zero.mp hEq with h | h
+      · rw [starRingEnd_apply] at h
+        rw [hL0, star_eq_zero.mp h]
+      · exact absurd h hneI
+    · rw [hL0, hM0]
+
+/-- Inner product with a list sum, as a sum of inner products. -/
+theorem inner_list_sum {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    (x : H) (l : List H) :
+    inner ℂ x l.sum = (l.map fun y => inner ℂ x y).sum := by
+  induction l with
+  | nil => simp
+  | cons y ys ih =>
+    rw [List.sum_cons, inner_add_right, ih, List.map_cons, List.sum_cons]
+
+/-- A pairwise-orthogonal list indexed by a nodup list is a compatible
+sum of itself. -/
+theorem isSumOf_map {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    {ι : Type*} (l : List ι) (f : ι → H) :
+    l.Nodup → (∀ i ∈ l, ∀ j ∈ l, i ≠ j → inner ℂ (f i) (f j) = 0) →
+    IsSumOf (hilbertOrthoSpace (H := H)) (l.map f) ((l.map f).sum) := by
+  induction l with
+  | nil => intro _ _; exact IsSumOf.nil
+  | cons x xs ih =>
+    intro hnodup hpair
+    rw [List.nodup_cons] at hnodup
+    obtain ⟨hx, hxs⟩ := hnodup
+    have hperp : (hilbertOrthoSpace (H := H)).perp (f x) ((xs.map f).sum) := by
+      show inner ℂ (f x) ((xs.map f).sum) = 0
+      rw [inner_list_sum, List.map_map]
+      apply List.sum_eq_zero
+      intro y hy
+      obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hy
+      show inner ℂ (f x) (f j) = 0
+      exact hpair x List.mem_cons_self j (List.mem_cons_of_mem _ hj)
+        (fun h => hx (h.symm ▸ hj))
+    exact IsSumOf.cons hperp (ih hxs (fun i hi j hj hne =>
+      hpair i (List.mem_cons_of_mem _ hi) j (List.mem_cons_of_mem _ hj) hne))
+
+/-- (O7) holds in finite dimensions: the Fourier expansion gives a
+finite frame expansion. -/
+theorem hilbert_o7_fin {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    [CompleteSpace H] (hfin : FiniteDimensional ℂ H) :
+    SatisfiesO7 (hilbertOrthoSpace (H := H)) := by
+  classical
+  intro S hS v
+  -- `S` is `O.V`-typed; replace it by a `Set H` copy.
+  obtain ⟨SH, hSH⟩ : ∃ T : Set H, T = S := ⟨S, rfl⟩
+  rw [← hSH] at hS ⊢
+  obtain ⟨E, hnorm, horth, hmax, c, hc, hSeq⟩ := (hilbert_frames SH).mp hS
+  -- The maximal orthonormal set, as an orthonormal family.
+  have hon : Orthonormal ℂ (Subtype.val : ↥E → H) := by
+    rw [orthonormal_iff_ite]
+    intro i j
+    by_cases hij : i = j
+    · subst hij
+      rw [if_pos rfl, inner_self_eq_norm_sq_to_K, hnorm i i.2]
+      simp
+    · rw [if_neg hij]
+      exact horth _ i.2 _ j.2 (fun h => hij (Subtype.ext h))
+  have hli : LinearIndependent ℂ (Subtype.val : ↥E → H) := hon.linearIndependent
+  have hEfin : E.Finite := hli.setFinite
+  letI : Fintype ↥E := hEfin.fintype
+  -- The span of `E` has trivial orthogonal complement, by maximality.
+  have hsp : (Submodule.span ℂ (Set.range (Subtype.val : ↥E → H)))ᗮ = ⊥ := by
+    rw [Submodule.eq_bot_iff]
+    intro x hx
+    rw [Submodule.mem_orthogonal] at hx
+    apply hmax
+    intro e he
+    have heS : (e : H) ∈ Submodule.span ℂ (Set.range (Subtype.val : ↥E → H)) :=
+      Submodule.subset_span ⟨⟨e, he⟩, rfl⟩
+    have h1 : inner ℂ (e : H) x = 0 := hx _ heS
+    rw [← inner_conj_symm, h1]
+    exact map_zero _
+  let b : OrthonormalBasis ↥E ℂ H := OrthonormalBasis.mkOfOrthogonalEqBot hon hsp
+  have hb : ∀ i : ↥E, b i = (i : H) :=
+    fun i => congrFun (OrthonormalBasis.coe_of_orthogonal_eq_bot_mk hon hsp) i
+  -- The Fourier expansion of `v`.
+  have hfourier : ∑ e : ↥E, (b.repr v).ofLp e • (e : H) = v := by
+    have h := b.sum_repr v
+    simp only [hb] at h
+    exact h
+  -- The frame elements are injective in the index.
+  have ginj : Function.Injective (fun e : ↥E => (c e) • (e : H)) := by
+    intro e₁ e₂ h
+    by_contra hne
+    have hne12 : (e₁ : H) ≠ (e₂ : H) := fun hh => hne (Subtype.ext hh)
+    have h12 : inner ℂ (e₁ : H) (e₂ : H) = 0 := horth _ e₁.2 _ e₂.2 hne12
+    have h11 : inner ℂ (e₁ : H) (e₁ : H) = 1 := by
+      rw [inner_self_eq_norm_sq_to_K, hnorm _ e₁.2]
+      simp
+    have hA : inner ℂ (e₁ : H) ((c e₁) • (e₁ : H)) = c e₁ := by
+      rw [inner_smul_right, h11, mul_one]
+    have hB : inner ℂ (e₁ : H) ((c e₂) • (e₂ : H)) = 0 := by
+      rw [inner_smul_right, h12, mul_zero]
+    have h' : (c e₁) • (e₁ : H) = (c e₂) • (e₂ : H) := h
+    have hce : c e₁ = 0 := by rw [← hA, h', hB]
+    exact hc e₁ hce
+  -- The finite support, the frame elements, and the coefficients.
+  set F : Finset ↥E := Finset.univ.filter (fun e => (b.repr v).ofLp e ≠ 0) with hF
+  set g : ↥E → H := fun e => (c e) • (e : H) with hg
+  set supp : List H := F.toList.map g with hsupp
+  set lam : H → ℂ := fun f =>
+    if h : ∃ e, f = g e then (b.repr v).ofLp (Classical.choose h) / c (Classical.choose h)
+    else 0 with hlam
+  -- (P1) The coefficient of a support element.
+  have hP1 : ∀ e : ↥E, (b.repr v).ofLp e ≠ 0 → lam (g e) = (b.repr v).ofLp e / c e := by
+    intro e he
+    have hspec := Classical.choose_spec (show ∃ e', g e = g e' from ⟨e, rfl⟩)
+    have hce : Classical.choose (show ∃ e', g e = g e' from ⟨e, rfl⟩) = e :=
+      ginj hspec.symm
+    show (if h : ∃ e', g e = g e' then
+        (b.repr v).ofLp (Classical.choose h) / c (Classical.choose h) else 0)
+        = (b.repr v).ofLp e / c e
+    rw [dif_pos ⟨e, rfl⟩, hce]
+  -- (P2) The coefficients vanish off the support.
+  have hP2 : ∀ f, f ∉ supp → lam f = 0 := by
+    intro f hf
+    by_cases hex : ∃ e, f = g e
+    · obtain ⟨e', he'⟩ := hex
+      by_cases hae : (b.repr v).ofLp e' ≠ 0
+      · exfalso
+        apply hf
+        rw [hsupp, he']
+        exact List.mem_map.mpr ⟨e',
+          Finset.mem_toList.mpr (Finset.mem_filter.mpr ⟨Finset.mem_univ e', hae⟩),
+          rfl⟩
+      · have hce' : Classical.choose (show ∃ e, f = g e from ⟨e', he'⟩) = e' :=
+          ginj ((Classical.choose_spec
+            (show ∃ e, f = g e from ⟨e', he'⟩)).symm.trans he')
+        show (if h : ∃ e, f = g e then
+            (b.repr v).ofLp (Classical.choose h) / c (Classical.choose h) else 0) = 0
+        rw [dif_pos ⟨e', he'⟩, hce', not_not.mp hae, zero_div]
+    · show (if h : ∃ e, f = g e then
+          (b.repr v).ofLp (Classical.choose h) / c (Classical.choose h) else 0) = 0
+      rw [dif_neg hex]
+  -- (P3) The support elements lie in the frame and are nonzero.
+  have hP3 : ∀ f ∈ supp, f ∈ SH ∧ f ≠ (hilbertOrthoSpace (H := H)).zero := by
+    intro f hf
+    rw [hsupp] at hf
+    obtain ⟨e, heF, rfl⟩ := List.mem_map.mp hf
+    have heF' : e ∈ F := Finset.mem_toList.mp heF
+    have hae : (b.repr v).ofLp e ≠ 0 := (Finset.mem_filter.mp heF').2
+    constructor
+    · rw [hSeq]
+      right
+      exact Set.mem_image_of_mem _ (Set.mem_univ e)
+    · intro h0
+      have hne : (e : H) ≠ 0 := by
+        intro h0'
+        have hnorm0 : ‖(e : H)‖ = 0 := by rw [h0']; exact norm_zero
+        rw [hnorm e e.2] at hnorm0
+        exact one_ne_zero hnorm0
+      exact hc e (smul_eq_zero.mp h0 |>.resolve_right hne)
+  -- The sum over the support is `v`.
+  have hsumF : (F.toList.map (fun e => (b.repr v).ofLp e • (e : H))).sum = v := by
+    rw [Finset.sum_map_toList, hF, Finset.sum_filter]
+    exact (Finset.sum_congr rfl (fun e _ => by
+      by_cases he : (b.repr v).ofLp e ≠ 0
+      · rw [if_pos he]
+      · rw [if_neg he, not_not.mp he, zero_smul])).trans hfourier
+  -- The expansion sum.
+  refine ⟨lam, supp, hP3, hP2, ?_⟩
+  rw [hsupp]
+  have hmap : (F.toList.map g).map
+      (fun f : (hilbertOrthoSpace (H := H)).V =>
+        (hilbertOrthoSpace (H := H)).smul (lam f) f)
+      = F.toList.map (fun e => (b.repr v).ofLp e • (e : H)) := by
+    have hcomp : ∀ e ∈ F.toList,
+        ((fun f : (hilbertOrthoSpace (H := H)).V =>
+          (hilbertOrthoSpace (H := H)).smul (lam f) f) ∘ g) e
+          = (b.repr v).ofLp e • (e : H) := by
+      intro e he
+      have heF : e ∈ F := Finset.mem_toList.mp he
+      have hae : (b.repr v).ofLp e ≠ 0 := (Finset.mem_filter.mp heF).2
+      show (hilbertOrthoSpace (H := H)).smul (lam (g e)) (g e)
+          = (b.repr v).ofLp e • (e : H)
+      rw [hP1 e hae]
+      show ((b.repr v).ofLp e / c e) • ((c e) • (e : H))
+          = (b.repr v).ofLp e • (e : H)
+      rw [smul_smul, div_mul_cancel₀ _ (hc e)]
+    exact List.map_map.trans (List.map_eq_map_iff.mpr hcomp)
+  rw [hmap]
+  have hIs := isSumOf_map F.toList (fun e => (b.repr v).ofLp e • (e : H))
+    (Finset.nodup_toList F) (by
+      intro e₁ _ e₂ _ hne
+      rw [inner_smul_left, inner_smul_right]
+      have h12 : inner ℂ (e₁ : H) (e₂ : H) = 0 :=
+        horth _ e₁.2 _ e₂.2 (fun hh => hne (Subtype.ext hh))
+      rw [h12, mul_zero, mul_zero])
+  rwa [hsumF] at hIs
+
+/-- A maximal orthonormal set in an infinite-dimensional Hilbert space is
+infinite: otherwise it would give a finite orthonormal basis, forcing the
+space to be finite-dimensional. -/
+theorem hilbert_E_infinite {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    [CompleteSpace H] (hinf : ¬ FiniteDimensional ℂ H)
+    {E : Set H} (hnorm : ∀ e ∈ E, ‖e‖ = 1)
+    (horth : ∀ e₁ ∈ E, ∀ e₂ ∈ E, e₁ ≠ e₂ → inner ℂ e₁ e₂ = 0)
+    (hsp : (Submodule.span ℂ (Set.range (Subtype.val : ↥E → H)))ᗮ = ⊥) :
+    E.Infinite := by
+  classical
+  by_contra hfin
+  rw [Set.not_infinite] at hfin
+  apply hinf
+  have hon : Orthonormal ℂ (Subtype.val : ↥E → H) := by
+    rw [orthonormal_iff_ite]
+    intro i j
+    by_cases hij : i = j
+    · subst hij
+      rw [ite_eq_left rfl, inner_self_eq_norm_sq_to_K, hnorm i i.2]
+      simp
+    · rw [ite_eq_right hij]
+      exact horth _ i.2 _ j.2 (fun h => hij (Subtype.ext h))
+  letI : Fintype ↥E := hfin.fintype
+  let b : OrthonormalBasis ↥E ℂ H := OrthonormalBasis.mkOfOrthogonalEqBot hon hsp
+  haveI : Module.Finite ℂ (PiLp 2 fun _ : ↥E => ℂ) := inferInstance
+  exact Module.Finite.of_injective b.repr.toLinearMap b.repr.injective
+
+/-- (O7) fails in infinite dimensions: with `E` a maximal orthonormal set
+(which is infinite), the vector `∑' n, (1/2)ⁿ • eₙ` has infinite support,
+so it admits no finite frame expansion. -/
+theorem hilbert_o7_inf {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    [CompleteSpace H] (hinf : ¬ FiniteDimensional ℂ H) :
+    ¬ SatisfiesO7 (hilbertOrthoSpace (H := H)) := by
+  classical
+  intro hO7
+  -- A maximal orthonormal set, and the frame built from it.
+  obtain ⟨E, hnorm, horth, hsp⟩ : ∃ E : Set H, (∀ e ∈ E, ‖e‖ = 1) ∧
+      (∀ e₁ ∈ E, ∀ e₂ ∈ E, e₁ ≠ e₂ → inner ℂ e₁ e₂ = 0) ∧
+      (Submodule.span ℂ (Set.range (Subtype.val : ↥E → H)))ᗮ = ⊥ := by
+    obtain ⟨E, -, horthE, hmaxE⟩ :=
+      exists_maximal_orthonormal (s := (∅ : Set H)) (orthonormal_empty ℂ H)
+    refine ⟨E, fun e he => horthE.1 ⟨e, he⟩,
+      fun e₁ he₁ e₂ he₂ hne =>
+        horthE.2 (i := ⟨e₁, he₁⟩) (j := ⟨e₂, he₂⟩)
+          (fun h => hne (congrArg Subtype.val h)), ?_⟩
+    rw [Subtype.range_coe]
+    exact (maximal_orthonormal_iff_orthogonalComplement_eq_bot horthE).mp hmaxE
+  -- Maximality in the `u ⊥ E → u = 0` form (needed by `hilbert_frames`).
+  have hmax : ∀ u : H, (∀ e ∈ E, inner ℂ u e = 0) → u = 0 := by
+    intro u hu
+    have huorth : u ∈ (Submodule.span ℂ (Set.range (Subtype.val : ↥E → H)))ᗮ := by
+      rw [Submodule.mem_orthogonal]
+      intro y hy
+      have hsub : Submodule.span ℂ (Set.range (Subtype.val : ↥E → H))
+          ≤ LinearMap.ker (innerSLFlip ℂ u).toLinearMap := by
+        rw [Submodule.span_le]
+        rintro y ⟨e, he, rfl⟩
+        show inner ℂ (e : H) u = 0
+        rw [← inner_conj_symm, hu ↑e e.2, map_zero]
+      exact hsub hy
+    rw [hsp] at huorth
+    exact huorth
+  -- The frame: `0` together with the orthonormal set itself (all scalars `1`).
+  set S : Set H := {0} ∪ (fun e : ↥E => (1 : ℂ) • (e : H)) '' Set.univ with hSdef
+  have hS : IsFrame (hilbertOrthoSpace (H := H)) S :=
+    (hilbert_frames S).mpr ⟨E, hnorm, horth, hmax, (fun _ => 1), fun _ => one_ne_zero,
+      hSdef⟩
+  -- `E` is infinite.
+  have hEinf : E.Infinite := hilbert_E_infinite hinf hnorm horth hsp
+  -- An injective sequence in `E`, and the vector of infinite support.
+  set u : ℕ → H := fun n => ((Set.Infinite.natEmbedding E hEinf n : ↥E) : H) with hu_def
+  have hu_inj : Function.Injective u := by
+    intro a b hab
+    simp only [hu_def] at hab
+    exact (Set.Infinite.natEmbedding E hEinf).injective (Subtype.ext hab)
+  have hu_mem : ∀ n, u n ∈ E := fun n => (Set.Infinite.natEmbedding E hEinf n).2
+  have hu_norm : ∀ n, ‖u n‖ = 1 := fun n => hnorm _ (hu_mem n)
+  have hu_orth : ∀ m n, m ≠ n → inner ℂ (u m) (u n) = 0 :=
+    fun m n hmn => horth _ (hu_mem m) _ (hu_mem n) (fun h => hmn (hu_inj h))
+  set w : ℕ → ℂ := fun n => ((1 / 2 : ℝ) : ℂ) ^ n with hw_def
+  have hw_ne : ∀ n, w n ≠ 0 := by
+    intro n
+    show ((1 / 2 : ℝ) : ℂ) ^ n ≠ 0
+    exact pow_ne_zero n (Complex.ofReal_ne_zero.mpr (by norm_num))
+  have hsum : Summable (fun n => w n • u n) := by
+    refine Summable.of_norm_bounded (g := fun n => (1 / 2 : ℝ) ^ n) ?_ ?_
+    · exact summable_geometric_of_lt_one (by norm_num) (by norm_num)
+    · intro n
+      have hnormw : ‖w n‖ = (1 / 2 : ℝ) ^ n := by
+        show ‖((1 / 2 : ℝ) : ℂ) ^ n‖ = (1 / 2 : ℝ) ^ n
+        rw [norm_pow, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (by norm_num)]
+      rw [norm_smul, hu_norm n, mul_one]
+      exact le_of_eq hnormw
+  set v : H := ∑' n, w n • u n with hv_def
+  have htsum : HasSum (fun n => w n • u n) v := hsum.hasSum
+  -- The inner products of `v` with the `u k` are the nonzero coefficients.
+  have hval : ∀ k, inner ℂ v (u k) = w k := by
+    intro k
+    have hinner : HasSum (fun n => inner ℂ (w n • u n) (u k)) (inner ℂ v (u k)) := by
+      have h := (innerSLFlip ℂ (u k)).hasSum htsum
+      simpa only [innerSLFlip_apply_apply] using h
+    rw [← hinner.tsum_eq]
+    rw [tsum_eq_single k]
+    · rw [inner_smul_left, inner_self_eq_norm_sq_to_K, hu_norm k]
+      have hwconj : (starRingEnd ℂ) (w k) = w k := by
+        show (starRingEnd ℂ) (((1 / 2 : ℝ) : ℂ) ^ k) = ((1 / 2 : ℝ) : ℂ) ^ k
+        rw [map_pow, Complex.conj_ofReal]
+      rw [hwconj]
+      simp
+    · intro n hn
+      rw [inner_smul_left, hu_orth n k hn, mul_zero]
+  -- The putative finite expansion of `v`.
+  obtain ⟨lam, supp, hSupp, -, hIs⟩ := hO7 S hS v
+  -- The frame map is injective.
+  have ginj : Function.Injective (fun e : ↥E => (1 : ℂ) • (e : H)) := by
+    intro e₁ e₂ h
+    simp only [one_smul] at h
+    exact Subtype.ext h
+  -- The indices `k` whose `u k` could appear in the support: a finite set.
+  have hKfin : ({k : ℕ | ∃ f ∈ supp, ∃ e : ↥E,
+      f = (1 : ℂ) • (e : H) ∧ u k = (e : H)} : Set ℕ).Finite := by
+    have hsub : {k : ℕ | ∃ f ∈ supp, ∃ e : ↥E,
+        f = (1 : ℂ) • (e : H) ∧ u k = (e : H)} ⊆
+        ⋃ f ∈ ({x | x ∈ supp} : Set (hilbertOrthoSpace (H := H)).V),
+          {k : ℕ | ∃ e : ↥E, f = (1 : ℂ) • (e : H) ∧ u k = (e : H)} := by
+      intro k hk
+      obtain ⟨f, hf, e, hfe, hku⟩ := hk
+      exact Set.mem_biUnion
+        (show f ∈ ({x | x ∈ supp} : Set (hilbertOrthoSpace (H := H)).V) from hf)
+        ⟨e, hfe, hku⟩
+    apply Set.Finite.subset _ hsub
+    apply Set.Finite.biUnion (List.finite_toSet supp)
+    intro f hf
+    apply Set.Subsingleton.finite
+    intro k₁ hk₁ k₂ hk₂
+    obtain ⟨e₁, hfe₁, hku₁⟩ := hk₁
+    obtain ⟨e₂, hfe₂, hku₂⟩ := hk₂
+    have he : e₁ = e₂ := ginj (hfe₁.symm.trans hfe₂)
+    rw [← he] at hku₂
+    exact hu_inj (hku₁.trans hku₂.symm)
+  -- Pick an index outside the support; its inner product must vanish and not.
+  obtain ⟨k, hkK⟩ := Set.Finite.exists_notMem hKfin
+  have hf0 : ∀ f : H, f ∈ supp → inner ℂ f (u k) = 0 := by
+    intro f hf
+    have hfS := (hSupp f hf).1
+    rw [hSdef] at hfS
+    rcases (Set.mem_union _ _ _).mp hfS with hf0 | hfim
+    · have hf0' : f = 0 := hf0
+      rw [hf0', inner_zero_left]
+    · obtain ⟨e, -, hfe⟩ := (Set.mem_image _ _ _).mp hfim
+      rw [← hfe]
+      show inner ℂ ((1 : ℂ) • (e : H)) (u k) = 0
+      rw [one_smul]
+      apply horth _ e.2 _ (hu_mem k)
+      intro hEq
+      exact hkK ⟨f, hf, e, hfe.symm, hEq.symm⟩
+  have hvan : inner ℂ v (u k) = 0 := by
+    have h1 := isSumOf_inner hIs (u k)
+    rw [h1]
+    apply List.sum_eq_zero
+    intro y hy
+    obtain ⟨x, hx, hxy⟩ := List.mem_map.mp hy
+    obtain ⟨f, hf, hfx⟩ := List.mem_map.mp hx
+    obtain ⟨fH, hfH⟩ : ∃ g : H, g = f := ⟨f, rfl⟩
+    rw [← hxy, ← hfx, ← hfH]
+    show inner ℂ (lam fH • fH) (u k) = 0
+    rw [inner_smul_left, hf0 fH (hfH.symm ▸ hf), mul_zero]
+  rw [hval k] at hvan
+  exact hw_ne k hvan
 
 /-- Proposition 3.3 of the source note: (O7) holds in finite
 dimensions and fails in infinite dimensions (for finite sums);
@@ -260,8 +1027,8 @@ theorem hilbert_o7_o8 {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ 
     SatisfiesO8 (hilbertOrthoSpace (H := H)) ∧
       (FiniteDimensional ℂ H → SatisfiesO7 (hilbertOrthoSpace (H := H))) ∧
       (¬ FiniteDimensional ℂ H →
-        ¬ SatisfiesO7 (hilbertOrthoSpace (H := H))) := by
-  sorry -- TODO (step 2): (O8) by inner product with a frame element; (O7) finite case by the Fourier expansion, infinite case by a vector of infinite support (e.g. `∑ 2⁻ⁿ eₙ`).
+        ¬ SatisfiesO7 (hilbertOrthoSpace (H := H))) :=
+  ⟨hilbert_o8, hilbert_o7_fin, hilbert_o7_inf⟩
 
 /-- The bilinear form B(x,y) = x₁y₁ - a·x₂y₂ on (ZMod q)². -/
 def bilinB {q : ℕ} (a : ZMod q) (x y : ZMod q × ZMod q) : ZMod q :=
