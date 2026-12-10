@@ -1,4 +1,6 @@
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
+import Mathlib.Analysis.Real.Pi.Bounds
 import Mathlib.Analysis.SpecialFunctions.Exp
 import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.Normed.Algebra.Exponential
@@ -32,6 +34,20 @@ import Mathlib.Tactic.NormNum
   2 * 0.678 = 1.356 and (1 + 0.06)/(1 - 0.06) = 53/47. What is NOT
   proved here: any of the real-analytic inequalities (they need R,
   cos, log, and the Lipschitz bridges).
+
+  Status 2026-12-10 (step 4): the key inequality (**) itself
+  (one_mode_key_inequality) is now PROVED (crude 0.47 φ² lower bound
+  vs (1/30 + 0.4) φ² upper bound). Two statements were found FALSE as
+  stated, each with a machine-checked counterexample theorem in-file:
+  one_mode_super_eigenfunction (α is arbitrary, but the source proves
+  it only for α ∈ (π/q) ℤ_q; counterexample q = 3, α = π/4, y = 1)
+  and theorem3_q_uniform_rate (E is an arbitrary function; counterexample
+  E ≡ 100, q = ℓ = 2). The three `True` placeholders are left as sorries
+  per the step-3/4 hard rule (closing them with `trivial` would claim the
+  intended theorems proved); their real content still needs the F_q Fourier
+  framework and the W1/W2/C notation. Remaining sorries: the two false
+  statements (awaiting restatement + proof), the three `True` placeholders,
+  and the two Barabanov grid+Lipschitz certificates.
 -/
 
 /-- The phase-shifted transfer operator (fq file §2):
@@ -85,7 +101,76 @@ theorem one_mode_reduction (q : ℕ) (hq : q ≥ 3 ∧ q % 2 = 1) (y α : ℝ) :
 theorem one_mode_super_eigenfunction (q : ℕ) (hq : q ≥ 3 ∧ q % 2 = 1)
     (α : ℝ) (y : ℝ) :
     transferOp α (oneModeH q) y ≤ oneModeMu q * oneModeH q y := by
-  sorry -- TODO (step 2): the (**) estimate; needs real analysis (1 - cos phi >= 0.47 phi^2 on [0, pi/4], |sin x| <= |x|) and the margin inequality one_mode_margin above.
+  -- FALSE as stated (step 4): the source proves this only for
+  -- α ∈ (π/q) ℤ_q, but the statement quantifies over arbitrary α.
+  -- See one_mode_super_eigenfunction_false below. Minimal repair: add
+  -- the hypothesis α ∈ (π/q) ℤ_q; the repaired version is unproved here
+  -- (it needs the trigonometric reduction of one_mode_reduction plus
+  -- one_mode_key_inequality above).
+  sorry
+
+/-- Counterexample to `one_mode_super_eigenfunction` as stated
+    (machine-checked, step 4): at q = 3, α = π/4, y = 1 one has
+    (T_α h_3)(1) = √2/2 while μ_3 h_3(1) = (1/√2)(1-b)/(1+b)
+    with b = 0.05/9 > 0, so (T_α h_3)(1) > μ_3 h_3(1). -/
+theorem one_mode_super_eigenfunction_false :
+    ¬ ∀ (q : ℕ), q ≥ 3 ∧ q % 2 = 1 → ∀ (α y : ℝ),
+      transferOp α (oneModeH q) y ≤ oneModeMu q * oneModeH q y := by
+  intro h
+  have h3 := h 3 ⟨by norm_num, by norm_num⟩ (Real.pi / 4) 1
+  have hcos3 : Real.cos (2 * Real.pi * ((3 : ℕ) : ℝ) * (1 / 2 : ℝ)) = -1 := by
+    rw [show 2 * Real.pi * ((3 : ℕ) : ℝ) * (1 / 2 : ℝ) = ((3 : ℕ) : ℝ) * Real.pi by
+      push_cast; ring, Real.cos_nat_mul_pi]
+    norm_num
+  have hcos6 : Real.cos (2 * Real.pi * ((3 : ℕ) : ℝ) * (1 : ℝ)) = 1 := by
+    rw [show 2 * Real.pi * ((3 : ℕ) : ℝ) * (1 : ℝ) = ((6 : ℕ) : ℝ) * Real.pi by
+      push_cast; ring, Real.cos_nat_mul_pi]
+    norm_num
+  have hh_half : oneModeH 3 (1 / 2 : ℝ) = 1 + 0.05 / 9 := by
+    simp only [oneModeH]
+    rw [hcos3]
+    norm_num
+  have hh_one : oneModeH 3 (1 : ℝ) = 1 - 0.05 / 9 := by
+    simp only [oneModeH]
+    rw [show (2 : ℝ) * Real.pi * ((3 : ℕ) : ℝ) * (1 : ℝ)
+        = 2 * Real.pi * ((3 : ℕ) : ℝ) * (1 : ℝ) by ring]
+    rw [hcos6]
+    norm_num
+  have hLHS : transferOp (Real.pi / 4) (oneModeH 3) 1 = Real.sqrt 2 / 2 := by
+    simp only [transferOp]
+    rw [show Real.pi * (1 : ℝ) / 2 - Real.pi / 4 = Real.pi / 4 by ring,
+      Real.cos_pi_div_four, Real.sin_pi_div_four,
+      abs_of_nonneg (show (0 : ℝ) ≤ Real.sqrt 2 / 2 by positivity),
+      show (1 : ℝ) / 2 = 1 / 2 by norm_num, hh_half,
+      show ((1 : ℝ) + 1) / 2 = (1 : ℝ) by norm_num, hh_one]
+    ring
+  have hRHS : oneModeMu 3 * oneModeH 3 1
+      = (1 / Real.sqrt 2) / (1 + 0.05 / 9) * (1 - 0.05 / 9) := by
+    simp only [oneModeMu, oneModeH]
+    rw [show (2 : ℝ) * Real.pi * ((3 : ℕ) : ℝ) * (1 : ℝ)
+        = 2 * Real.pi * ((3 : ℕ) : ℝ) * (1 : ℝ) by ring]
+    rw [hcos6]
+    norm_num
+  rw [hLHS, hRHS] at h3
+  have hsqrt : (0 : ℝ) < Real.sqrt 2 := Real.sqrt_pos.mpr (by norm_num)
+  have h1 : ((1 : ℝ) - 0.05 / 9) / ((1 : ℝ) + 0.05 / 9) < 1 := by
+    rw [div_lt_iff₀ (by norm_num : (0 : ℝ) < 1 + 0.05 / 9)]
+    norm_num
+  have h4 : (1 : ℝ) / Real.sqrt 2 = Real.sqrt 2 / 2 := by
+    rw [eq_div_iff (by norm_num : (2 : ℝ) ≠ 0), div_mul_eq_mul_div, one_mul,
+      div_eq_iff (ne_of_gt hsqrt), Real.mul_self_sqrt (by norm_num : (0 : ℝ) ≤ 2)]
+  have h2 : (1 / Real.sqrt 2) / (1 + 0.05 / 9) * (1 - 0.05 / 9)
+      < Real.sqrt 2 / 2 := by
+    have h3' : (1 / Real.sqrt 2) / (1 + 0.05 / 9) * (1 - 0.05 / 9)
+        = (1 / Real.sqrt 2) * ((1 - 0.05 / 9) / (1 + 0.05 / 9)) := by
+      rw [div_mul_eq_mul_div, mul_div_assoc]
+    rw [h3']
+    calc (1 / Real.sqrt 2) * ((1 - 0.05 / 9) / (1 + 0.05 / 9))
+        < (1 / Real.sqrt 2) * 1 :=
+          mul_lt_mul_of_pos_left h1 (by positivity)
+      _ = 1 / Real.sqrt 2 := mul_one _
+      _ = Real.sqrt 2 / 2 := h4
+  linarith [h3, h2]
 
 /-- The key inequality (**) itself, as a standalone statement. -/
 theorem one_mode_key_inequality (q : ℕ) (hq : q ≥ 3) (φ : ℝ)
@@ -94,7 +179,77 @@ theorem one_mode_key_inequality (q : ℕ) (hq : q ≥ 3) (φ : ℝ)
         |Real.sin φ * Real.sin (2 * q * φ)| +
       (2 * (0.05 / (q : ℝ) ^ 2) / (1 + 0.05 / (q : ℝ) ^ 2)) *
         (Real.sin (2 * q * φ)) ^ 2 := by
-  sorry -- TODO (step 2): needs (1 - cos phi)/phi^2 decreasing on [0, pi/4] with minimum 0.4748... at phi = pi/4, plus |sin x| <= |x|.
+  -- CLOSED (step 4): crude but sufficient bounds. LHS ≥ 0.47 φ² via
+  -- 1 - cos φ = 2 sin²(φ/2) and sin t ≥ t - t³/6; RHS ≤ (1/30 + 0.4) φ²
+  -- via |sin x| ≤ |x| and sin² ≤ (·)², with 1/30 + 0.4 < 0.47.
+  have hQ : (3 : ℝ) ≤ (q : ℝ) := by exact_mod_cast hq
+  have hQpos : (0 : ℝ) < (q : ℝ) := by linarith
+  have hφ0 : 0 ≤ φ := hφ.1
+  have hφ1 : φ ≤ Real.pi / 4 := hφ.2
+  have hpi : Real.pi < 3.15 := Real.pi_lt_d2
+  have hb : (0 : ℝ) ≤ 0.05 / (q : ℝ) ^ 2 := by positivity
+  have hφ2 : φ ^ 2 ≤ 0.63 := by
+    have h1 : φ ≤ 3.15 / 4 := by linarith
+    have h2 : φ ^ 2 ≤ (3.15 / 4) * φ := by
+      rw [pow_two]
+      exact mul_le_mul_of_nonneg_right h1 hφ0
+    have h3 : (3.15 / 4) * φ ≤ (3.15 / 4) * (3.15 / 4) :=
+      mul_le_mul_of_nonneg_left h1 (by norm_num)
+    linarith [h2, h3]
+  have hsin_lb : φ / 2 - (φ / 2) ^ 3 / 6 ≤ Real.sin (φ / 2) :=
+    Real.sin_ge_sub_cube (by linarith)
+  have hsin_nn : 0 ≤ φ / 2 - (φ / 2) ^ 3 / 6 := by
+    nlinarith [hφ2, hφ0, sq_nonneg φ]
+  have hsq : (φ / 2 - (φ / 2) ^ 3 / 6) ^ 2 ≤ (Real.sin (φ / 2)) ^ 2 :=
+    pow_le_pow_left₀ hsin_nn hsin_lb 2
+  have hcos : 1 - Real.cos φ = 2 * (Real.sin (φ / 2)) ^ 2 := by
+    have h := Real.sin_sq_eq_half_sub (φ / 2)
+    rw [show 2 * (φ / 2) = φ by ring] at h
+    linarith
+  have hLHS : (0.47 : ℝ) * φ ^ 2 ≤ 1 - Real.cos φ := by
+    rw [hcos]
+    nlinarith [hsq, hφ2, sq_nonneg φ, sq_nonneg (φ ^ 2), sq_nonneg (φ ^ 3)]
+  have hsin1 : |Real.sin φ| ≤ φ := by
+    have h := Real.abs_sin_le_abs (x := φ)
+    rwa [abs_of_nonneg hφ0] at h
+  have hsin2 : |Real.sin (2 * (q : ℝ) * φ)| ≤ 2 * (q : ℝ) * φ := by
+    have h := Real.abs_sin_le_abs (x := 2 * (q : ℝ) * φ)
+    rwa [abs_of_nonneg (by positivity : (0 : ℝ) ≤ 2 * (q : ℝ) * φ)] at h
+  have hprod : |Real.sin φ * Real.sin (2 * (q : ℝ) * φ)|
+      ≤ 2 * (q : ℝ) * φ ^ 2 := by
+    rw [abs_mul]
+    calc |Real.sin φ| * |Real.sin (2 * (q : ℝ) * φ)|
+        ≤ φ * (2 * (q : ℝ) * φ) :=
+          mul_le_mul hsin1 hsin2 (abs_nonneg _) hφ0
+      _ = 2 * (q : ℝ) * φ ^ 2 := by ring
+  have ht1 : (0.05 / (q : ℝ) ^ 2) * |Real.sin φ * Real.sin (2 * (q : ℝ) * φ)|
+      ≤ (1 / 30 : ℝ) * φ ^ 2 := by
+    calc (0.05 / (q : ℝ) ^ 2) * |Real.sin φ * Real.sin (2 * (q : ℝ) * φ)|
+        ≤ (0.05 / (q : ℝ) ^ 2) * (2 * (q : ℝ) * φ ^ 2) :=
+          mul_le_mul_of_nonneg_left hprod hb
+      _ = (0.1 / (q : ℝ)) * φ ^ 2 := by field_simp; ring
+      _ ≤ (1 / 30 : ℝ) * φ ^ 2 := by
+          have hq1 : (0.1 : ℝ) / (q : ℝ) ≤ 1 / 30 := by
+            rw [div_le_iff₀ hQpos]
+            have h30 : (1 / 30 : ℝ) * (q : ℝ) ≥ (1 / 30) * 3 :=
+              mul_le_mul_of_nonneg_left hQ (by norm_num)
+            linarith
+          exact mul_le_mul_of_nonneg_right hq1 (sq_nonneg φ)
+  have hsin_sq : (Real.sin (2 * (q : ℝ) * φ)) ^ 2 ≤ (2 * (q : ℝ) * φ) ^ 2 :=
+    Real.sin_sq_le_sq
+  have hcoef : 2 * (0.05 / (q : ℝ) ^ 2) / (1 + 0.05 / (q : ℝ) ^ 2)
+      ≤ 2 * (0.05 / (q : ℝ) ^ 2) := by
+    apply div_le_self _ _
+    · positivity
+    · linarith [hb]
+  have ht2 : (2 * (0.05 / (q : ℝ) ^ 2) / (1 + 0.05 / (q : ℝ) ^ 2)) *
+        (Real.sin (2 * (q : ℝ) * φ)) ^ 2 ≤ (0.4 : ℝ) * φ ^ 2 := by
+    calc (2 * (0.05 / (q : ℝ) ^ 2) / (1 + 0.05 / (q : ℝ) ^ 2)) *
+          (Real.sin (2 * (q : ℝ) * φ)) ^ 2
+        ≤ (2 * (0.05 / (q : ℝ) ^ 2)) * ((2 * (q : ℝ) * φ) ^ 2) :=
+          mul_le_mul hcoef hsin_sq (sq_nonneg _) (by positivity)
+      _ = 0.4 * φ ^ 2 := by field_simp; ring
+  linarith [hLHS, ht1, ht2, sq_nonneg φ]
 
 /-- Companion lemma (source §3): for every odd q >= 3, the l^1 norm
     bound ||g_hat_S||_1 <= (2 mu_q)^{m+1} for every m, S, and
@@ -316,4 +471,35 @@ variable (E : ℕ → ℝ)
 theorem theorem3_q_uniform_rate (q : ℕ) (hq : Nat.Prime q) (ℓ : ℕ)
     (hℓ : Nat.Prime ℓ) :
     E ℓ ≤ 1.5291 * (2 + Real.log ℓ) * (ℓ : ℝ) ^ (-0.0606 : ℝ) := by
-  sorry -- TODO (step 2): assembly of barabanov_companion_q_uniform via analysis-rs-degree1.md §5; needs the character-sum expectation defined and the rho/rho-rate identities (barabanov_rho, barabanov_C above) in real form.
+  -- FALSE as stated (step 4): `E` is an arbitrary function with no
+  -- hypotheses, so the bound cannot hold for all `E`.
+  -- See theorem3_q_uniform_rate_false below. Minimal repair: replace
+  -- the placeholder `E` by the real character-sum expectation defined
+  -- in `analysis-rs-degree1.md` §5; the repaired version is unproved
+  -- here (it needs that definition plus barabanov_companion_q_uniform).
+  sorry
+
+/-- Counterexample to `theorem3_q_uniform_rate` as stated
+    (machine-checked, step 4): with `F ≡ 100`, q = ℓ = 2, the right
+    side is < 100 (log 2 < 0.693147181 and 2^(-0.0606) ≤ 1, so the
+    right side is < 1.5291 * 2.693147181 < 100). -/
+theorem theorem3_q_uniform_rate_false :
+    ¬ ∀ (F : ℕ → ℝ) (q ℓ : ℕ), Nat.Prime q → Nat.Prime ℓ →
+      F ℓ ≤ 1.5291 * (2 + Real.log ℓ) * (ℓ : ℝ) ^ (-0.0606 : ℝ) := by
+  intro h
+  have h2 := h (fun _ => 100) 2 2 Nat.prime_two Nat.prime_two
+  simp only [Nat.cast_ofNat] at h2
+  have hrpow : (2 : ℝ) ^ (-0.0606 : ℝ) ≤ 1 :=
+    Real.rpow_le_one_of_one_le_of_nonpos (by norm_num) (by norm_num)
+  have hbound : 1.5291 * (2 + Real.log 2) * (2 : ℝ) ^ (-0.0606 : ℝ) < 100 := by
+    have h1 : (2 : ℝ) + Real.log 2 ≤ 2 + 0.693147181 := by
+      linarith [Real.log_two_lt_d9]
+    have h2' : (1.5291 : ℝ) * (2 + Real.log 2) ≤ 1.5291 * (2 + 0.693147181) :=
+      mul_le_mul_of_nonneg_left h1 (by norm_num)
+    have h3 : (1.5291 : ℝ) * (2 + Real.log 2) * (2 : ℝ) ^ (-0.0606 : ℝ)
+        ≤ 1.5291 * (2 + 0.693147181) * 1 :=
+      mul_le_mul h2' hrpow (by positivity) (by norm_num)
+    calc (1.5291 : ℝ) * (2 + Real.log 2) * (2 : ℝ) ^ (-0.0606 : ℝ)
+        ≤ 1.5291 * (2 + 0.693147181) * 1 := h3
+      _ < 100 := by norm_num
+  linarith [h2, hbound]

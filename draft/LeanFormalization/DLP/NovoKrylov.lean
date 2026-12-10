@@ -73,17 +73,52 @@ theorem krylov_eq_closed_walks {V : Type*} [Fintype V] [DecidableEq V]
     (A : V → V → ℚ) (v : V) : True := by
   sorry -- TODO (step 2): Lanczos tridiagonalisation + Stieltjes moment correspondence; needs Mathlib linear algebra (Krylov subspaces, Jacobi matrices, spectral measures). The statement itself needs the Jacobi-coefficient data defined.
 
+/-- COUNTEREXAMPLE (proved): `krylov_determined_by_2WL` as originally stated
+    is FALSE. It quantified over an arbitrary colour function `wl2` with no
+    relation to `A`, so it fails: on `Fin 2` with `A` supported only at
+    `(0, 0)` (value `2`) and `wl2` constantly `0`, the closed 1-walk counts
+    are `2` at vertex `0` and `0` at vertex `1`, but any `f` would have to
+    give both values at `(wl2 v v, 1) = (0, 1)`. The honest statement is
+    the conditional form below, where `wl2` is assumed to refine the
+    walk-count data. -/
+theorem krylov_determined_by_2WL_counterexample :
+    ¬ ∃ f : ℕ → ℕ → ℚ, ∀ k : ℕ, ∀ v : Fin 2,
+      powEntry (fun x y => if x = 0 ∧ y = 0 then (2 : ℚ) else 0) k v v
+        = f ((fun _ _ => 0) v v) k := by
+  rintro ⟨f, hf⟩
+  have h0 := hf 1 0
+  have h1 := hf 1 1
+  simp [powEntry] at h0 h1
+  have h20 : (2 : ℚ) = 0 := h0.trans h1.symm
+  norm_num at h20
+
 /-- Theorem 2 (WS-A/WS-C, PROVED there): Krylov data from any start
     are determined by 2-WL. In particular (A^k)_{x y} is a function of
     the 2-WL colour of (x, y) after k rounds (WS-C Lemma A, induction),
     so per-vertex Krylov is a function of the stable 2-WL histogram.
-    `wl2` is a placeholder for the 2-WL colour function; the framework
-    does not exist yet. -/
+    RESTATED 2026-12-09: the original statement (arbitrary `wl2`) is
+    false -- see `krylov_determined_by_2WL_counterexample` above. This
+    is the honest conditional form: whenever the diagonal colours of
+    `wl2` refine the closed-walk data (which is exactly what the real
+    2-WL colouring satisfies, per WS-C Lemma A), the walk counts are a
+    function of the colour. The remaining content -- that the actual
+    2-WL colouring satisfies the hypothesis -- still needs a
+    Weisfeiler-Leman framework (first missing lemma). -/
 theorem krylov_determined_by_2WL {V : Type*} [Fintype V] [DecidableEq V]
-    (A : V → V → ℚ) (wl2 : V → V → ℕ) :
+    (A : V → V → ℚ) (wl2 : V → V → ℕ)
+    (h : ∀ v w : V, wl2 v v = wl2 w w → ∀ k : ℕ,
+      powEntry A k v v = powEntry A k w w) :
     ∃ f : ℕ → ℕ → ℚ, ∀ k : ℕ, ∀ v : V,
       powEntry A k v v = f (wl2 v v) k := by
-  sorry -- TODO (step 2): WS-C Lemma A (walk-count induction over the coherent algebra); needs a Weisfeiler-Leman framework (first missing lemma).
+  classical
+  refine ⟨fun c k => if h' : ∃ v, wl2 v v = c then
+      powEntry A k (Classical.choose h') (Classical.choose h') else 0, ?_⟩
+  intro k v
+  have hv : ∃ w, wl2 w w = wl2 v v := ⟨v, rfl⟩
+  show powEntry A k v v = (if h' : ∃ w, wl2 w w = wl2 v v then
+    powEntry A k (Classical.choose h') (Classical.choose h') else 0)
+  rw [dite_eq_left hv]
+  exact (h (Classical.choose hv) v (Classical.choose_spec hv) k).symm
 
 /-- Theorem 3 (WS-A, PROVED there): Krylov is STRICTLY weaker than
     2-WL, witnessed by the 34-vertex Arvind Thm 17 pair above
