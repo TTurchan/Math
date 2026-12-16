@@ -1,0 +1,3 @@
+# Hash record supplement
+Manifest SHA-256: 8990d754d502faef02fe2a96ac394ccea4d7f14865a6ee08b9e2c7ed4db7438c
+Archive commit (private): e66571d09fa26da04cb5d06c4d11f33a007ec483
