@@ -1,0 +1,1131 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[letterpaper,margin=22mm]{geometry}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,tabularx}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{primary}{RGB}{24, 68, 122}
+\definecolor{accent}{RGB}{140, 38, 48}
+\definecolor{muted}{RGB}{90, 98, 108}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=primary,
+  citecolor=primary,
+  urlcolor=primary,
+  pdftitle={Interactive Entanglement-Assisted Quantum Communication Lifting on the Masked Inner Product Gadget},
+  pdfauthor={Research Monograph}
+}
+
+\setlength{\parskip}{6pt plus 2pt minus 1pt}
+\setlength{\parindent}{0pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{muted}Interactive EA Quantum Lifting on the Masked Inner Product Gadget}
+\fancyhead[R]{\small\color{muted}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{openproblem}[theorem]{Open Gap}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\takeaway}[2]{%
+  \vspace{6pt}\noindent\colorbox{primary!7}{%
+    \parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+      \vspace{4pt}\textbf{\color{primary}#1:}\hspace{0.5em}#2\vspace{4pt}%
+    }%
+  }\vspace{6pt}%
+}
+
+\newcommand{\wallbox}[2]{%
+  \vspace{6pt}\noindent\colorbox{accent!6}{%
+    \parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+      \vspace{4pt}\textbf{\color{accent}#1:}\hspace{0.5em}#2\vspace{4pt}%
+    }%
+  }\vspace{6pt}%
+}
+
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator{\Adv}{Adv}
+\DeclareMathOperator{\QIC}{QIC}
+\DeclareMathOperator{\Ext}{Ext}
+\DeclareMathOperator{\Unif}{Unif}
+\DeclareMathOperator{\Bern}{Bern}
+\DeclareMathOperator{\OPT}{OPT}
+\DeclareMathOperator{\PARITY}{PARITY}
+\DeclareMathOperator{\MUX}{MUX}
+\DeclareMathOperator{\INDEX}{INDEX}
+\DeclareMathOperator{\OR}{OR}
+\DeclareMathOperator{\AND}{AND}
+\DeclareMathOperator{\MAJ}{MAJ}
+\DeclareMathOperator{\GL}{GL}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\op}{op}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\ket}[1]{|#1\rangle}
+\newcommand{\bra}[1]{\langle#1|}
+\newcommand{\braket}[2]{\langle#1|#2\rangle}
+
+\title{\vspace{-1.2cm}\textbf{\color{primary}Interactive Entanglement-Assisted Quantum Communication Lifting on the Masked Inner Product Gadget}\\[0.4em]
+\large Structural Walls, Exact 1-Way Lifting, Transport Constants, Safe-Bank Ceiling, Null-Cone B-Pair, and Conditional Null-Cone Membership}
+\author{Working Research Monograph (Updated Audit Edition, 27 December 2026)\\ \normalsize B-pair status as recorded 23 December; conditional null-cone section added 27 December\\ \normalsize Not for circulation as proved; status labels [Proved]/[Verified]/[Open]/[False] throughout the update}
+\date{27 December 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{plain}
+
+\begin{abstract}
+We investigate interactive entanglement-assisted (EA) quantum query-to-communication lifting for partial Boolean functions $f: D_0 \cup D_1 \to \{0,1\}$ composed with the masked inner product gadget $g_b(x_i, y_i, w_i) = \langle x_i, y_i \rangle \oplus w_i$ ($b \ge 2$, $x_i \in \F_2^b$, $y_i \in \F_2^b \setminus \{0\}$, $w_i \in \F_2$), targeting zero-$R$-loss bounds of order $\Omega_b(\Adv^\pm(f))$. We present one essentially proved one-way theorem, a taxonomy of twenty-two proposed structural walls of varying status (some proved, some empirical or asserted), an audit of the Yao--Zhou resolvent variational potential~\cite{YaoZhou26}, and a delimited open frontier. Several claims in earlier drafts are corrected or downgraded herein: clean Gate~1, exact Gate~2 budget, universal biased-$\mu_\delta$ QIC, and product-sensitivity lifting are \emph{not} established as previously stated.
+\begin{enumerate}
+  \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+  \item \textbf{Exact 1-Way EA Lifting (Lemma~1):} For every partial $f$ with negative-weights adversary $\Gamma$, every $b \ge 2$, and arbitrary shared entanglement, $W_H^{(B)}(M) \le \frac{2\ln 2}{b-1}\,I(X:B) \le \frac{4\ln 2}{b-1}\,k$, via $w$-translation invariance, Walsh--Hadamard telescoping, Petz R\'enyi-$1/2$ divergence, and a $\GL(b,\F_2)$ Quantum Shearer inequality (per-fibre error is load-bearing; sharp constant $C_H=1$ is unproved).
+  \item \textbf{Structural No-Go Taxonomy (Walls~1--22):} Pure state-MI potentials are refuted by \emph{Uncomputation}; all fixed-$d$ lookahead Bellman envelopes are refuted by \emph{Parity-$\MUX$-Hash}; cut-only $p$-weighted Alice Bellman potentials $\Psi^{(p)}(A_t \mid B_t)$ are refuted by \emph{Locked-Key Resend} (at $I_B^{(0)} = I_B^{(1)} = 0$; the previously stated geodesic-rotation increase $+0.020443$ is withdrawn, corrected in-family increase $\approx+0.001$); unregularized zero-measure-change $\gamma_2$ collapses to $4m\delta$; multi-output teleportation lifting is natively $\ell_2$-bounded and collapses to $O(m\delta)$; and black-box unconditioned compression is separated from conditioned QIC by \emph{Weak $Z$-Ping-Pong} ($\Delta_Z = \Theta(R\eta h_2(\delta))$).
+  \item \textbf{Gates 1 \& 2 (corrected status):} Gate~1 $\sqrt R$ bound is proved only up to $\mathrm{polylog}(R)$ factors modulo ABD Lemma~14; clean constant and product form are open. The previously claimed exact Gate~2 budget $\sum_i\QIC_{\mathrm{fib}}(\Pi_{z,i})=\QIC_{\mathrm{fib}}(\Pi\mid Z=z)$ is false in general (wasteful xor-message counterexample), so no unconditional $\Omega_b(\Adv_{\mathrm{H1}}(f)/R)$ bound is claimed. Zeno ratio $4\sqrt2/\pi\approx1.80063$ is a benchmark, not a proof of a global constant $2$.
+  \item \textbf{Zero-measure-change duality, XOR, and conditional biased-$\mu_\delta$ route:} The single-output LP duality and 4-line distributional XOR lemma are essentially correct, and approximate-degree lifting $Q^*_{0.01}(f\circ g_b^{\otimes n})=\Omega(\log_2(2^b-1)\,\widetilde{\deg}_{1/3}(f))$ holds by Sherstov pattern-matrix (hence $\Omega(\sqrt{\Adv^+(f)})$, not $\Adv^\pm$). The universal zero-$R$-loss biased-$\mu_\delta$ QIC bound and product-sensitivity lifting are \emph{not proved}: Touch\'ette compression is per-instance marginal, not joint, and Wall~22 blocks the black-box conditioned route. They are restated below as open/conditional claims.
+  \item \textbf{Update through 23 December:} Classical transport boundary constant $\alpha_2=2/3$ exactly ($\Lambda^{1/2}$ and pointwise DM below $2/3$ false; quantum $\alpha_2\in[2/3,4/3]$ open). The history-priced safe-bank potential is dead: copy-retained creation lemma proved via the weighted channel lemma ($K=1/2$), but the general potential equals its ceiling $L$ at every cut (multi-flag covering, $\delta=1$ at zero charges), so it prices nothing. On the rank-three null cone, B-pair (pairwise-vanishing subspaces, total dimension $\le n=7m+4$) is proved in the coordinate case and Block-2 half, Level Increment proved at $t=1$ and concentrated $t=2$, and reduced for $t\ge3$ to LKPL, which a dimension count suggests may fail for $t\ge8$; null-cone membership in NP remains open unconditionally.
+  \item \textbf{Conditional null-cone membership (27 December):} By the pattern form of Hilbert--Mumford, null-cone membership for integer $3$-tensors reduces to an existential support pattern plus solvability of a cubic polynomial system. Hence it is in AM under GRH (Koiran), and in NP under GRH plus the Miltersen--Vinodchandran derandomization hypothesis (AM $=$ NP). Proving membership outside NP would therefore refute the conjunction of those two hypotheses. B-pair and flag-height bounds constrain certificate formats only; they cannot separate the null cone from NP (Section~\ref{sec:nullcone-am}).
+\end{enumerate}
+\end{abstract}
+
+\tableofcontents
+\vspace{8pt}
+
+%==============================================================================
+\section{Setup, Cut-Invariant Primitives, and Exact Accounting}
+%==============================================================================
+
+\subsection{The Masked Inner Product Gadget and Adversary Objective}
+
+Fix an integer $b \ge 2$, let $M := 2^b - 1$, and define the input alphabets
+\[
+  \mathcal{X} := \F_2^b, \qquad \mathcal{Y} := \F_2^b \setminus \{0\}, \qquad \mathcal{W} := \F_2, \qquad \mathcal{U} := \mathcal{Y} \times \mathcal{W}.
+\]
+For $n \ge 1$, Alice receives $x = (x_1,\dots,x_n) \in \mathcal{X}^n$ and Bob receives $u = (y, w) \in \mathcal{U}^n$, with $y = (y_1,\dots,y_n)$ and $w = (w_1,\dots,w_n)$. The $n$-coordinate masked inner product gadget $g_b^{\otimes n}: \mathcal{X}^n \times \mathcal{U}^n \to \{0,1\}^n$ is given coordinatewise by
+\[
+  z_i = g_b(x_i, y_i, w_i) := \langle x_i, y_i \rangle \oplus w_i, \qquad i \in [n],
+\]
+where $\langle x_i, y_i \rangle = \sum_{r=1}^b x_{i,r} y_{i,r} \bmod 2$. For each $z \in \{0,1\}^n$, define the fibres:
+\[
+  \mathcal{F}_z(u) := \{x \in \mathcal{X}^n : g_b^{\otimes n}(x, u) = z\}, \qquad
+  \mathcal{F}_z(x) := \{u \in \mathcal{U}^n : g_b^{\otimes n}(x, u) = z\}.
+\]
+For every $u$, $|\mathcal{F}_z(u)| = 2^{(b-1)n}$; for every $x$, $|\mathcal{F}_z(x)| = M^n$; and each joint fibre $Z^{-1}(z) = \{(x,u) : g_b^{\otimes n}(x,u) = z\}$ has exact size $|\mathcal{X}|^n |\mathcal{U}|^n / 2^n$. For $\delta \in (0, 1)$, we denote by $\mu_\delta$ the distribution on $\mathcal{X} \times \mathcal{U}$ where $Z \sim \Bern(\delta)$ and $(X, U) \mid (Z = z)$ is uniform on $g_b^{-1}(z)$.
+
+Let $f: D_0 \cup D_1 \to \{0,1\}$ be a partial Boolean function ($D_0 \cap D_1 = \emptyset$). Its negative-weights adversary bound~\cite{HLS07,LMRSS11} is
+\[
+  \Adv^\pm(f) := \max_{\Gamma} \frac{\|\Gamma\|}{\max_{i \in [n]} \|\Gamma_i\|}
+  = \max_{\substack{\Gamma \in \mathbb{R}^{D_0 \times D_1} \\ \|\Gamma_i\| \le 1\;\forall i}} \langle u \mid \Gamma \mid v \rangle,
+\]
+where $(\Gamma_i)_{z,z'} := \Gamma_{z,z'}\,\1[z_i \neq z'_i]$ and $u \in \mathbb{R}^{D_0}$, $v \in \mathbb{R}^{D_1}$ are unit principal singular vectors of $\Gamma$. By~\cite{LMRSS11}, $\Adv^\pm(f)$ admits the exact dual minimization
+\begin{equation}\label{eq:dual-adv}
+  \Adv^\pm(f) = \min_{\{v_{z,i}\}} \max_{z \in D_0 \cup D_1} \sum_{i=1}^n \|v_{z,i}\|^2
+  \quad\text{s.t.}\quad
+  \forall (z,z') \in D_0 \times D_1:\; \sum_{i : z_i \neq z'_i} \braket{v_{z,i}}{v_{z',i}} = 1.
+\end{equation}
+We write $\Adv_{\mathrm{H1}}(f)$ for the restriction to non-negative adversary matrices $\Gamma \ge 0$ supported on Hamming-1 pairs $(z, z^{\oplus i}) \in D_0 \times D_1$ (equal to $\Adv^\pm$ for $\PARITY_n$, $\OR_n$, $\AND_n$; no exact equality is asserted here for $\MAJ_n$, $\mathrm{TRIBES}_n$, or AND--OR trees).
+
+\subsection{Unitary EA Protocols, Cut-Fidelity Gram Matrices, and QIC}
+
+By Stinespring dilation, any $R$-round entanglement-assisted quantum protocol $\Pi$ with per-round qubit counts $q_1,\dots,q_R$ (cumulative cost $Q_{\mathrm{cum}}(t) = \sum_{s=1}^t q_s$, total cost $Q(\Pi) = Q_{\mathrm{cum}}(R)$) can be taken unitary (no-erasure) with initial shared entangled state $\ket{\Phi}_{E_A E_B}$ of arbitrary dimension:
+\begin{itemize}
+  \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+  \item \textbf{Odd $t$ (Alice $\to$ Bob):} Alice applies an isometry $U_t^{(A)}(x): A_{t-1} \to A_t M_t$ ($\dim M_t = 2^{q_t}$) and sends $M_t$ to Bob ($B_t = B_{t-1} M_t$).
+  \item \textbf{Even $t$ (Bob $\to$ Alice):} Bob applies an isometry $U_t^{(B)}(u): B_{t-1} \to B_t M_t$ ($\dim M_t = 2^{q_t}$) and sends $M_t$ to Alice ($A_t = A_{t-1} M_t$).
+\end{itemize}
+Let $\ket{\Psi_t(x,u)}_{A_t B_t}$ denote the pure joint state after round $t$, with reduced states $\rho_{A_t}(x,u)$ and $\rho_{B_t}(x,u)$. Define the fibre-averaged states
+\[
+  \sigma_{B_t}(z \mid u) := \E_{x \sim \mathcal{F}_z(u)}\bigl[\rho_{B_t}(x, u)\bigr], \qquad
+  \sigma_{A_t}(z \mid x) := \E_{u \sim \mathcal{F}_z(x)}\bigl[\rho_{A_t}(x, u)\bigr],
+\]
+and the cut-fidelity and quantum Hellinger Gram matrices (with root fidelity $F(\rho,\sigma) = \|\sqrt{\rho}\sqrt{\sigma}\|_1$):
+\begin{align*}
+  (G_t^{(B)})_{z,z'} &:= \E_{u}\, F\bigl(\sigma_{B_t}(z \mid u),\, \sigma_{B_t}(z' \mid u)\bigr), &
+  (G_t^{(A)})_{z,z'} &:= \E_{x}\, F\bigl(\sigma_{A_t}(z \mid x),\, \sigma_{A_t}(z' \mid x)\bigr), \\
+  (H_t^{(B)})_{z,z'} &:= \E_{u}\, \Tr\!\left(\sqrt{\sigma_{B_t}(z \mid u)}\,\sqrt{\sigma_{B_t}(z' \mid u)}\right), &
+  G_t &:= G_t^{(A)} \circ G_t^{(B)}.
+\end{align*}
+The associated adversary transport potentials are $W(t) := \langle u \mid \Gamma \circ (J - G_t) \mid v \rangle$, $W^{(B)}(t) := \langle u \mid \Gamma \circ (J - G_t^{(B)}) \mid v \rangle$, and $W_H^{(B)}(t) := \langle u \mid \Gamma \circ (J - H_t^{(B)}) \mid v \rangle$.
+
+\paragraph{Exact Communication vs.\ QIC Accounting.}
+We distinguish four information quantities with sharp operational separation:
+\begin{enumerate}
+  \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+  \item \textbf{Instantaneous state mutual information:} $I_{\mathrm{state}}(t) := I(X : B_t \mid U) + I(U : A_t \mid X) \le 2 Q_{\mathrm{cum}}(t)$ (not monotone under uncomputation).
+  \item \textbf{Cumulative fibre-input QIC (conditioned on $Z = z$):}
+  \begin{equation}\label{eq:qic-fib}
+    \QIC_{\mathrm{fib}}(\Pi \mid Z = z) := \sum_{t\text{ odd}} \frac{1}{2} I(X : M_t \mid B_{t-1}, U, Z = z) + \sum_{t\text{ even}} \frac{1}{2} I(U : M_t \mid A_{t-1}, X, Z = z).
+  \end{equation}
+  Every summand is non-negative and bounded by $q_t$, so $\QIC_{\mathrm{fib}}(\Pi \mid Z = z) \le Q(\Pi)$ unconditionally.
+  \item \textbf{Unconditioned QIC on $\mu_\delta^{\otimes n}$:}
+  \begin{equation}\label{eq:qic-uncond}
+    \QIC(\Pi; \mu_\delta^{\otimes n}) := \sum_{t\text{ odd}} I(X : M_t \mid B_{t-1}, U)_{\mu_\delta^{\otimes n}} + \sum_{t\text{ even}} I(U : M_t \mid A_{t-1}, X)_{\mu_\delta^{\otimes n}} \;\le\; 2Q(\Pi).
+  \end{equation}
+  (Note the factor-of-2 convention: $\QIC(\Pi; \mu) = 2\QIC_{\mathrm{fib}}$ when $Z$ is fixed.)
+  \item \textbf{$Z$-information excess $\Delta_Z$:} For $n=1$ under $\mu_\delta$, the chain rule $I(X : M_t \mid B_{t-1}, U) = I(X : M_t \mid B_{t-1}, U, Z) + I(Z : M_t \mid B_{t-1}, U)$ gives
+  \begin{equation}\label{eq:delta-z}
+    \begin{aligned}
+      \QIC(\Pi_1; \mu_\delta) &= 2\bigl((1-\delta)\QIC_0 + \delta\QIC_1\bigr) + \Delta_Z,\\
+      \Delta_Z &:= \sum_{t\text{ odd}} I(Z : M_t \mid B_{t-1}, U) + \sum_{t\text{ even}} I(Z : M_t \mid A_{t-1}, X).
+    \end{aligned}
+  \end{equation}
+\end{enumerate}
+
+%==============================================================================
+\section{Taxonomy of Proposed Structural Walls (Walls~1--22)}
+%==============================================================================
+
+Table~\ref{tab:walls} collects twenty-two proposed structural obstructions. Their status varies: some are proved below, some elsewhere, and some are empirical or asserted constructions whose full verification is not reproduced here. It is not a table of twenty-two verified theorems.
+
+\begin{table}[!htbp]
+\centering
+\scriptsize
+\caption{Taxonomy of proposed structural walls (Walls~1--22), mixed status for interactive EA lifting on $z_i = \langle x_i, y_i \rangle \oplus w_i$ ($b \ge 2$). None of these walls refute $\Omega_b(\Adv^\pm(f))$ lifting itself; each refutes a specific potential, relaxation, or charging mechanism.}
+\label{tab:walls}
+\begin{tabularx}{\linewidth}{@{}lXXl@{}}
+\toprule
+\textbf{Wall} & \textbf{Refuted Mechanism} & \textbf{Exact Counterexample \& Quantitative Violation} & \textbf{Scope} \\
+\midrule
+1. Bob Seed & Per-round $\Delta W \le C q_t$ & Round-2 Bob seed $q_2 = 1$ unlocks adv-cost $n$ & Per-round \\
+2. Discard / Key & Uncharged private-key erasure & Private-key transport $n/4$ uncharged after discard & State-MI \\
+3. Hash-Parity & Cumulative ratio (optimality open) & $Q = n\log_2(2^b-1)$ achieves ratio $1/\log_2(2^b-1) = 0.63093$ ($b=2$) & Sharpness \\
+4. Joint Fourier & Marginal-only potentials & Joint Fourier transport invisible to single-coordinate marginals & Marginals \\
+5. 1-Bit Cusp & Raw $W_1$ \& SQRT alignment & Raw $W_1 \ge 0.1727\sqrt{n}$, SQRT $\sim\sqrt{n}$, $W_{\mathrm{parity}} \to 0.1359$ & Metric \\
+6. Prior-$B$ Unlock & Conditional superadditivity & $B_{t-1}$ holding $X_1 \oplus X_2$ breaks $\sum_i I(X_i:M_t \mid B_{t-1}) \le I(X:M_t \mid B_{t-1})$ & Chain rule \\
+7. Choi--Petz $\chi^2$ & Naive $\chi^2$ lifting & $\E \Phi_M \le 4^q$ available only for $M = 2^b - 1$; free-$M$ version false & 1-way $\chi^2$ \\
+8. $Z$-Bounce / Grover & $Z$-QIC \& symmetric charging & Coherent $Z$-bounce has $Z$-QIC $= 0$ on $D_0$; Grover $Q_0 \ll Q_1$ & Coherent \\
+9. Ping-Pong & Synergy $\Phi_{\mathrm{syn}} = I_{\mathrm{joint}} - I_{\mathrm{marg}}$ & 2-periodic return-round ping-pong breaks unsigned-marginal charging & State-pot. \\
+10. Delayed Hash-Parity & Per-round two-sided / single-round QSR & 1-bit Poisson phase transition at $t = (b-1)n+1$: $\Delta W = 0.230\,n$ at $q_t = 1$ & Per-round \\
+11. Grover-then-Hash & Global slack $(C_b I - W)_+$ & $\Delta W = 0.023\sqrt{n}$ while truncated slack $\Phi^\star \equiv 0$ & Slack \\
+12. Uncomputation & State-MI $W \le C_b I_{\mathrm{state}}(t)$ & Unitary compute-and-return drops $I_{\mathrm{state}}(2) = 1$ while $W(2) = n$ & State-MI \\
+13. $\MUX$-Hash & 1-way Bellman Lemma~2 ($\blacklozenge$) & $q$-bit selector + $2^q$ incomplete hashes: exponential $2^q$ gap (raw \& QSR) & 1-way env. \\
+14. Parity-$\MUX$-Hash & $\Phi_{\mathrm{branch}}^{\mathrm{QSR}}$ \& all fixed-$d$ $\Phi_{\mathrm{env}}^{(d)}$ & $k_1$-bit key collapses $\INDEX_{2^{k_1}}$ barrier: $\Delta\mathcal{L}/(2C_b k_1) \ge 2^{k_1/2}/k_1$ & $d$-round env. \\
+15. Quantum Zeno & Single-branch QSR \& per-round $\Delta_t(1-F^{(A)})$ & $n=1, b=2$: $\QIC_1 = \Theta(1/R) \to 0$; $I_{2t}^{(0)}=I_{2t}^{(1)}=0$ on even rounds & Single-branch \\
+16. Shifted Zeno & Pointwise-in-$t$ $|\Delta_t F|/\sqrt{I_t^{(0)} I_t^{(1)}}$ & Smooth-rotation stress test ($R=4, K=2$): single-step ratio hits $4.121$ (global $\le 2$) & Pointwise \\
+17. Dummy-Round Inv. & Round-dependent per-step slack & Inserting identity rounds forces zero per-round free budget & Scaling \\
+18. Weak-$A$ Parity & Linear weak-Alice envelope & Weak-Alice parity splitting breaks uncharged Alice-side slack & Alice-env. \\
+19. Locked-Key / Geodesic & Cut-only $\Psi^{(p)}(A_t \mid B_t)$ \& $(\star_p)$ & Locked-Key Resend (geodesic $+0.020443$ withdrawn; corrected $\approx+0.001$ in-family) at $I_B^{(0)}=I_B^{(1)}=0$ & Cut-only \\
+20. Unreg.\ Zero-MC & Unbounded zero-measure-change $\gamma_2$ & Degree-$\lceil4m\delta\rceil$ polynomials achieve error $\le (e/4)^{4m\delta}$, $\to0$ only if $m\delta\to\infty$ & Poly-deg. \\
+21. Multi-Out $\ell_2$ Collapse & Multi-output teleportation $\ell_2$ LP & $\sum_{\hat{z}} \gamma_2(P_{\hat{z}}) \le 2^{2C}$ false at $C=0$; exact $2^C$ bound is $\ell_2$, collapsing to $O(m\delta)$ & Multi-out \\
+22. Weak $Z$-Ping-Pong & Unconditioned $\to$ conditioned QIC & Coherent $\eta$-copy ping-pong gives $\Delta_Z = \Theta(R\eta h_2(\delta))$ while $\QIC_{\mathrm{cond}} = O(\eta)$ & Cond.\ QIC \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{theorem}[Uncomputation Wall for Unitary No-Erasure Protocols]\label{thm:uncomp}
+Even restricting to unitary (no-erasure) interactive EA protocols, no inequality of the form $W^{(B)}(B_t) \le C_b\, I_{\mathrm{state}}(t)$ can hold for any constant $C_b$.
+\end{theorem}
+\begin{proof}
+For $f = \PARITY_n$ ($\Adv^\pm(f) = n$): in Round~1 Alice sends $M_1 = x$ ($bn$ qubits) to Bob; Bob coherently computes $\ket{f(z)}_O$ into a 1-qubit output register $O$; in Round~2 Bob sends $M_1 = x$ back to Alice, who uncomputes $M_1$. Because $x,u$ are classical, $\ket{f(z)}_O$ is unentangled from $A_2$, leaving $B_2 = (U, O)$ and $A_2 = X$. Thus $W^{(B)}(B_2) = n$, while $I(X : B_2 \mid U) = H(f(z) \mid U) = 1$ and $I(U : A_2 \mid X) = 0$, giving $I_{\mathrm{state}}(2) = 1$. Meanwhile $\QIC_{\mathrm{fib}}(\Pi\mid Z=z)=(b-1)n/2$ retains the Round-1 credit.
+\end{proof}
+
+\subsection{Refutation of 1-Way and Bounded-Lookahead Bellman QSR Envelopes}
+
+Recall the 1-way Bellman extension envelope $\Phi_{\mathrm{env}}^{(1)}(B_t \mid A_t) := \sup_{k \ge 0} \sup_{M' \in \Ext_k(A_t \to B_t)} (W^{(B)}(B_t M') - W^{(B)}(B_t) - 2C_b k)$ and $\mathcal{L}_t := W^{(B)}(B_t) + \Phi_{\mathrm{env}}^{(1)}(B_t \mid A_t)$. Telescoping $\mathcal{L}_t$ on a Bob $\to$ Alice turn $(A, BM) \mapsto (AM, B)$ sending $q$ qubits $M$ is equivalent to the return-round compression lemma:
+\begin{multline*}
+  (\blacklozenge) \quad \forall k \ge 0,\; \forall M' \in \Ext_k(AM \to B),\; \exists\,\ell \ge 0,\; M'' \in \Ext_\ell(A \to BM): \\
+  W^{(B)}(BM') - W^{(B)}(BMM'') \;\le\; 2C_b(q + k - \ell).
+\end{multline*}
+
+\begin{theorem}[$\MUX$-Hash Refutation of Lemma~2 ($\blacklozenge$)]\label{thm:mux-hash}
+Lemma~2 ($\blacklozenge$) is false by an exponential factor $2^q$, both when $\ell$ is measured by raw qubit count and when $\ell$ is replaced by the Devetak--Yard / Convex-Split QSR cost $\frac{1}{2} I_{\max}^\varepsilon(X : M'' \mid B, M, U)$.
+\end{theorem}
+\begin{proof}
+Let $f(z_{\mathrm{sel}}, z^{(0)}, \dots, z^{(2^q-1)}) = \MUX_q(z_{\mathrm{sel}}; \PARITY_m^{(0)}, \dots, \PARITY_m^{(2^q-1)})$ on $q + 2^q m$ bits, with $\Adv^\pm(f) = m \gg 2^q C_b k$. At round $t-1$, let $B$ hold $x_{\mathrm{sel}}$ (so Bob knows $M = z_{\mathrm{sel}}$) together with $2^q$ independent incomplete linear hashes $h_a(x^{(a)})$ ($a \in \{0,1\}^q$), each missing $k$ bits to unlock, while $A$ holds $x$ with no knowledge of $z_{\mathrm{sel}}$. Then $W^{(B)}(BM) = O(q) \ll m$. In the 2-round LHS, Bob sends $M = z_{\mathrm{sel}}$ ($q$ bits) and Alice completes only $h_{z_{\mathrm{sel}}}$ ($k$ bits), giving $\mathcal{L}_t \ge m - 2C_b k$. In the 1-way RHS, without seeing $z_{\mathrm{sel}}$, achieving $W^{(B)}(BMM'') \ge (1-\delta)m$ requires completing at least $(1-\delta)2^q$ independent hashes, forcing $\ell, I(X : M'' \mid B, M, U) \ge (1-\delta)2^q k$. For $\delta = 0$, $\mathcal{L}_t - \mathcal{L}_{t-1} \ge 2C_b(2^q - 1)k \gg 2C_b q$.
+\end{proof}
+
+\begin{theorem}[Parity-$\MUX$-Hash Refutation of $\Phi_{\mathrm{branch}}^{\mathrm{QSR}}$ and All Fixed-$d$ $\Phi_{\mathrm{env}}^{(d)}$]\label{thm:parity-mux}
+For $\mathcal{L}_t := W^{(B)}(B_t) + \Phi_{\mathrm{branch}}^{\mathrm{QSR}}(B_t \mid A_t)$, there exists a classical Alice $\to$ Bob round of $q_{t+1} = k_1$ bits achieving $\frac{\mathcal{L}_{t+1} - \mathcal{L}_t}{2C_b q_{t+1}} \ge \frac{2^{k_1/2}}{k_1} - o(1) \to \infty$. More generally, $d$-alternating Parity-$\MUX$-Hash refutes every fixed-$d$-round lookahead Bellman envelope $\Phi_{\mathrm{env}}^{(d)}$ (raw or QSR-charged).
+\end{theorem}
+\begin{proof}
+Set $f(z_{\mathrm{sel}}, z^{(0)}, z^{(1)}) := \MUX_1(\PARITY_r(z_{\mathrm{sel}}); \PARITY_m^{(0)}, \PARITY_m^{(1)})$ ($\Adv^\pm(f) = m$) with $k_1 \ll k_2 = 2^{k_1/2} \ll 2^{k_1} \ll r \ll m$. At round $t$, $B_t$ holds a random hash $h_{\mathrm{sel}}(x_{\mathrm{sel}})$ missing $k_1$ bits (leaving $N = 2^{k_1}$ equiprobable candidates with i.i.d.\ uniform candidate parities $c_1,\dots,c_N$) and two hashes $h_0, h_1$ each missing $k_2$ bits. Before Alice sends $k_1$ bits, transmitting $c = c_{j^\star}$ from Bob to Alice is identically $\INDEX_N$; by Nayak's bound~\cite{Nayak99}, achieving $\Omega(1)$ bias costs $\Omega(C_b 2^{k_1}) \gg 4 C_b k_2$, so $\mathcal{L}_t = m - 4C_b k_2 + o(1)$. After Alice sends $k_1$ bits completing $h_{\mathrm{sel}}$, Bob knows $c$ and sends it at cost $C_b$, giving $\mathcal{L}_{t+1} \ge m - C_b - 2C_b k_2$ and $\Delta\mathcal{L} \ge 2C_b k_2 - C_b$. Iterating $d$ times refutes $\Phi_{\mathrm{env}}^{(d)}$.
+\end{proof}
+
+\wallbox{Structural Duality}{Pure sunk-cost potentials ($I_{\mathrm{state}}$) fail under Uncomputation (Theorem~\ref{thm:uncomp}), while pure remaining-cost potentials ($\Phi_{\mathrm{env}}^{(d)}$ for any finite $d$) fail under Parity-$\MUX$-Hash (Theorem~\ref{thm:parity-mux}). These examples motivate transcript- or history-priced invariants; they do not prove every valid proof must be transcript-level.}
+
+%==============================================================================
+\section{Coherent Multi-Bounce EA Optimization (Empirical Baseline)}
+%==============================================================================
+
+To test whether coherent multi-round interference can beat the classical hash-parity cumulative ratio $1/\log_2(2^b-1) = 0.63093$ ($b=2$), we ran alternating-SVD / reverse-mode Stiefel numerical optimizers (no global-optimality certificate; ansatz, seeds, tolerances and code not reproduced here) for $R = 2, 3, 4, 5$ rounds on $n = 2, 3$, $b = 2$ (Table~\ref{tab:multibounce}). In those runs observed ratios did not exceed $0.63093$; these are numerical observations only.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Numerical multi-bounce EA optimization observations (unverified, no code/data) on $b = 2$ ($\mathcal{X}^\star = \F_2^2 \setminus \{0\}$ and $\F_2^2$).}
+\label{tab:multibounce}
+\begin{tabularx}{\linewidth}{@{}lllX@{}}
+\toprule
+\textbf{Instance} & \textbf{Rounds $R$} & \textbf{Metric / Ratio} & \textbf{Verified Observation} \\
+\midrule
+$n=3$ $\PARITY_3$ ($\mathcal{X}^\star$) & $R = 2..5$ & $\mathrm{bias}\cdot\Adv / (2Q) = 0.3870 \to 0.1916$ & Strict decay with $R$, well below $0.63093$ \\
+$n=2$ $\PARITY_2$ ($\F_2^2$) & $R = 3$ & $\Delta W_j(3) = +1.0577$ & Odd-round surge absorbed by $\Delta^+ I_B(3) - \Delta I_A(3) = 1.15$ \\
+$n=2,3$ $\OR_n$ ($\F_2^2$) & $R = 2..5$ & $Z\text{-QIC}(D_0) = 0$ & Coherent $Z$-bounces; $W_j(R) \le \sqrt{\mathrm{Cum}\,I_0 \cdot \mathrm{Cum}\,I_1} \le 2Q_{\mathrm{cum}}$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%==============================================================================
+\section{Lemma~1 (1-Way EA Quantum Lifting, essentially proved)}
+%==============================================================================
+
+\begin{theorem}[Lemma~1 — 1-Way EA Quantum Lifting on Masked Inner Product]\label{thm:lemma1}
+Let $b \ge 2$, $x \sim \Unif((\F_2^b)^n)$, $y \sim \Unif((\F_2^b \setminus \{0\})^n)$, $w \sim \Unif(\{0,1\}^n)$, and $z_i = \langle x_i, y_i \rangle \oplus w_i$. Let $f: D_0 \cup D_1 \to \{0,1\}$ be any partial Boolean function with negative-weights adversary matrix $\Gamma$ ($\|\Gamma_i\| \le 1\;\forall i \in [n]$) and unit singular vectors $u, v$. For any 1-way EA $k$-qubit protocol producing Bob-side states $\rho_B(x)$ on $B = M E_B$ (with arbitrary shared entanglement $E_A E_B$),
+\begin{equation}\label{eq:lemma1}
+  W_H^{(B)}(M) := \langle u \mid \Gamma \circ (J - H^{(B)}) \mid v \rangle \;\le\; \frac{2\ln 2}{b - 1}\, I(X : B) \;\le\; \frac{4\ln 2}{b - 1}\, k.
+\end{equation}
+Consequently, any 1-way EA protocol computing $f \circ g_b^{\otimes n}$ with per-$(z,y,w)$ fibre-average error at most $\varepsilon<1/4$ (average error alone is insufficient) satisfies $Q_1^{\mathrm{EA}}(f \circ g_b^{\otimes n}) \ge \frac{(b - 1)(1 - 2\sqrt{\varepsilon})}{4\ln 2}\,\Adv^\pm(f)$.
+\end{theorem}
+
+\begin{proof}
+\textbf{Step 1 (Universal reduction to Quantum Hellinger Total Influence):} Because $\rho_B(x)$ is independent of $w$, $\sigma_B(z \mid y, w) = \sigma_B(z \oplus w \mid y, 0)$, making $H^{(B)}_{z,z'} = h(z \oplus z')$ a convolution matrix on $\F_2^n$ with non-negative Walsh--Hadamard weights $\widehat{h}(S) = \E_y \|\widehat{\phi}(S \mid y)\|_2^2 \ge 0$ ($\sum_S \widehat{h}(S) = 1$), where $\ket{\phi(u \mid y)} = (I_{B'} \otimes \sqrt{\sigma_B(u \mid y, 0)})\ket{\Omega}$. Telescoping $1 - (-1)^{\langle z \oplus z', S \rangle} = 2\sum_{j=1}^{|S|} (-1)^{\langle z, S_{<j} \rangle}\1[z_{i_j} \neq z'_{i_j}](-1)^{\langle z', S_{<j} \rangle}$ and applying $\|\Gamma_{i_j}\| \le 1$ yields
+\[
+  W_H^{(B)}(M) \;\le\; 2\sum_{S \subseteq [n]} |S|\,\widehat{h}(S)
+  \;=\; \mathcal{I}_H(\sigma_B) := \frac{1}{2} \sum_{i=1}^n \E_{z, y, w} \bigl\|\sqrt{\sigma_B(z \mid y, w)} - \sqrt{\sigma_B(z^{\oplus i} \mid y, w)}\bigr\|_2^2.
+\]
+\textbf{Step 2 (Petz R\'enyi-$1/2$ bound):} Convexity of $\alpha \mapsto \ln\Tr(\rho^\alpha \sigma^{1-\alpha})$ gives $1 - \Tr(\sqrt{\rho}\sqrt{\sigma}) \le \frac{\ln 2}{2} D(\rho \,\|\, \sigma)$. Inserting the midpoint $\bar{\rho} = \frac{1}{2}(\rho_0 + \rho_1)$ gives $\mathcal{I}_H(\sigma_B) \le (2\ln 2)\sum_{i=1}^n \E_{y,w} I(Z_i : B \mid Z_{-i}, y, w)$.
+
+\textbf{Step 3 ($\GL(b,\F_2)$ Quantum Shearer + SSA):} For every $(y,w)$, $bn - I(X:B) = S(X \mid B) \le n + \sum_{i=1}^n S(X_i \mid Z_i, Z_{-i}, B, y, w)$. By the coordinate-$i$ chain rule and averaging SSA over all bases $(e_1,\dots,e_b) \in \GL(b,\F_2)$ (which hits $\F_2^b \setminus \{0\}$ uniformly),
+\begin{align*}
+  \E_{y_i \neq 0}\, S(X_i \mid Z, B, y, w)
+  &= S(X_i \mid Z_{-i}, B, y_{-i}, w_{-i}) - \E_{y_i \neq 0}\, S(Z_i \mid Z_{-i}, B, y, w) \\
+  &\le (b - 1)\,\E_{y_i \neq 0}\, S(Z_i \mid Z_{-i}, B, y, w).
+\end{align*}
+Rearranging gives $\sum_{i=1}^n \E_{y,w} I(Z_i : B \mid Z_{-i}, y, w) \le \frac{1}{b-1} I(X : B)$.
+
+\textbf{Step 4:} Combining Steps~1--3 gives~\eqref{eq:lemma1}, and splitting $\ket{\phi(z \mid y, w)}$ by Bob's POVM yields $W_H^{(B)}(M) \ge (1 - 2\sqrt{\varepsilon})\Adv^\pm(f)$.
+\end{proof}
+
+\begin{proposition}[Classical Sharpness and Exact 1D Non-Uniform Shearer]\label{prop:sharp}
+(1)~For classical $\rho_B(x)$, $1 - 2\sqrt{p(1-p)} \le 1 - H_2(p)$ tightens~\eqref{eq:lemma1} to $\frac{1}{b-1}$ (sharpness as stated is unproved). (2)~For any independent $X \in \F_2^b$ and $Y \sim p_Y$ on $\F_2^b \setminus \{0\}$, $H(X) - b\,\E_{y \sim p_Y} H(\langle X, y \rangle) \le D_{\mathrm{KL}}(p_Y \,\|\, \Unif(\F_2^b \setminus \{0\}))$, with coefficient $1$ of the KL term sharp in general (equality does \emph{not} hold on every affine subspace; numerics for $b=2,3$ are empirical).
+\end{proposition}
+
+%==============================================================================
+\section{Gates~1 \& 2: Single-Coordinate QSR and Direct-Sum Embedding}
+%==============================================================================
+
+\begin{lemma}[Zero-QIC Rigidity and Uniform Embedded $\AND_2$ Rectangles]\label{lem:and2}
+For $n = 1$ and $b \ge 2$: (1)~if $\QIC_{\mathrm{fib}}(\Pi \mid Z = 0) = 0$, then the $K_{2^b}$ fibre connectivity forces $\sigma_{B_R}(0 \mid u) = \sigma_{B_R}(1 \mid u)$ for all $u$; (2)~$g_b$ decomposes uniformly into embedded $\AND_2$ rectangles $\mathcal{R}_0$ (evaluating to $\begin{psmallmatrix}0&0\\0&1\end{psmallmatrix}$) and $\mathcal{R}_1$ ($\begin{psmallmatrix}1&1\\1&0\end{psmallmatrix}$) if and only if $b \ge 2$.
+\end{lemma}
+
+\begin{theorem}[Gate~1 Bounds: $\sqrt{R}$ up to polylog (modulo ABD) and conditional orthogonal-query bound]\label{thm:gate1}
+For every $n = 1$, $b \ge 2$, and $R$-round unitary EA protocol $\Pi$:
+\begin{enumerate}
+  \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+  \item \textbf{$R$-dependent, modulo ABD Lemma~14:} \[1-\E_uF(\sigma_{B_R}(0\mid u),\sigma_{B_R}(1\mid u))\le O_b(\mathrm{polylog}(R)\sqrt{R\min(\QIC_0,\QIC_1)}).\] The clean bound with $C_b$ independent of $R$ and no polylog factor is open (BGKMT-hard).
+  \item \textbf{Conditional zero-$R$-loss for orthogonal-query protocols (hypotheses as stated, not verified for Grover/Zeno here):} If Alice's isometry $U_t^{(A)}(x)$ is $x$-independent on $I - P_t$ with $\|P_t \Psi_{t-1}(z)\|^2 \le c_b I_t^{(z)}$ (covering Grover and Quantum Zeno), Cauchy--Schwarz cancels $R$:
+  \[
+    1 - \operatorname{Re}\braket{\Psi_R(0)}{\Psi_R(1)} \;\le\; 2c_b \sqrt{\QIC_{\mathrm{fib}}(\Pi \mid Z = 0)\,\QIC_{\mathrm{fib}}(\Pi \mid Z = 1)}.
+  \]
+\end{enumerate}
+On exact Quantum Zeno ($n=1, b=2, R=2T$), $\QIC_0 \sim T/4$, $\QIC_1 \sim \pi^2/(8T)$, and $(1-F)/\sqrt{\QIC_0\QIC_1} \to \frac{4\sqrt{2}}{\pi} \approx 1.80063 < 2$ (numerical claims up to $R=512$, six families, global ratio $\le2$, and single-step ratio $4.121$ are empirical and irreproducible as printed; no code/data).
+\end{theorem}
+
+\begin{theorem}[Gate~2 — Claimed exact direct-sum embedding (false as stated)]\label{thm:gate2}
+For embedded one-coordinate protocols $\Pi_{z,i}$ defined by conditioned sampling of other coordinates, in general $\sum_i\QIC_{\mathrm{fib}}(\Pi_{z,i}\mid Z_i=z_i)\ne\QIC_{\mathrm{fib}}(\Pi\mid Z=z)$, and no bound $\sum_i\QIC_{\mathrm{fib}}(\Pi_{z,i})\le Q(\Pi)$ is claimed: constant-$f$ wasteful xor-message protocols are counterexamples, and public/private sampling leakage is uncontrolled. The analogous exact equality for product distributions $\mu_p$ is also false as stated. A valid direct-sum budget requires an additional argument.
+\end{theorem}
+
+Consequently no unconditional $\Omega_b(\Adv_{\mathrm{H1}}(f)/R)$ bound follows from the statements above. Zero-$R$-loss conditioned Gate~1 plus a valid direct-sum budget plus Hamming-1 summation would imply $\Omega_b(\Adv_{\mathrm{H1}}(f))$; those ingredients are not presently established.
+
+%==============================================================================
+\section{Cut-Only Potential Refutations and the Yao--Zhou Resolvent Audit}\label{sec:cut-refutations}
+%==============================================================================
+
+\subsection{AM--GM Linear Equivalence and Wall~19 (Locked-Key Resend)}
+
+By AM--GM, the bilinear conditioned Gate~1 inequality $1 - F_R \le C_b\sqrt{\QIC_0\,\QIC_1}$ is strictly equivalent to the family of $p$-weighted linear inequalities
+\begin{equation}\label{eq:amgm}
+  \forall\, p \in (0, 1): \qquad p\,\QIC_0 + (1 - p)\,\QIC_1 \;\ge\; \frac{2}{C_b}\sqrt{p(1 - p)}\,(1 - F_R).
+\end{equation}
+A natural attempt to prove~\eqref{eq:amgm} is the cut-only $p$-weighted 1-round Alice Bellman envelope $\Psi^{(p)}(A_t \mid B_t) := \sup_{M'} \bigl(\lambda\sqrt{p(1-p)}(1 - F(B_t M')) - p I^{(0)}(M') - (1-p) I^{(1)}(M')\bigr)$. Base case needs a sharp fibre Lemma~1 (not the affinity version), Alice-turn telescoping is exact under halved-QIC conventions, and final-round bound is exact; Bob-turn monotonicity $(\star_p)$ fails unconditionally:
+
+\begin{theorem}[Wall~19 — Refutation of Cut-Only $\Psi^{(p)}$ via Zero-QIC Geodesic-Rotation and Locked-Key Resend]\label{thm:wall19}
+For every finite $C_b$, $p \in (0,1)$, $\lambda > 0$, and $b \ge 2$, the Bob-turn inequality $\Delta\Psi^{(p)} \le p I_B^{(0)} + (1-p) I_B^{(1)}$ is false:
+\begin{enumerate}
+  \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+  \item \emph{Zero-QIC Geodesic-Rotation ($n=1, b=2$, corrected):} Pre-value $\Psi^{(1/2)}=0.087332$ and $I_B^{(0)}=I_B^{(1)}=0$ are exact; claimed post-value $0.107775$ ($\Delta=+0.020443$) is not reproduced. The stated rotation family optimises to $\approx0.088324$, $\Delta\approx+0.001$. Locked-key below is the unconditional refutation.
+  \item \emph{Locked-Key Resend ($n=1, b \ge 2$):} Round~1: Bob sends $(y, w, K)$ with $K \sim \Unif(\F_2^b \setminus \{0\})$ (prepaid unhalved charge $\log_2(2^b-1)$; $\QIC_{\mathrm{fib}}$ contribution $\frac12\log_2(2^b-1)$ per branch; Alice retains $a$ and returns original registers without copies). Round~2: Alice computes the one-time-pad share $a = z \oplus \langle x, K \rangle$ and sends $(y, w, K)$ back to Bob; $\Psi^{(p)}$ drops strictly below maximal. Round~3: Bob resends $K$. Because $K$ is independent of $(Y, W)$ given $(a, x, Z=z)$, Round~3 has $I_B^{(0)} = I_B^{(1)} = 0$ identically, yet Alice unlocks $z = a \oplus \langle x, K \rangle$, jumping $\Psi^{(p)}$ back to its maximum $\lambda\sqrt{p(1-p)}$.
+\end{enumerate}
+\end{theorem}
+
+\subsection{Audit of the Yao--Zhou Resolvent Variational Potential}
+
+Yao and Zhou~\cite{YaoZhou26} recently introduced a resolvent variational information potential $V(\rho \,\|\, \sigma) := \frac{1}{2}\int_{1/2}^2 F_u(\rho \,\|\, \sigma)\,du$, derived from Petz's integral representation~\cite{Petz86} $D(\rho \,\|\, \sigma) = \int_0^\infty \frac{F_u(\rho \,\|\, \sigma)}{(1+u)^2}\,du$, where
+\[
+  F_u(\rho \,\|\, \sigma) \;:=\; \max_{M}\Bigl[2\operatorname{Re}\Tr\bigl(M^\dagger(\rho - \sigma)\bigr) - \Tr(M^\dagger \sigma M) - u\Tr(M \rho M^\dagger)\Bigr] \;=\; \Tr\bigl(M_u^\dagger(\rho - \sigma)\bigr),
+\]
+with maximizer solving the Sylvester equation $\sigma M_u + u M_u \rho = \rho - \sigma$. It satisfies exact local-isometry invariance, partial-trace monotonicity, and the Fawzi--Renner-free CMI bound $0 \le V(\rho_{ABC}, A, BC) - V(\rho_{AB}, A, B) \le \frac{9}{2}\,I(A : C \mid B)_\rho$. Implementing $V$ numerically (matching Petz's integral to $3.52 \times 10^{-11}$) and testing it on $g_2$ yields two sharp structural conclusions:
+
+\begin{proposition}[Yao--Zhou Resolvent Potential on $Z$-Ping-Pong vs.\ Locked-Key Resend]\label{prop:yaozhou}
+\leavevmode
+\begin{enumerate}
+  \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+  \item \textbf{Cross-branch $V$ and Locked-Key:} No general conservation $\Delta_t\Phi^{\mathrm{cross}}=0$ on ping-pong rounds holds (counterexamples exist); conservation holds only in the idealized sole-branch-register model. On Locked-Key, $\Phi_2^{\mathrm{cross}}$ is small but nonzero (Alice term), and Round~3 jumps it while $I_3^{(0)}=I_3^{(1)}=0$.
+  \item \textbf{Terminal single-branch $V$ vanishes identically on Locked-Key Resend for $g_2$:} At Round~3 of Locked-Key Resend, Alice holds $(x, K, z \oplus \langle x, K\rangle, z)$ and Bob holds $(y, w, K)$. Conditioned on $Z = z$, Alice's state is independent of $(y, w)$ and Bob's is independent of $x$, so all four terminal potentials vanish identically:
+  \[
+    V^{(0)}(U : A_3 \mid X) = V^{(0)}(X : B_3 \mid U) = V^{(1)}(U : A_3 \mid X) = V^{(1)}(X : B_3 \mid U) = 0,
+  \]
+  provided reference states equal actual marginals; conditioned on $Z=z$ single-branch $V$ does not measure knowledge of $z$, so this does not contradict Yao--Zhou's unconditioned use. Their perturbation bound is $\sum_{i\in I_A}[V(\rho_i(p))-V(\rho_{i-1}(p))]\le2C_1I_0+C_2rp$ for $\AND_2$; $\Omega(1/r)$ is the resulting QIC bound, not tightness of $O(I_0+rp)$.
+\end{enumerate}
+\end{proposition}
+
+%==============================================================================
+\section{Zero-Measure-Change Duality, 4-Line XOR, and Conditional Biased-$\mu_\delta$ Route}
+%==============================================================================
+
+We bypass cut-only potentials via zero-measure-change duality and XOR. The biased-$\mu_\delta$ QIC route via Touch\'ette compression~\cite{Touchette15} is conditional/open, not proved below.
+
+\subsection{Wall~20, Multi-Output \texorpdfstring{$\ell_2$}{l2} Collapse (Wall~21), and Single-Output Lifting}
+
+Attempting to lower-bound a compressed protocol $\widetilde{\Pi}_m$ on $\mu_\delta^{\otimes m}$ via Sherstov's $|\psi|^{\otimes K}$ measure change incurs a density ratio $\Lambda^K$, forcing Touchette's error $\eta \ll \Lambda^{-K}$ and re-introducing $R$ into the QSR overhead. Moving to a \emph{zero-measure-change} bound directly on $\mu_\delta^{\otimes m}$ encounters two sharp obstructions:
+
+\begin{proposition}[Walls~20 \& 21 — Unregularized Collapse and Multi-Output $\ell_2$ Collapse]\label{prop:walls20-21}
+\leavevmode
+\begin{enumerate}
+  \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+  \item \textbf{Wall~20 (Unregularized collapse):} Without enforcing global boundedness on high-weight strings $|z| > 4m\delta$, the degree-$d$ ($d = 4m\delta$) polynomials $q_{\hat{z}}(z) = (\prod_{j:\hat{z}_j=1} z_j)\prod_{r=|\hat{z}|+1}^d(1 - \frac{|z|-|\hat{z}|}{r-|\hat{z}|})$ satisfy $\E_{z \sim \Bern(\delta)^m}[\max_{\hat{z}}|\1[z=\hat{z}] - q_{\hat{z}}(z)|] \le (e/4)^{4m\delta} \to 0$.
+  \item \textbf{Wall~21 (Multi-output teleportation is natively $\ell_2$):} The naive sum bound $\sum_{\hat{z}} \gamma_2(P_{\hat{z}}) \le 2^{2C}$ is false even at $C = 0$ (if Bob outputs a surjective $\hat{z} = f(u)$, $\gamma_2(P_{\hat{z}}) = 1$ for every $\hat{z}$, summing to $2^m$). The exact teleportation factorization $P_{\hat{z}}(x,u) = \sum_{\tau \in \{0,1\}^{2C}} \langle \alpha_\tau(x) \mid \beta_{\tau,\hat{z}}(u)\rangle$ satisfies $\sum_{\tau_A} \|\alpha_\tau(x)\|^2 \le 1$ and $\sum_{\tau_B,\hat{z}} \|\beta_{\tau,\hat{z}}(u)\|^2 \le 1$. By block-diagonality of $g_b^{\otimes m}$ ($E_S E_T^T = 0$ for $S \neq T$, where $E_0 = J$, $E_1 = M_0 - M_1$, $\|E_1\|_{\op}/\|E_0\|_{\op} = 1/\sqrt{2^b - 1}$), every $C$-qubit EA protocol satisfies the tight $2^C$ bound
+  \[
+    2^C \;\ge\; \frac{\Pr_{\mu_\delta^{\otimes m}}[R(Z,\widehat{Z}) = 1] - \OPT_{\ell_2}(d, R)}{\bigl(1 + \OPT_{\ell_2}(d, R)\bigr)(2^b - 1)^{-d/2}},
+  \]
+  where $\OPT_{\ell_2}(d, R)$ enforces the $\ell_2$ constraint $\sum_{\hat{z}} q_{\hat{z}}(z)^2 \le 1$ ($\forall z$). Exact $S_m$-symmetrized LP/SOCP optimization (Table~\ref{tab:l1-l2}) shows that while $\OPT_{\ell_1}$ ($\sum_{\hat{z}} |q_{\hat{z}}(z)| \le 1$) has threshold $\Theta(m\sqrt{\delta})$, $\OPT_{\ell_2}$ collapses to $O(m\delta)$.
+\end{enumerate}
+\end{proposition}
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Exact $S_m$-symmetrized LP ($\OPT_{\ell_1}$) vs.\ dual SOCP ($\OPT_{\ell_2}$) on $\Bern(\delta)^m$ for exact match $R(z,\hat{z}) = \1[z=\hat{z}]$. $\OPT_{\ell_1}$ crosses $0.50$ at $d \approx m\sqrt{\delta}$, whereas $\OPT_{\ell_2}$ collapses to $d \approx 2m\delta$.}
+\label{tab:l1-l2}
+\begin{tabularx}{\linewidth}{@{}lrrrrrrr@{}}
+\toprule
+$(m, \delta)$ & $m\delta$ & $m\sqrt{\delta}$ & $d=1$ ($\ell_1$/$\ell_2$) & $d=2$ ($\ell_1$/$\ell_2$) & $d=3$ ($\ell_1$/$\ell_2$) & $d=4$ ($\ell_1$/$\ell_2$) & $d=6$ ($\ell_1$/$\ell_2$) \\
+\midrule
+$(12, 0.10)$ & $1.20$ & $3.79$ & $0.282 / 0.304$ & $0.315 / \mathbf{0.510}$ & $0.398 / 0.695$ & $\mathbf{0.506} / 0.838$ & $0.718 / 0.977$ \\
+$(16, 0.10)$ & $1.60$ & $5.06$ & $0.185 / 0.204$ & $\text{---} / 0.368$ & $0.268 / \mathbf{0.536}$ & $0.348 / 0.691$ & $\mathbf{0.503} / 0.907$ \\
+$(20, 0.05)$ & $1.00$ & $4.47$ & $0.358 / 0.369$ & $0.377 / \mathbf{0.531}$ & $0.430 / 0.677$ & $\mathbf{0.506} / 0.797$ & $0.667 / 0.943$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+For a single Boolean output, $\ell_1$ and $\ell_2$ coincide, eliminating Wall~21 while retaining zero measure change:
+
+\begin{theorem}[Single-Output Zero-Measure-Change Lifting Theorem]\label{thm:1out-lift}
+Let $h: \{0,1\}^m \to \{-1,+1\}$ be any Boolean function, $\mu$ any distribution on $\{0,1\}^m$, and $\widetilde{\mu}$ its uniform-fibre lift to $\mathcal{X}^m \times \mathcal{U}^m$ ($\widetilde{\mu}(x,u) = \frac{2^m}{|\mathcal{X}|^m|\mathcal{U}|^m}\mu(Z(x,u))$). Define the globally bounded polynomial optimum
+\[
+  \OPT_{1\text{-out}}(d, h, \mu) \;:=\; \max_{\substack{\deg(q) < d \\ |q(z)| \le 1\;\forall z \in \{0,1\}^m}} \E_{z \sim \mu}\bigl[h(z)\,q(z)\bigr].
+\]
+Then every $C$-qubit EA protocol $\widetilde{\Pi}_m$ on $g_b^{\otimes m}$ ($b \ge 2$) achieving error $\varepsilon_{\mathrm{err}}$ on $\widetilde{\mu}$ satisfies
+\begin{equation}\label{eq:1out-lift}
+  \begin{aligned}
+    2^C &\;\ge\; \frac{(1 - 2\varepsilon_{\mathrm{err}}) - \OPT_{1\text{-out}}(d, h, \mu)}{2\,(2^b - 1)^{-d/2}}, \\
+    C &\;\ge\; \frac{\log_2(2^b - 1)}{2}\,d - \log_2\!\left(\frac{2}{(1 - 2\varepsilon_{\mathrm{err}}) - \OPT_{1\text{-out}}(d, h, \mu)}\right).
+  \end{aligned}
+\end{equation}
+\end{theorem}
+\begin{proof}
+By strong LP duality, $\OPT_{1\text{-out}}(d, h, \mu) = \min_{\widehat{w}(S)=0\;\forall |S|<d} \sum_{z} |\mu(z)h(z) - w(z)|$. Let $w$ be an optimal dual witness and $\lambda(z) := |\mu(z)h(z) - w(z)|$, so $\sum_z \lambda(z) = \OPT_{1\text{-out}}(d, h, \mu)$ and $\|w\|_1 \le \|\mu h\|_1 + \|\lambda\|_1 \le 2$. Define $W(x,u) := \frac{2^m}{|\mathcal{X}|^m|\mathcal{U}|^m} w(Z(x,u))$. For any protocol bias matrix $P(x,u) \in [-1, 1]$:
+\begin{align*}
+  \langle W, P \rangle &\;\ge\; \E_{\widetilde{\mu}}\bigl[h(Z) P(X,U)\bigr] - \sum_{x,u} \frac{2^m}{|\mathcal{X}|^m|\mathcal{U}|^m}\,\lambda(Z(x,u))\,|P(x,u)| \;\ge\; (1 - 2\varepsilon_{\mathrm{err}}) - \OPT_{1\text{-out}}(d, h, \mu).
+\end{align*}
+Conversely, $\gamma_2(P) \le 2^C$ (exact teleportation factorization for a single matrix) and orthogonal Fourier expansion of $W$ on $g_b^{\otimes m}$ give $\langle W, P \rangle \le 2^C \sqrt{|\mathcal{X}|^m|\mathcal{U}|^m}\|W\|_{\op} = 2^C \max_{|S|\ge d} |2^m\widehat{w}(S)|(2^b-1)^{-|S|/2} \le 2^C \|w\|_1 (2^b-1)^{-d/2} \le 2 \cdot 2^C (2^b-1)^{-d/2}$. Rearranging yields~\eqref{eq:1out-lift}.
+\end{proof}
+
+\begin{corollary}[Direct Zero-$R$-Loss Lifting for All Partial Functions]\label{cor:sherstov}
+By Sherstov pattern-matrix~\cite{Sherstov11}, $Q^*_{0.01}(f \circ g_b^{\otimes n}) = \Omega(\log_2(2^b - 1)\,\widetilde{\deg}_{1/3}(f))$ for partial $f$ (hence $\Omega(\sqrt{\Adv^+(f)})$, not $\Adv^\pm$); this does not follow directly from Theorem~\ref{thm:1out-lift} applied to a dual polynomial. Conditional on $\OPT_{1\text{-out}}(\lfloor\sqrt N/2\rfloor,\OR_N,\Bern(1/N)^N)\le0.30$ for all $N$ (numerically $0.2783$ at $N=100$; uniform bound unproved, not Paturi), Theorem~\ref{thm:1out-lift} gives distributional $\Omega_b(\sqrt N)$ for $\OR_N$.
+\end{corollary}
+
+\subsection{The 4-Line Distributional XOR Lemma}
+
+\begin{theorem}[Distributional XOR Lemma for $\OPT_{1\text{-out}}$]\label{thm:xor}
+Let $f: \{0,1\}^N \to \{-1,+1\}$ and $\mu$ be any distribution on $\{0,1\}^N$. If $\OPT_{1\text{-out}}(d_1, f, \mu) = \alpha < 1$, then for every $K \ge 1$ and $c \in (0, 1/2)$,
+\begin{equation}\label{eq:xor}
+  \OPT_{1\text{-out}}\!\bigl(\lceil c K d_1 \rceil,\; f^{\oplus K},\; \mu^{\otimes K}\bigr) \;\le\; \lceil cK\rceil\,\rho(\alpha, c)^K,
+  \qquad \rho(\alpha, c) := \alpha \Bigl(\frac{1 + \alpha}{\alpha}\Bigr)^c 2^{H(c)}.
+\end{equation}
+In particular, since $\rho(\alpha, c) \to \alpha < 1$ as $c \to 0^+$, there exists $c = c(\alpha) > 0$ with $\rho(\alpha, c) < 1$ and $\OPT_{1\text{-out}}(\lceil c K d_1 \rceil, f^{\oplus K}, \mu^{\otimes K}) \le 2^{-\Omega_\alpha(K)}$.
+\end{theorem}
+\begin{proof}
+Let $w_1$ be an optimal dual witness for $\OPT_{1\text{-out}}(d_1, f, \mu)$, so $\widehat{w}_1(S) = 0$ for $|S| < d_1$, $e_1 := \mu f - w_1$ has $\|e_1\|_1 = \alpha$, and $\|w_1\|_1 \le 1 + \alpha$. Expand $(\mu f)^{\otimes K} = (w_1 + e_1)^{\otimes K}$ and set $t_0 := \lceil c K \rceil$,
+\[
+  W \;:=\; \sum_{\substack{T \subseteq [K] \\ |T| \ge t_0}} \bigotimes_{j=1}^K \begin{cases} w_1 & j \in T, \\ e_1 & j \notin T. \end{cases}
+\]
+If $S = (S_1,\dots,S_K)$ has $\sum_j |S_j| < t_0 d_1$, then every $|T| \ge t_0$ contains some $j^\star \in T$ with $|S_{j^\star}| < d_1$, forcing $\widehat{w}_1(S_{j^\star}) = 0$ and hence $\widehat{W}(S) = 0$. The remainder $E = (\mu f)^{\otimes K} - W$ consists of all $|T| < t_0$, so by triangle inequality and multiplicativity of $\|\cdot\|_1$:
+\[
+  \OPT_{1\text{-out}}(t_0 d_1, f^{\oplus K}, \mu^{\otimes K}) \;\le\; \|E\|_1 \;\le\; \sum_{k=0}^{t_0 - 1} \binom{K}{k} (1 + \alpha)^k \alpha^{K-k} \;\le\; (c K)\,\rho(\alpha, c)^K. \qedhere
+\]
+\end{proof}
+
+Exact LP verification on $\Bern(1/N)^N$ confirms $\OPT_{1\text{-out}}(\lfloor\sqrt{N}/2\rfloor, \OR_N, \Bern(1/N)^N) \in [0.277, 0.288]$ for $N \in \{16, 36, 64, 100\}$. At $\alpha = 0.30$ and $c = 0.321$, $\rho(0.30, 0.321) = 0.8997 < 0.90$, giving degree $d\approx0.16K\sqrt N$ up to floor losses (not uniform as stated). Direct $K=2$ LP at $N=16$: $\OPT_{K=2}(4)=0.1468$ (code not reproduced).
+
+\subsection{Universal Zero-\texorpdfstring{$R$}{R}-Loss Biased-\texorpdfstring{$\mu_\delta$}{mu\_delta} QIC and Partial-Function Lifting}
+
+\begin{theorem}[Universal Biased-$\mu_\delta$ QIC Bound --- Open / Conditional Claim (not proved)]\label{thm:1coord-qic}
+Let $b \ge 2$, $\delta \in (0, 1/4]$, and let $\Pi_1$ be any $R$-round EA protocol on a single copy of $g_b$ with communication $Q_1$ and bias $\Pr[\Pi_1 = 1 \mid Z = 1] - \Pr[\Pi_1 = 1 \mid Z = 0] \ge \gamma > 0$. Then
+\begin{equation}\label{eq:1coord-qic}
+  \QIC(\Pi_1; \mu_\delta) \;=\; \Omega\!\left(\frac{\log_2(2^b - 1)\cdot \gamma^2 \sqrt{\delta}}{\log(Q_1 / \delta)}\right),
+\end{equation}
+with no $R$-dependence, is conjectured. It is of product-Gate-1 strength. The attempted proof below does not establish it: bias must be conditional per fibre, Touch\'ette compression is per-instance marginal not joint simulation, majority/rare-$z$ erasure is unhandled, AEP dimension-independence is unproved, and absorbing overhead into $O(KN\QIC)$ is circular.
+\end{theorem}
+\begin{proof}[Attempted proof — gaps as noted]
+Set $N := \lceil 1/\delta \rceil$, $K := \lceil (Q_1 + R)^2 N \rceil$, $m := KN$, $t := \lceil \frac{100}{\gamma^2} \ln(KN) \rceil$, and $\eta := 0.01/t$. On $m$ i.i.d.\ classical inputs $(X, U) \sim \mu_\delta^{\otimes m}$, run Touchette's QSR compression~\cite{Touchette15,BCT16} on $\Pi_1^{\otimes m}$ independently $t$ times (fresh entanglement and dummy randomness each run) at trace-distance error $\eta$ per run. By Tomamichel's AEP for smooth conditional entropy~\cite{Tomamichel12}—whose second-order constant depends only on the message qubit counts $q_s$ and is independent of $\dim(A_s, B_s)$—each run communicates
+\[
+  C_{\mathrm{rep}} \;\le\; \frac{1}{2} m\,\QIC(\Pi_1; \mu_\delta) + O\!\left(Q_1\sqrt{m\log(Rt)} + R\log(Rt)\right) \;=\; O\bigl(KN\,\QIC(\Pi_1; \mu_\delta)\bigr),
+\]
+so total communication is $C = t\,C_{\mathrm{rep}} = O\bigl(\frac{\log(Q_1/\delta)}{\gamma^2} KN\,\QIC(\Pi_1; \mu_\delta)\bigr)$ (zero $R$-loss). By Hoeffding's inequality and a union bound over all $m$ coordinates, thresholding the empirical average of the $t$ runs recovers every $Z_j$ simultaneously with probability $\ge 0.999$, computing $\OR_N^{\oplus K}$ on $\mu_\delta^{\otimes KN}$ with total error $\varepsilon_{\mathrm{err}} \le 0.011$. Applying Theorem~\ref{thm:xor} ($d = \lceil 0.16 K \sqrt{N} \rceil$, $\OPT_{1\text{-out}} \le 0.01$) and Theorem~\ref{thm:1out-lift} yields $C \ge 0.08\log_2(2^b - 1)\,K\sqrt{N} - O(1)$. Dividing by $KN\log(Q_1/\delta)/\gamma^2$ proves~\eqref{eq:1coord-qic}.
+\end{proof}
+
+\begin{corollary}[Product-Sensitivity Lifting — Invalid as Stated; $\OR_n$ Salvage]\label{cor:prod-lift}
+Product-sensitivity lifting for general partial $f$ does not follow: embedded bias is not $\sigma_i-0.02$ (at best $\sigma_i(1/2-\varepsilon)$ under extra hypotheses), and Wall~22 blocks the black-box route. For $\OR_n$, $\Omega(\log_2(2^b-1)\sqrt n)$ follows from approximate degree; a QIC-route $\Omega(\sqrt n/\log^2n)$ is conditional on the open claim above.
+\end{corollary}
+
+%==============================================================================
+\section{Delimited Open Frontier: Wall~22 and Full \texorpdfstring{$\Adv^\pm(f)$}{Adv+-(f)}}
+%==============================================================================
+
+To lift full $\Adv^+(f)$ beyond $\widetilde{\deg}_{1/3}(f)$ and product-sensitive functions, Gate~2 must condition on fixed $Z = a \in D_0$ and $Z = b \in D_1$ which would bound \emph{conditioned} QIC rather than unconditioned $\QIC(\Pi_1; \mu_\delta)$.
+
+\begin{proposition}[Wall~22 — Weak $Z$-Ping-Pong (teleportation invariance withdrawn)]\label{prop:wall22}
+\leavevmode
+\begin{enumerate}
+  \setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+  \item \textbf{Telescoping identity (Cost of Forgetting~\cite{LT17}):} $\sum_{t\text{ odd}} I(Z : M_t \mid B_{t-1}, U) = I(Z : B_R \mid U) + \sum_{t\text{ even}} I(Z : M_t \mid B_t, U)$. For $Z$-retentive protocols $\Delta_Z\le h_2(\delta)$ (halved convention). Without retention, weak $Z$-ping-pong achieves $\Delta_Z=\Theta(Rh_2(\delta))$ with conditioned QIC $O_b(1)$; no black-box bound $\Delta_Z=O(\QIC_{\mathrm{cond}})$ exists. Function-level elimination is product-Gate-1/QICZ strength.
+  \item \textbf{Teleportation:} Teleportation preserves input--output behaviour at twice the communication but does not preserve $\Delta_Z$ termwise; earlier invariance claim is withdrawn.
+  \item \textbf{Asymmetric vs.\ balanced split:} On weight-$\le 1$ strings $\nu_m$ ($H(Z) = O(\log m)$), $\sqrt{\QIC_0\QIC_1} + O(R\log m)/\sqrt{m} \ge \Omega_b(1)$ at $m = \QIC_1/\QIC_0$, killing $Z$-ping-pong whenever $\QIC_1/\QIC_0 \gg R^2\log^2 R$ but leaving balanced coordinates ($\delta = \Theta(1)$) open.
+\end{enumerate}
+\end{proposition}
+
+\begin{openproblem}[History-Priced Conditioned Gate~1 at Balanced $\delta = \Theta(1)$]\label{open:gap1}
+Prove $1 - \E_u F(\sigma_{B_R}(0 \mid u), \sigma_{B_R}(1 \mid u)) \le C_b\sqrt{\QIC_0\,\QIC_1}$ (zero $R$-loss) for arbitrary smooth $R$-round unitary EA protocols on $n = 1, b \ge 2$. By Wall~19, Wall~22, and Proposition~\ref{prop:yaozhou}, the history-priced safe-bank route attempted for this is now closed negatively (Section~\ref{sec:safebank}: the potential is identically at its ceiling), so a proof needs changed charge semantics or a different invariant altogether. History-priced is not proved necessary for all proofs.
+\end{openproblem}
+
+\begin{openproblem}[Vector-Valued Gate~1 for General $d_H(z,z') > 1$ and $\Adv^\pm(f)$]\label{open:gap2}
+Upgrade Gate~1 to extract vectors $\ket{v_{z,i}}$ from $\Pi$ satisfying $\|v_{z,i}\|^2 \le C_b\, q_{z,i}$, $\sum_iq_{z,i}\le Q(\Pi)$ (real/complex convention to fix) and the dual adversary factorization~\eqref{eq:dual-adv}, $\sum_{i : z_i \neq z'_i} \braket{v_{z,i}}{v_{z',i}} = 1 - O(\sqrt{\varepsilon})$ for all $(z, z') \in D_0 \times D_1$.
+\end{openproblem}
+
+%==============================================================================
+\section{Update 20--23 December: Status Legend and What Changed}
+%==============================================================================
+
+This edition updates the corrected 21 December monograph through the
+evening of 23 December 2026. It is a working research monograph for
+adversarial review and competition, \emph{not} a proved-results paper:
+do not circulate it, or any earlier edition, as established. Every
+headline claim below carries one of four labels.
+\textbf{[Proved]} means a complete argument is recorded in the cited
+internal note and passed an independent audit front (hand re-derivation
+plus rerun exact scripts); it does not mean peer review.
+\textbf{[Verified]} means exact computation in a stated finite range
+(integer programming, exact enumeration, modular rank, or rerun script);
+the range is part of the claim. \textbf{[Open]} means neither proved
+nor refuted, with the gating lemma named. \textbf{[False]} means
+refuted as stated, by an explicit counterexample. Lean formalizations,
+where they exist, are algebraic cores (``scaffolding'': entropy or
+geometry steps enter as hypotheses) unless explicitly said otherwise;
+no Lean proof is claimed for the safe-bank ceiling or for B-pair.
+
+Three things changed since 21 December. First, the history-priced
+``safe bank'' potential proposed to repair Wall~19 was carried to a
+clean end: its copy-retained form was proved via a weighted channel
+lemma, and then the general form was shown to sit at its absolute
+ceiling at every cut, so the route is dead, not merely blocked
+(Section~\ref{sec:safebank}). Second, the transport (Fourier/defect)
+programme pinned its classical boundary constant exactly:
+$\alpha_2=2/3$ (Section~\ref{sec:transport}). Third, work shifted to
+the rank-three tensor null cone, where the pairwise-vanishing bound
+``B-pair'' was proved in the coordinate case and in its Block-2 half,
+and reduced to one named lemma (LKPL) whose dimension count warns it
+may fail at large level (Section~\ref{sec:bpair}). A summary of the
+adjacent commutator-gadget (Gcomm) results is in
+Appendix~\ref{app:gcomm}; it is included because its open equality
+$QH_3Q$ is in the ranked queue, not because it implies anything here.
+
+%==============================================================================
+\section{Transport Defect: Classical \texorpdfstring{$\alpha_2=2/3$}{alpha2=2/3} Exactly}\label{sec:transport}
+%==============================================================================
+
+\paragraph{Definitions.} For a register $T$ held jointly from Alice-side
+$A'$ and Bob-side $B'$ local post-processing, the \emph{transport
+defect} is
+$\Delta(T)=\sum_i\bigl[I(V_i:T\mid Y,W,V_{-i})-
+\E_a I(\langle X_i,a\rangle:T\mid Y,W,V_{-i})\bigr]$,
+where $V_i=\langle X_i,Y_i\rangle$ is the unmasked inner product: it
+measures how much more $T$ knows about the true directions $Y_i$ than
+about a random direction $a$. The \emph{discounted stock} is
+$\Lambda^\alpha=\sup_{A',B'}[\Delta(A'B')-\alpha\log_2\dim A']$;
+$\alpha_b$ is the smallest $\alpha$ making the initial stock
+$\Lambda^\alpha_0\le0$. The \emph{deferred-message lemma} (DM) would
+say a message of $q$ bits can create at most $\alpha q$ new defect
+after suitable label-stripping of the retained register. The
+hash-parity protocol achieves cumulative ratio
+$1/\log_2(2^b-1)=0.63093$ at $b=2$; the transport rate constant
+$\kappa_2=1.262$ (twice that, in redundancy units) remains unbeaten
+\textbf{[Verified: no better protocol found; optimality Open]}.
+
+\begin{theorem}[Transport boundary constant, 20 December]\label{thm:alpha}
+\textbf{[Proved]} Classically,
+$\Delta(A'B')\le\frac{1-1/M}{b-1}\log_2|A'|$ with $M=2^b-1$ and no
+$O(1)$ term, so $\alpha_2\le2/3$ and $\alpha_3\le3/7$; and a random
+linear compound pad $A'=L(X\oplus k)$, $B'=(\langle k_i,Y_i\rangle)_i$
+attains $\Delta\ge\frac{2n}{3}(1-2^{-s})$ with $\log_2|A'|\le n+s$,
+so $\alpha_2=2/3$ exactly and $\Lambda^\alpha_0=\Theta(n)$ for every
+$\alpha<2/3$. In particular $\Lambda^{1/2}$ is \textbf{[False]} as a
+creation stock (refuted already at zero communication), and pointwise
+DM is \textbf{[False]} for every $\alpha_2<2/3$ (adapted-gauge
+counterexample: defect $2n/3$ created by an $n$-bit message whose
+every label-stripped form has non-positive defect). A restricted
+DM$_{2/3}$ is \textbf{[Proved]} and tight under a fake-leakage budget
+$\Phi(A',U)=O(q)$. Quantumly the same proof gives $\alpha_2\le4/3$
+(superdense-coding cap $I(X:S\mid Y,W)\le2\log_2\dim A'$), so quantum
+$\alpha_2\in[2/3,4/3]$ is \textbf{[Open]}. The level invariant and
+DM$_{2/3}$ creation at coefficient $2/3$ remain \textbf{[Open]};
+constants previously derived from $\alpha=1/2$ must be recomputed.
+A spread-family estimate is disputed between fronts for
+$p\in(1/3,0.471695]$ and must not be cited in that range.
+\end{theorem}
+
+Dead transport stocks, do not restart \textbf{[False]}: undiscounted
+$\Lambda$, $\Lambda^{1/2}$, selection-credit, history-aware and
+partition stocks, moment/discard/per-round potentials, pointwise DM
+below $2/3$, fixed-$A'$ DM. Lean: 9 chaining theorems, standard
+axioms, scaffolding only.
+
+%==============================================================================
+\section{Safe Bank: Copy-Retained Theorem, Then Ceiling and Death}\label{sec:safebank}
+%==============================================================================
+
+\paragraph{Definitions.} Wall~19 (Section~\ref{sec:cut-refutations})
+killed cut-only potentials $\Psi^{(p)}$: prepaid key information can
+be spent twice because the potential forgets history. The
+\emph{history-priced bank} charged each message for the information it
+reveals and conditioned on the full retained register. Its
+\emph{safe} form $\Phi_C^{\mathrm{safe}}$ at a cut is the supremum,
+over Bob ``unlock'' isometries producing a sent register $N$ and a
+retained register $t$ and over Alice candidate outputs $U$, of
+$V_C=\Psi_t-Cq_B$, where $\Psi_t=L\delta-(pc_0+qc_1)$,
+$L=\sqrt{p(1-p)}$ ($L=1/2$ at $p=1/2$), $\delta$ is how well
+$(t,U)$ distinguishes $Z=0$ from $Z=1$ fibre by fibre, $c_z$ is the
+candidate's fibre-conditioned information cost, and $q_A,q_B$ are
+Alice's and Bob's fibre-conditioned charges. The \emph{creation
+lemma} CL$^{\mathrm{safe}}$ would bound the potential's increase on
+Alice's turn by $Kq_A$; Base$^{\mathrm{safe}}$ would bound its initial
+value. \emph{Copy-retained} means $t$ must contain an untouched copy
+of the message and coin; \emph{general} $t$ may be any
+$Y$-dependent collapse of them. Alphabets/dimensions are unrestricted
+in these semantics; that is load-bearing below.
+
+\begin{theorem}[Weighted channel lemma and copy-retained CL, 22 December]\label{thm:wcl}
+\textbf{[Proved, audit-passed]} Both the exponential and logarithmic
+weighted channel lemmas (WCL) hold: the entropy inequality
+$\sum_D2^{T_D-s_D}\le3$ over the three direction labels $D$ at $b=2$,
+reduced to five vertex types T0--T4 of the Shannon polytope, each at
+most $3$ in a stronger $h$-only form (all $h\in[0,1]^3$, realizable or
+not), equality iff all $h_D$ are equal. (One false step was caught and
+repaired: type T3 is $H$-independent, not decreasing in $H$; the bound
+used was true as an equality.) Consequently initial-cut
+CL$^{\mathrm{safe}}$ with $K=1/2$ and Base$^{\mathrm{safe}}$ hold
+\textbf{for copy-retained unlocks only}. The copy restriction is
+load-bearing: copy monotonicity and the label-$t$ excess bound
+$E\le q_B$ are \textbf{[False]} exactly ($E=1/6$, $q_B=0$,
+$q_A=2/3$), and a single $Y$-selective flag in general $t$ gives
+$\Psi=1/6$ at $q_A=q_B=0$, refuting the folded inequality
+$\Psi_t-q_B\le Kq_A$ and Base$^{\mathrm{safe}}(C)$ for every finite
+$K,C$ \textbf{[False, exact]}.
+\end{theorem}
+
+\begin{theorem}[Safe potential is maximal; route dead, 22 December evening]\label{thm:ceiling}
+\textbf{[Proved, three fronts plus independent audit]}
+$\Phi_C^{\mathrm{safe}}\equiv L$ at every cut, for every $C\ge0$,
+$b\ge2$, $p\in(0,1)$, classically and quantumly (coherent embedding
+density-matrix verified). Construction ($b=2$): two independent key
+bits $\kappa_0,\kappa_1$; Bob sends
+$N=(\kappa_0\oplus W,\kappa_1\oplus W)$ and retains
+$t=\kappa_0\oplus W$, $\kappa_1\oplus W$, or
+$\kappa_0\oplus\kappa_1$ according as $Y$ is the first, second, or
+third direction; candidate
+$U=(N_0\oplus h(X),N_1\oplus\ell(X))$. In every direction $(t,U)$
+determines $Z$ exactly ($\delta=1$) while each component of $U$ stays
+padded by an independent key ($c=0$) and $N$ is uniform independent
+of everything ($q_B=0$; dummy message $q_A=0$). Covering $k$ of the
+$M=2^b-1$ directions gives $\delta=k/M$; covering all saturates at
+any $b$. Hence the increment inequality holds only vacuously at
+$K=0$ (both sides already at the ceiling), telescoping gives nothing
+stronger than the trivial $\delta_R\le1$, and no history-aware
+potential $F(\mathrm{history},\mathrm{cut})$ with initial value
+$\le0$, charge-bounded increments, and final value $\ge L\delta_R$
+exists in these semantics, because the covering is an actual
+zero-charge two-message protocol with $\delta_R=1$. The earlier
+$\sup V=1/6$ evidence was an artifact of binary candidates: one flag
+fits in a binary $U$, two do not (the construction needs
+$|N|=|U|=4$, $|t|=2$ at $b=2$).
+\textbf{[Verified]} exact enumeration at $b=2$ ($k=1,2,3$) and $b=3$
+($k=1,2,7$), $p=1/2,1/4$; 1,232 optimization starts, none above $1/2$;
+random search misses the corner (best $\approx0.1666$), explaining the
+$1/6$ conjecture. No Lean claimed.
+\end{theorem}
+
+What survives: the copy-retained WCL theorem (it does not telescope,
+because real Bob turns are $Y$-dependent and bake flags into the
+retained register), and changed-semantics variants only
+\textbf{[Open, none currently pursued]}: unconditioned-QIC charges
+(the covering's unconditioned-but-$t$-conditioned Alice charge is
+$k/M$, i.e.\ $1$ when covering --- fibre conditioning is exactly the
+flaw), an alphabet/dimension budget (restricted suprema, including
+binary $1/6$, unproved), copy-retained telescoping repairs, or a
+stronger incremental cost. Dimension is not metered by the charges;
+any future potential in this family must price key/flag creation at
+the full ceiling $L$, not $1/6$, or change what is charged. Gate~1
+itself is not refuted by any of this.
+
+%==============================================================================
+\section{Rank-Three Null Cone and B-Pair}\label{sec:bpair}
+%==============================================================================
+
+\paragraph{Definitions.} The \emph{null cone} of
+$SL_n^{\otimes3}$ is the set of tensors $T\in(\C^n)^{\otimes3}$ that
+a one-parameter subgroup can drive to zero, equivalently those with a
+\emph{destabilizing flag}: weighted bases in the three slots making
+every nonzero entry have positive total weight. Question: is
+null-cone membership in NP, i.e.\ does every null tensor have a
+polynomial-size, deterministically checkable witness? \textbf{[Open
+unconditionally; in NP under GRH + Miltersen--Vinodchandran,
+Section~\ref{sec:nullcone-am}]}. Three claims must be kept separate: (i) the canonical
+Kempf flag (the optimal destabilizing flag) can be exponentially tall
+--- conditional on cited Kempf--Ness theory, for the explicit
+\emph{coupled tensor} $T_{\mathrm{coupled}}$ in dimension $n=7m+4$
+with entries in $\{-1,0,1,2\}$ and unique Kempf flag of height
+$2(2^m-1)$; (ii) every explicit flag is tall (``Lemma~B'')
+\textbf{[Open]}; (iii) membership is outside NP \textbf{[not established;
+conditionally false under GRH + Miltersen--Vinodchandran]} --- $T_{\mathrm{coupled}}$ has a short succinct
+certificate, so (i) does not imply (iii). Lowest-step rigidity is
+\textbf{[False]}: for $m\ge12$ there are rational isotropic triples
+of dimension $4m$ and height $O(m)$ (broken-link construction);
+extension to a full flag is what fails. Monomial certificates are
+sound but likely incomplete (optimal monomial certificate for the
+additive variant refuted, including torsion); derivation-DAG/IPS
+certificates are sound, completeness equivalent to equational proof
+size for filtration subspaces; a TOWER certificate sits between
+derivation-DAG and NP. Stepwise Kempf is conditional on a missing
+lemma ML, sharpened to a selection identity SEL
+($\sum\gamma_t\delta_t=0$). All-flags averaging/coarsening claims
+audited 21 December are \textbf{[False/unproved as stated]}.
+Arithmetic tensor geometry transfers to neither this problem nor the
+quantum programme \textbf{[False as a bridge: sign/placement
+blindness; $T_{\mathrm{coupled}}$ has ATG price $\le\frac32\log_2n$
+and height $2^{m+1}$]}.
+
+\paragraph{B-pair.} Subspaces $U,V,W\subset\C^n$ \emph{pairwise vanish
+slotwise} if $T(U,V,\cdot)=T(\cdot,V,W)=T(U,\cdot,W)=0$ (each pair
+leaves a different slot free; this is the flag-relevant reading ---
+$T_{\mathrm{coupled}}$ is not cyclically symmetric, and an early
+front's literal-cyclic reading was caught by audit and corrected;
+its gates were false by exactly $+1$ each). \textbf{Conjecture
+B-pair [Open]:} $\dim U+\dim V+\dim W\le n$. It would kill two-step
+destabilizing flags, whose lowest pieces need balanced dimension
+$\approx3m$ each. The tensor splits into Block~1 (``PA'', $6m$
+coordinates, $m$ levels of six) and Block~2 ($m+4$ coordinates).
+$\mathrm{inc}_t$ is level $t$'s total new dimension across the three
+modes; the \emph{Level Increment Lemma} $\mathrm{inc}_t\le6$ for all
+$t$ would give total $\le n+26$.
+
+\begin{theorem}[B-pair progress, 23 December, audit-passed]\label{thm:bpair}
+\textbf{[Proved]} (a) Coordinate case: if $U,V,W$ are spanned by
+coordinate vectors, $\dim U+\dim V+\dim W\le n$ for all $m\ge1$, by an
+explicit partition of all $3n$ mode-coordinates into $n$ triangles.
+Balanced coordinate maximum is $7m/3+O(1)$, not $2m$ (first exceeds
+$2m$ at $m=8$ with a $17,17,17$ triple; still below the $3m$ gate).
+(b) Pair bound $\dim U+\dim V\le n$ for arbitrary subspaces in every
+slot, via an invertible slice. (c) Block-2 half: augmented triple sum
+$\le m+15$ slotwise for all $m$ (case analysis on the $b_0$
+functionals; coordinate maximum exactly $m+6$, so an $m+5$ gate is
+false), giving unconditional total $\le10m+16$ against target
+$n=7m+4$. (d) Level Increment at $t=1$ for all $m\ge3$; concentrated
+case (one mode carrying all four level-$t$ $P$-functionals) has
+$\mathrm{inc}_t\le7$ with at most one leakage auxiliary component,
+and an explicit leakage family attains $7$ in the level-local
+equations, so no purely local proof can work. (e) Concentrated excess
+at $t=2$ is impossible for all $m\ge3$ (all four leakage types,
+including top case $m=3$), and $\mathrm{inc}_1+\mathrm{inc}_2\le12$
+for $m\ge4$. (f) Slice-algebra safety net:
+$\sum\dim\pi_{PA}\le9m$ for $3\le m\le60$ (dual determinant nonzero
+mod $1000003$; sufficiency only --- ``iff'' is \textbf{[False]}),
+primal cyclicity for general $m\ge5$ with no determinant hypothesis.
+\textbf{[Verified]} triangle packing $m=1..30$; coordinate maxima by
+integer programming $m\le12$ (balanced $17,19,21,23,26$ at
+$m=8..12$); Block-2 coordinate maximum $m+6$ ($m=3..12$ ILP, families
+attaining it $m=3..60$); Grassmannian counterexample search $m=3..6$
+balanced and sum-$n+1$ profiles, no near-miss (best residuals are
+upper-bound evidence for tested profiles with a singular-value floor,
+not proof; the leakage near-miss regime is outside that scope).
+No Lean claimed.
+\end{theorem}
+
+\begin{openproblem}[LKPL and the averaged form]\label{open:lkpl}
+For $t\ge3$, concentrated excess is \emph{exactly} equivalent to
+failure of LKPL: $\dim\pi_t(\ker B_y)\le5$ for the descent system
+$B_y$ (converse construction gives $\mathrm{inc}_t=(6,1,0)$).
+Tested projection dimensions are $\le4$, but the audit's sharpened
+dimension count has excess $6t-42$, favourable to solutions from
+$t\ge8$: the Level Increment Lemma as stated may be \textbf{false at
+large $t$} even though $t=1,2$ hold. Decisive fork: prove LKPL for
+$t=3..7$ where the count is unfavourable, in parallel with a serious
+$t\ge8$ counterexample search; or prove the averaged form
+$\sum_t\varepsilon_t=O(1)$ ($\varepsilon_t$ = excess over $6$), which
+suffices and survives sparse large-$t$ excess. Also open:
+non-concentrated distributions ($s_t=4$ split $(3,1,0)/(2,2,0)/(2,1,1)$
+etc.; an exact $\mathrm{inc}_2=7$ for $m\ge4$ must now be
+non-concentrated), $m=3$ pair bound (two explicit obstruction
+patterns, plus a $\beta$-activity pattern from the audit repair),
+sharp Block-2 constant in $[6,15]$ (conjectured $6$; cosmetic unless
+Block~1 lands), dual cyclicity band system for general-$m$ $9m$,
+B-ext closed form, SEL/TOWER certificates. B-pair would not by itself
+put null-cone membership in NP.
+\end{openproblem}
+
+%==============================================================================
+\section{Null Cone in NP: Conditional Theorem via Hilbert--Mumford and Koiran}\label{sec:nullcone-am}
+%==============================================================================
+
+\paragraph{Setting.} $G=SL_n^{\times3}$ acts on $T\in\Z^{n\times n\times n}$
+(dense input size $N=n^3\cdot\max\mathrm{bits}$). $\mathcal N$ is the null cone.
+For $S\subseteq[n]^3$ call $S$ \emph{torus-unstable} if the linear program
+\[
+\textstyle\sum_i a_i=\sum_j b_j=\sum_k c_k=0,\qquad a_i+b_j+c_k\ge1\ \ \forall (i,j,k)\in S
+\]
+is feasible over $\Q$.
+
+\begin{lemma}[Pattern form of Hilbert--Mumford]\label{lem:pattern}
+\textbf{[Proved]} $T\in\mathcal N$ iff there are a torus-unstable $S$ and
+$g=(g_1,g_2,g_3)\in GL_n^{\times3}(\C)$ with $\supp(g\cdot T)\subseteq S$.
+\end{lemma}
+\begin{proof}
+($\Rightarrow$) Hilbert--Mumford gives a one-parameter subgroup $\lambda$ of $G$ with
+$\lambda(t)T\to0$ ($t\to0$). Every one-parameter subgroup is conjugate into the diagonal torus:
+$\lambda(t)=h^{-1}D(t)h$, $D(t)=(\diag t^{a},\diag t^{b},\diag t^{c})$
+with integer $a,b,c$ each summing to $0$. Then $\lambda(t)T\to0$ iff
+$D(t)(hT)\to0$ iff $hT$ is supported on $S:=\{a_i+b_j+c_k>0\}$, which is
+torus-unstable with these integer weights. ($\Leftarrow$) Scale a rational LP
+solution to integer weights, rescale each $g_r$ by a scalar into $SL_n$
+(scalars do not move supports), and conjugate the resulting diagonal
+one-parameter subgroup by $g^{-1}$; it drives $T$ to $0$.
+\end{proof}
+
+\begin{theorem}[Null cone is in AM under GRH]\label{thm:nullcone-am}
+\textbf{[Proved, modulo cited theorems]} Assuming GRH, membership in
+$\mathcal N$ for integer $3$-tensors is in $\mathrm{AM}\subseteq\Pi_2^p$.
+The cited inputs are Koiran's theorem that Hilbert's Nullstellensatz (HN:
+deciding complex solvability of an integer polynomial system) is in AM under
+GRH \cite{Koiran96,Koiran96TR} and Babai's collapse $\mathrm{MAM}=\mathrm{AM}$
+\cite{Babai85,BabaiMoran88}. Citation precision: Koiran's journal article
+states $\mathrm{HN}\in\mathrm{RP}^{\mathrm{NP}}\subseteq\Pi_2^p$ under GRH
+\cite[Theorem~2]{Koiran96}; the AM form is Theorem~2 of the extended DIMACS
+report \cite{Koiran96TR}, as cited in the later literature.
+\end{theorem}
+\begin{proof}
+Merlin sends $S$ ($n^3$ bits); Arthur checks torus-instability by LP in
+polynomial time. Fix $S$ and form the integer system $\Sigma_S(T)$ in
+variables $g_1,g_2,g_3,h_1,h_2,h_3\in\C^{n\times n}$:
+\[
+\Big(\textstyle\sum_{a,b,c}(g_1)_{ia}(g_2)_{jb}(g_3)_{kc}T_{abc}\Big)=0\ \ \forall(i,j,k)\notin S,
+\qquad g_rh_r=I\ \ (r=1,2,3).
+\]
+It has $6n^2$ variables, degree $\le3$, $O(n^3)$ equations with $O(n^3)$
+monomials each and coefficients of the input's bit size; the $g_rh_r=I$
+equations encode invertibility without the $n!$-term determinant. By
+Lemma~\ref{lem:pattern}, $T\in\mathcal N$ iff some torus-unstable $S$ has
+$\Sigma_S(T)$ solvable over $\C$. Koiran's AM protocol decides solvability of
+$\Sigma_S(T)$ under GRH. The whole protocol is MAM, which equals AM.
+\end{proof}
+
+\begin{corollary}\label{cor:nullcone-np}
+\textbf{[Proved, modulo cited theorems]}
+(1) Under GRH and the Miltersen--Vinodchandran hypothesis (for some
+$\varepsilon>0$, some language in $\mathrm{NE}\cap\mathrm{coNE}$ requires
+nondeterministic circuits of size $2^{\varepsilon n}$), $\mathcal N\in\mathrm{NP}$:
+their theorem gives $\mathrm{AM}=\mathrm{NP}$ under that hypothesis
+\cite{MiltersenVinodchandran05}.
+(2) Under GRH, if $\mathcal N$ is coNP-hard under polynomial-time many-one
+reductions then $\mathrm{PH}=\Sigma_2^p$: hardness plus
+Theorem~\ref{thm:nullcone-am} gives $\mathrm{coNP}\subseteq\mathrm{AM}$, and
+Boppana--H\aa stad--Zachos collapse the hierarchy to its second level
+\cite{BHZ87}.
+(3) Unconditionally, $\mathcal N\in\mathrm{PSPACE}$ by iterating over all $S$
+in polynomial space and deciding each $\Sigma_S(T)$ by the classical PSPACE
+bound for HN. With the recent theorem $\mathrm{HN}\in\mathrm{CH}$ (counting
+hierarchy) of Andrews--Garg--Schost \cite{AndrewsGargSchost26}, the same
+existential pattern guess gives $\mathcal N\in\mathrm{CH}$, since
+$\mathrm{NP}^{\mathrm{CH}}\subseteq\mathrm{CH}$ (one additional PP level
+absorbs the existential guess).
+The pattern argument covers $d$-tensors verbatim, and quivers with explicit
+dimension vectors by the same support/LP/system construction. For general
+rational representations it requires explicit polynomial-size weight data and
+polynomial equations for the group action; it is not verbatim from the tensor
+proof alone. A general explicit-representation reduction to HN is stated in
+\cite[Theorem~E]{HexagonHN26}.
+\end{corollary}
+
+\paragraph{What this changes in the programme.}
+\begin{itemize}
+\item Claim (iii) of Section~\ref{sec:bpair}, ``membership is outside NP'', can no
+longer be a realistic target. Proving it unconditionally would refute the
+conjunction GRH $\wedge$ Miltersen--Vinodchandran, i.e.\ at least one of the
+two hypotheses would fail; it would not refute each separately. The
+``open both ways'' label should read: the negative direction is conditionally
+false, and the positive direction is open only unconditionally.
+\item Kempf-flag tallness (i), Lemma~B (ii) and B-pair only bound \emph{specific
+certificate formats}: flags with exact rational coordinates, few steps and so on. They
+cannot separate $\mathcal N$ from NP. This agrees with the remark in
+Section~\ref{sec:bpair} that B-pair would not by itself put $\mathcal N$ in NP,
+and it also shows that no tallness result can take it out of NP.
+\item The unconditional question is now precise: derandomize Koiran's protocol on
+the structured family $\{\Sigma_S(T)\}$. In the hashing protocol Arthur sends a
+hash and Merlin replies with one good prime $p$ and an $\F_p$-point of
+$\Sigma_S(T)$; ``many good primes'' is the set-lower-bound fact proved
+interactively, not a static Merlin witness. An unconditional NP witness has to
+replace this interaction with a single checkable object. Candidates are a
+destabilizing flag of polynomial height (Lemma~B's positive form), a SEL/TOWER
+certificate, or a polynomial-degree/height algebraic point of the variety cut
+out by $\Sigma_S(T)$. Generic HN in NP is open even for sparse univariate
+systems, so the structure of $\Sigma_S(T)$ must be used essentially.
+\item \textbf{[Open]} The same route does \emph{not} give coNP or coAM: the complement
+is ``all $\Sigma_S(T)$ unsolvable'', a co-HN statement. Approximate-scaling
+certificates for non-membership (a $g$ with $\|\mu(gT)\|$ below the gap
+threshold, $\mu$ the moment map) face the Franks--Reichenbach barriers
+\cite{FranksReichenbach21}: their diameter lower bound (Theorem~1.4) applies at
+$\varepsilon\le\exp(-Cn^2\log n)$, far below the gap scale, and their gap bound
+(Theorem~1.6) is $\gamma\le2^{-Cdn}$ for $d$-tensors. Neither result rules out
+a polynomial-bit $g$ at the gap threshold; the $\varepsilon$-versus-gap
+separation is exactly the remaining room.
+\end{itemize}
+
+\paragraph{Provenance.} This is a short composition of standard results and
+should not be cited as new. The tensor-scaling literature searched
+\cite{BFGOWW19,BGOWW18,FranksReichenbach21,Mulmuley12} states no complexity
+class for the tensor null cone; its NP$\,\cap\,$coNP statement
+\cite{BCMW17} concerns the moment polytope of the whole representation, not
+$\mathcal N$. However, a December 2026 Hexagon manuscript
+\cite{HexagonHN26} already states a general reduction of null-cone membership
+for explicit connected reductive representations to HN (its Theorem~E), hence
+AM under GRH-type hypotheses and CH unconditionally; that manuscript is
+AI-produced and states that no human has checked it, so it does not settle
+priority, but it must be acknowledged. The pattern proof above is a
+self-contained specialization to $3$-tensors. Check with an expert before
+citing any of this as new.
+
+
+%==============================================================================
+\appendix
+\section{Gcomm: Commutator Gadget Summary}\label{app:gcomm}
+%==============================================================================
+
+Alice holds oracle access to a traceless Hermitian involution $U$,
+Bob to $V$, Haar-random subject to commuting ($z=0$) or anticommuting
+($z=1$); determine $z$. \textbf{[Proved]} exact parallel antisymmetric
+optimum $4/(d(d-2))$ in trace distance (symmetric $4/(d(d+2))$),
+spectral decay, parity bias; LOCC lower bound $\Omega(\mathrm{poly}\,d)$
+is \textbf{[False]} with prior entanglement (teleportation).
+\textbf{[Proved modulo cited representation inputs]} arbitrary adaptive
+LOCC with no prior entanglement needs
+$T_AT_B=\Omega_\varepsilon(d/\log^2d)$,
+$\max(T_A,T_B)=\Omega_\varepsilon(\sqrt d/\log d)$; constants are
+vacuous for $d\lesssim10^8$. Parallel $(2,1)$ queries achieve bias
+$O(1/d^2)$ (upper bound $6/d^2+O(d^{-3})$, modulo witness repair)
+versus sequential bias $1$: a proved adaptivity separation. Universal
+parallel $O(1/d^2)$ is \textbf{[False]} ($(2,2)=\Omega(1/d)$; scope
+conjecturally $\min(T_A,T_B)=1$). \textbf{[Open]} equality case
+$QH_3Q$ (positive-trace characterization), factor-2 wall in the
+tradeoff, $D=d$ testbed (inconclusive, overfit numerics). Earlier
+compendium/monograph/Gcomm packages must not circulate as proved
+(undefined/false sections); only the audited cores above stand.
+
+%==============================================================================
+\section*{Ranked open frontier (23 December 2026)}
+%==============================================================================
+
+In order, by theorem bought $\times$ attackability. (1) LKPL
+$t=3..7$ proof vs $t\ge8$ counterexample, and the averaged increment
+form --- either outcome is decisive for B-pair. (2) Non-concentrated
+increment distributions. (3) SEL/TOWER certificate gate (positive unconditional
+route to null cone in NP; conditionally in NP already,
+Section~\ref{sec:nullcone-am}). (4) $QH_3Q$ equality (Gcomm). (5)
+Grace--Danielsson \texttt{theorem3c} (necessity in the
+ellipsoid-in-simplex criterion; sufficiency proved, Lean formalization
+complete except that sorry). (6) Gate~1 product form / clean constant
+(BGKMT-hard; $\sqrt R$ up to polylog modulo ABD Lemma~14 is proved,
+clean $C_b$ open), DM$_{2/3}$ creation, quantum $\alpha_2\in[2/3,4/3]$.
+Stop list \textbf{[False/dead, do not restart]}: SQRT alignment,
+$(\star_p)$ cut-only potentials, safe-bank in current semantics,
+selection/history/partition transport stocks, $\Lambda^{1/2}$,
+pointwise DM $<2/3$, label-$t$, copy monotonicity, general-$t$ folded
+safe inequality, all-flags averaging, ATG bridges, monomial optimal
+certificate for $T_{\mathrm{add}}$, universal parallel $O(1/d^2)$,
+exact Gate~2 budget, universal biased-$\mu_\delta$ QIC as stated,
+product-sensitivity lifting as stated.
+
+
+%==============================================================================
+\section*{Audit corrections incorporated (21--23 December 2026)}
+Corrected: Wall~19 geodesic number withdrawn; Gate~1 polylog/ABD; Gate~2 exact equality false; Lemma~1 per-fibre error; Yao--Zhou definition; XOR term count; biased-$\mu_\delta$ and product-sensitivity downgraded to open/invalid; Wall~22 retentive distinction, teleportation invariance withdrawn. Empirical numerics without code/data are labelled as such. 21 December live gates superseded: bank Alice-creation/base closed negatively 22 December (ceiling theorem); DM restated at $\alpha_2=2/3$; B-pair/LKPL is the current top gate. Do not circulate any edition as proved. 27 December addendum: conditional null-cone membership section integrated after audit (Koiran journal vs extended-report citation separated; Hexagon general reduction acknowledged; unconditional CH bound added; outside-NP would refute GRH $\wedge$ Miltersen--Vinodchandran, not each hypothesis separately).
+
+\begin{thebibliography}{99}
+\setlength{\itemsep}{3pt}\setlength{\parskip}{0pt}
+
+\bibitem{AJW18}
+A.~Anshu, R.~Jain, and N.~A.~Warsi,
+\emph{Building blocks for communication over noisy quantum networks},
+IEEE Trans.\ Inform.\ Theory \textbf{65}(2):1287--1306, 2019.
+
+\bibitem{BCT16}
+M.~Berta, M.~Christandl, and D.~Touchette,
+\emph{Smooth entropy bounds on one-shot quantum state redistribution},
+IEEE Trans.\ Inform.\ Theory \textbf{62}(3):1425--1439, 2016.
+
+\bibitem{BGKMT15}
+M.~Braverman, A.~Garg, Y.~K.~Ko, J.~Mao, and D.~Touchette,
+\emph{Near-optimal bounds on bounded-round quantum communication complexity of disjointness},
+Proc.\ 56th IEEE FOCS, pp.\ 773--791, 2015.
+
+\bibitem{HLS07}
+P.~H\o yer, T.~Lee, and R.~\v{S}palek,
+\emph{Negative weights make adversaries stronger},
+Proc.\ 39th ACM STOC, pp.\ 526--535, 2007.
+
+\bibitem{LT17}
+M.~Lauri\`ere and D.~Touchette,
+\emph{The flow of information in interactive quantum protocols: the cost of forgetting},
+LIPIcs 67, Article 47, 2017 (\href{https://arxiv.org/abs/1701.02062}{arXiv:1701.02062}).
+
+\bibitem{LMRSS11}
+T.~Lee, R.~Mittal, B.~W.~Reichardt, R.~\v{S}palek, and M.~Szegedy,
+\emph{Quantum query complexity of state conversion},
+Proc.\ 52nd IEEE FOCS, pp.\ 344--353, 2011.
+
+\bibitem{Nayak99}
+A.~Nayak,
+\emph{Optimal lower bounds for quantum automata and random access codes},
+Proc.\ 40th IEEE FOCS, pp.\ 369--376, 1999.
+
+\bibitem{Paturi92}
+R.~Paturi,
+\emph{On the degree of polynomials that approximate symmetric Boolean functions},
+Proc.\ 24th ACM STOC, pp.\ 468--474, 1992.
+
+\bibitem{Petz86}
+D.~Petz,
+\emph{Quasi-entropies for finite quantum systems},
+Rep.\ Math.\ Phys.\ \textbf{23}(1):57--65, 1986.
+
+\bibitem{Sherstov11}
+A.~A.~Sherstov,
+\emph{The pattern matrix method},
+SIAM J.\ Comput.\ \textbf{40}(6):1969--2000, 2011.
+
+\bibitem{Tomamichel12}
+M.~Tomamichel,
+\emph{A Framework for Non-Asymptotic Quantum Information Theory},
+Ph.D.\ thesis, ETH Zurich, 2012.
+
+\bibitem{Touchette15}
+D.~Touchette,
+\emph{Quantum information complexity},
+Proc.\ 47th ACM STOC, pp.\ 317--326, 2015.
+
+\bibitem{YaoZhou26}
+P.~Yao and Y.~Zhou,
+\emph{Information potential: a variational approach to quantum information complexity},
+\href{https://arxiv.org/abs/2609.39328}{arXiv:2609.39328v2}, October 2026.
+
+
+\bibitem{AndrewsGargSchost26}
+R.~Andrews, A.~Garg, and \'E.~Schost,
+\emph{Hilbert's Nullstellensatz is in the counting hierarchy},
+arXiv:2602.17904, February 2026.
+
+\bibitem{Babai85}
+L.~Babai,
+\emph{Trading group theory for randomness},
+Proc.\ 17th ACM STOC, pp.\ 421--429, 1985.
+
+\bibitem{BabaiMoran88}
+L.~Babai and S.~Moran,
+\emph{Arthur--Merlin games: a randomized proof system, and a hierarchy of
+complexity classes},
+J.\ Comput.\ System Sci.\ \textbf{36}(2):254--276, 1988.
+
+\bibitem{BCMW17}
+P.~B\"urgisser, M.~Christandl, K.~D.~Mulmuley, and M.~Walter,
+\emph{Membership in moment polytopes is in NP and coNP},
+SIAM J.\ Comput.\ \textbf{46}(3):972--991, 2017.
+
+\bibitem{BFGOWW19}
+P.~B\"urgisser, C.~Franks, A.~Garg, R.~Oliveira, M.~Walter, and A.~Wigderson,
+\emph{Towards a theory of noncommutative optimization: geodesic first and
+second order methods for moment maps and polytopes},
+Proc.\ 60th IEEE FOCS, pp.\ 845--861, 2019 (arXiv:1910.12375).
+
+\bibitem{BGOWW18}
+P.~B\"urgisser, A.~Garg, R.~Oliveira, M.~Walter, and A.~Wigderson,
+\emph{Alternating minimization, scaling algorithms, and the null-cone problem
+from invariant theory},
+Proc.\ 9th ITCS, LIPIcs 94, 24:1--24:20, 2018 (arXiv:1711.08039).
+
+\bibitem{BHZ87}
+R.~B.~Boppana, J.~H\aa stad, and S.~Zachos,
+\emph{Does co-NP have short interactive proofs?},
+Inform.\ Process.\ Lett.\ \textbf{25}(2):127--132, 1987.
+
+\bibitem{FranksReichenbach21}
+W.~C.~Franks and P.~Reichenbach,
+\emph{Barriers for recent methods in geodesic optimization},
+Proc.\ 36th CCC, LIPIcs 200, 13:1--13:54, 2021 (arXiv:2102.06652).
+
+\bibitem{HexagonHN26}
+\emph{Hilbert's Nullstellensatz is in AM from a zero-free half-plane of
+Dedekind zeta functions, after Koiran},
+Hexagon 2611.01018v2, 1 December 2026. AI-produced; states no human has
+checked it. Theorem~E reduces explicit-representation null-cone membership
+to HN.
+
+\bibitem{Koiran96}
+P.~Koiran,
+\emph{Hilbert's Nullstellensatz is in the polynomial hierarchy},
+J.\ Complexity \textbf{12}(4):273--286, 1996. Theorem~2:
+$\mathrm{HN}\in\mathrm{RP}^{\mathrm{NP}}$ under GRH.
+
+\bibitem{Koiran96TR}
+P.~Koiran,
+\emph{Hilbert's Nullstellensatz is in the polynomial hierarchy},
+DIMACS Technical Report 96-27, July 1996. Theorem~2: HN in AM under GRH.
+
+\bibitem{MiltersenVinodchandran05}
+P.~B.~Miltersen and N.~V.~Vinodchandran,
+\emph{Derandomizing Arthur--Merlin games using hitting sets},
+Comput.\ Complexity \textbf{14}(3):256--279, 2005.
+
+\bibitem{Mulmuley12}
+K.~D.~Mulmuley,
+\emph{Geometric complexity theory V: Efficient algorithms for Noether
+normalization},
+J.\ Amer.\ Math.\ Soc.\ \textbf{25}(1):225--309, 2012.
+
+\end{thebibliography}
+
+\end{document}
